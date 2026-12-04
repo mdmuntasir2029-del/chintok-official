@@ -60,13 +60,14 @@ if os.path.exists(_mt):
         if _o.get('problem_id') and _o.get('text') and not texts.get(_o['problem_id'], '').strip(): texts[_o['problem_id']] = _o['text']
 found_pages = json.load(open(os.path.join(HERE, 'pages.json')))
 
-jobs = []; tally0 = Counter()
+jobs = []; tally0 = Counter(); siblings = {}
 # pictures a person found faulty (crops_rejected.txt: problem id, tab, reason): not cut again
 _rj = os.path.join(HERE, 'crops_rejected.txt')
 rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else set()
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
 for o in ['BdMO', 'BdPhO']:
     for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+        siblings.setdefault(f'{ROOT}/{o}/{r["source_file"]}', []).append(r['problem_id'])
         if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
         if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): tally0['answers in file'] += 1; continue
         if scope == 'national' and not r['round'].startswith('National'): continue
@@ -161,6 +162,45 @@ def blank_rows(g, a=0, b=None, rules=False):
         if (dark_in_row(g, y, skip) if rules else sum(g.crop((0, y, w, y + 1)).histogram()[:170])) <= 8: out.append(y)
     return out
 
+
+table_cache = {}
+def table_rows(pdf, page):
+    """A ruled table on the page, from its drawn lines: rows between consecutive horizontal rules (pt) and the
+    number column (left x, right x in pt) when the first column is narrow. None if there is no such table.
+    Used when a paper's numbers can't be read as text (old fonts): the problem's row is found by its English words."""
+    k = (pdf, page)
+    if k in table_cache: return table_cache[k]
+    out = None
+    d = doc(pdf)
+    if 1 <= page <= len(d):
+        g = d[page - 1].render(scale=SCALE).to_pil().convert('L'); w, h = g.size
+        def longest_run(y):
+            best = run = 0
+            for v in g.crop((0, y, w, y + 1)).tobytes():
+                run = run + 1 if v < 200 else 0; best = max(best, run)
+            return best
+        # a rule is one unbroken dark stroke; a Bangla line's headline (matra) is dark across words but breaks between them
+        ys = [y for y in range(h) if sum(g.crop((0, y, w, y + 1)).histogram()[:200]) > 0.4 * w and longest_run(y) > 0.4 * w]   # some rules are grey
+        rules = []
+        for y in ys:
+            if rules and y - rules[-1][-1] <= 2: rules[-1].append(y)
+            else: rules.append([y])
+        rules = [(r[0] + r[-1]) / 2 for r in rules]
+        if len(rules) >= 3:
+            band = g.crop((0, int(rules[0]), w, int(rules[-1]) + 1)); bw, bh = band.size; px = band.tobytes()
+            xs = []
+            for x in range(bw):
+                if sum(1 for y in range(0, bh, 2) if px[y * bw + x] < 150) >= 0.85 * (bh / 2):
+                    if xs and x - xs[-1][-1] <= 2: xs[-1].append(x)
+                    else: xs.append([x])
+            xs = [(c[0] + c[-1]) / 2 for c in xs]
+            if len(xs) >= 3 and (xs[1] - xs[0]) / SCALE < 60:
+                rows = [(a / SCALE, b / SCALE) for a, b in zip(rules, rules[1:]) if (b - a) / SCALE > 10]
+                cell = lambda r: sum(g.crop((int(xs[0] + 4), int(r[0] * SCALE + 4), int(xs[1] - 4), int(r[1] * SCALE - 4))).histogram()[:150])
+                out = {'rows': rows, 'numbered': [cell(r) > 12 for r in rows]}
+    table_cache[k] = out
+    return out
+
 ANSWER_HEAD = re.compile(r'^\s*(উ\S{0,4}র|Answer|Ans\.?)\s*$', re.I)
 anscol_cache = {}
 def answer_column_x(lines, W):
@@ -216,52 +256,71 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    if not mine: tally['number not found on page'] += 1; continue
-    own = mine[0][0]
-    _ol = lines[mine[0][2]]
-    if _ol[3] - _ol[1] > 40: tally['own line merged with others'] += 1; continue   # extraction ran several rows into one line: the start can't be trusted
-    start = own
-    # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
-    before = [m for m in ms if m[0] < own - 1]
-    if before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
-    if page > 1 and start == own:                       # does the problem already begin on the page before?
-        pl, (pw, pH) = lines_of(pdf, page - 1)
-        if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 for m in markers(pl, pH)):
-            tally['starts on previous page'] += 1; continue
-    nxt = [m for m in ms if m[0] > own + 4 and (m[1] == no + 1 or m[1] is None) and same_kind(lines, mine[0], m)]
-    if nxt:
-        # up to the next number's line (figures included); text that dips lower may go to its middle, no further
-        ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
-        above = [l[3] for l in lines if l[1] >= start - 1 and l[1] < ny0 - 1]
-        end = max(ny0 - 1, min(max(above, default=ny0) + 4, nmid))
+    trow = None
+    if not mine:
+        # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
+        tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
+        if not tb or not ph0: tally['number not found on page'] += 1; continue
+        row_text = lambda r: letters(' '.join(l[4] for l in lines if l[1] >= r[0] - 1 and l[3] <= r[1] + 1))
+        hits = [n for n, r in enumerate(tb['rows']) if any(q in row_text(r) for q in ph0)]
+        if len(hits) != 1: tally['table row: no single row with its words'] += 1; continue
+        n = hits[0]; r = tb['rows'][n]
+        if not tb['numbered'][n]: tally['table row: starts on an earlier row or page'] += 1; continue
+        others = {q for s in siblings.get(pdf, []) if s != pid for q in phrases(texts.get(s, ''))} - set(ph0)
+        if any(q in row_text(r) for q in others): tally['table row: another problem inside'] += 1; continue
+        if n == len(tb['rows']) - 1:
+            # the page's last row may carry on: the next page's first row then has an empty number cell
+            tn = table_rows(pdf, page + 1)
+            if tn and tn['rows'] and not tn['numbered'][0]: tally['continues on next page'] += 1; continue
+        # the picture takes the row with its two rules (text sits right under the top rule in these papers)
+        trow = r; top = start = own = r[0] - 1.0; end = r[1] + 1.0; nxt = []
+        tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1), table_row=True)
     else:
-        later = [m for m in ms if m[0] > own + 4 and m[1] != no and same_kind(lines, mine[0], m)]
-        if later: tally['another number follows'] += 1; continue
-        # last on this page: make sure the next page does not continue it
-        nl, (W2, H2) = lines_of(pdf, page + 1)
-        if nl:
-            nm = markers(nl, H2)
-            first_marker = min((m[0] for m in nm if m[1] in (no + 1, None) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
-            body = [l for l in nl if l[1] > H2 * 0.08 and l[1] < H2 * 0.93 and not re.fullmatch(r'[\d\s\-/.|]+', l[4])]
-            if body and (first_marker is None or body[0][1] < first_marker - 4):
-                tally['continues on next page'] += 1; continue
-        if content_end(lines, H, start) is None: tally['no content'] += 1; continue
-        end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
-        # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
-        foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
-        if foot: end = min(end, min(foot) - 2)
-    prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
-    top = max(start - 6, (max(prev) + 0.5) if prev else 0)
-    tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1))
-    # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
-    _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
-    _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 else False
-    if _top_ink:
-        floor_y = (max(prev) + 0.5) if prev else 0
-        cand = [y for y in blank_rows(_t, rules=True) if (max(0, top - 12) + y / SCALE) >= floor_y]
-        if not cand: tally['ink at top edge (no blank row above)'] += 1; continue
-        top = max(0, top - 12) + max(cand) / SCALE
-        tally.ctx['top2'] = round(top, 1)
+        own = mine[0][0]
+        _ol = lines[mine[0][2]]
+        if _ol[3] - _ol[1] > 40: tally['own line merged with others'] += 1; continue   # extraction ran several rows into one line: the start can't be trusted
+        start = own
+        # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
+        before = [m for m in ms if m[0] < own - 1]
+        if before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
+        if page > 1 and start == own:                       # does the problem already begin on the page before?
+            pl, (pw, pH) = lines_of(pdf, page - 1)
+            if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 for m in markers(pl, pH)):
+                tally['starts on previous page'] += 1; continue
+        nxt = [m for m in ms if m[0] > own + 4 and (m[1] == no + 1 or m[1] is None) and same_kind(lines, mine[0], m)]
+        if nxt:
+            # up to the next number's line (figures included); text that dips lower may go to its middle, no further
+            ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
+            above = [l[3] for l in lines if l[1] >= start - 1 and l[1] < ny0 - 1]
+            end = max(ny0 - 1, min(max(above, default=ny0) + 4, nmid))
+        else:
+            later = [m for m in ms if m[0] > own + 4 and m[1] != no and same_kind(lines, mine[0], m)]
+            if later: tally['another number follows'] += 1; continue
+            # last on this page: make sure the next page does not continue it
+            nl, (W2, H2) = lines_of(pdf, page + 1)
+            if nl:
+                nm = markers(nl, H2)
+                first_marker = min((m[0] for m in nm if m[1] in (no + 1, None) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
+                body = [l for l in nl if l[1] > H2 * 0.08 and l[1] < H2 * 0.93 and not re.fullmatch(r'[\d\s\-/.|]+', l[4])]
+                if body and (first_marker is None or body[0][1] < first_marker - 4):
+                    tally['continues on next page'] += 1; continue
+            if content_end(lines, H, start) is None: tally['no content'] += 1; continue
+            end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
+            # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
+            foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
+            if foot: end = min(end, min(foot) - 2)
+        prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
+        top = max(start - 6, (max(prev) + 0.5) if prev else 0)
+        tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1))
+        # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
+        _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
+        _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 else False
+        if _top_ink:
+            floor_y = (max(prev) + 0.5) if prev else 0
+            cand = [y for y in blank_rows(_t, rules=True) if (max(0, top - 12) + y / SCALE) >= floor_y]
+            if not cand: tally['ink at top edge (no blank row above)'] += 1; continue
+            top = max(0, top - 12) + max(cand) / SCALE
+            tally.ctx['top2'] = round(top, 1)
     if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
     inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and l[3] <= end + 1))
     ph = phrases(texts.get(pid, ''))
@@ -321,8 +380,8 @@ for pid, pdf, page, no in jobs:
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
-    if sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
-    limit_y = nxt[0][0] if nxt else H
+    if not trow and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
+    limit_y = nxt[0][0] if nxt else (end if trow else H)
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
     if mine_lines and top + img.height / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
