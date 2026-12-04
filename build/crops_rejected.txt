@@ -1,0 +1,46 @@
+# Pictures a person found faulty (tag check 01 and audit_foreign.py, 2026-12-04). crop_problems.py and merge_handover.py skip these.
+# problem_id<TAB>reason
+BdMO_2008_National_HigherSecondary_P09	holds the next problem, a forum transcription with raw markup
+BdMO_2008_National_HigherSecondary_P10	is a forum transcription with raw markup
+BdMO_2008_National_Secondary_P09	holds the next problem, a forum transcription with raw markup
+BdMO_2008_National_Secondary_P10	is a forum transcription with raw markup
+BdMO_2009_National_HigherSecondary_P01	holds a sliver of the next problem
+BdMO_2009_National_HigherSecondary_P08	top line clipped
+BdMO_2009_National_Secondary_P01	holds a sliver of the next problem
+BdMO_2009_National_Secondary_P08	top line clipped
+BdMO_2013_Regional-Faridpur_Primary_P09	table paper: holds the next row(s)
+BdMO_2013_Regional-Rangamati_Primary_P09	table paper: holds the next row(s)
+BdMO_2017_Regional-Moulvibazar_Primary_P03	table paper: holds the next row(s)
+BdMO_2019_Selection-Sample2_Junior_P07	table row continues on the next page: cut off mid-sentence
+BdMO_2023_Regional-RegionUnlabelled07_HigherSecondary_P07	table row continues on the next page: cut off mid-sentence
+BdMO_2023_Regional-RegionUnlabelled07_Secondary_P07	table row continues on the next page: cut off mid-sentence
+BdMO_2024_Regional-Narayanganj_HigherSecondary_P07	table paper: holds the next row(s)
+BdMO_2024_Regional-Narayanganj_Junior_P07	table paper: holds the next row(s)
+BdPhO_2018_Regional-Set5_B_P01	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P02	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P03	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P04	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P05	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P06	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P07	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_B_P08	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_C_P02	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_C_P04	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_C_P05	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_C_P06	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set5_C_P07	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_B_P01	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_B_P03	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_B_P05	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_B_P06	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_B_P07	file prints worked answers ("(Ans) (MEDIUM, EM)")
+BdPhO_2018_Regional-Set6_C_P09	holds the next long problem
+BdPhO_2020_Regional-Set1_A_P07	needs a shared setup printed before it (does not stand alone)
+BdPhO_2020_Regional-Set2_A_P07	needs a shared setup printed before it (does not stand alone)
+BdPhO_2020_Regional-Set7_C_P10	holds the Part B heading and the next long problem
+BdPhO_2024_Regional-Set1_D_P08	holds the Part B heading and the next long problem
+BdPhO_2024_Regional-Set2_A_P05	holds the Part B heading and its instructions
+BdPhO_2024_Regional-Set3_A_P05	holds the Part B heading and its instructions
+BdPhO_2024_Regional-Set3_B_P08	holds the Part B heading and the next long problem
+BdPhO_2024_Regional-Set3_D_P08	holds the Part B heading and the next long problem
+BdPhO_2024_Regional-Set4_B_P04	needs a shared setup printed before it (does not stand alone)

@@ -1,0 +1,485 @@
+"""Build the website's data file from the archive at D:/Olympiad.
+
+The archive is only READ. Nothing under D:/Olympiad is written, moved or deleted.
+Output: ../site/data/archive.js  (window.ARCHIVE = {...})
+
+Every number the site shows is either computed here from the archive's own files,
+or computed in the browser from the rows written here. Run check_site.py after this.
+
+Usage:  python build_data.py [--with-papers]
+  --with-papers  also copy the paper PDFs into ../site/papers/ for self-hosting
+                 (about 820 MB). Without it, "Open paper" links go to the official source.
+"""
+import csv, json, os, re, shutil, sys, urllib.parse
+from collections import Counter, defaultdict
+from datetime import date
+
+csv.field_size_limit(10**9)
+ROOT = 'D:/Olympiad'
+MAINT = f'{ROOT}/_maintenance'
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
+WITH_PAPERS = '--with-papers' in sys.argv
+
+def fail(msg):
+    print('BUILD STOPPED:', msg); sys.exit(1)
+
+# ---------------------------------------------------------------- labels
+BDMO_CATS = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
+BDPHO_CATS = ['A', 'B', 'C', 'D']
+CAT_LABEL = {'Primary': 'Primary', 'Junior': 'Junior', 'Secondary': 'Secondary',
+             'HigherSecondary': 'Higher Secondary', 'A': 'Category A', 'B': 'Category B',
+             'C': 'Category C', 'D': 'Category D', 'all': 'All categories, one file',
+             'SecHS': 'Secondary and Higher Secondary, one file'}
+# class ranges only where the archive states them (Syllabus_by_Category, README)
+CAT_CLASSES = {'Primary': 'Classes 3 to 5', 'Junior': 'Classes 6 to 8', 'Secondary': 'Classes 9 and 10',
+               'HigherSecondary': 'Classes 11 and 12', 'C': 'Classes 9 and 10, SSC candidates'}
+
+TOPICS = {
+    'BdMO': [('NumberTheory', 'Number theory'), ('Geometry', 'Geometry'), ('Algebra', 'Algebra'),
+             ('Combinatorics', 'Combinatorics'), ('ArithmeticLogic', 'Arithmetic and logic')],
+    'BdPhO': [('Mechanics', 'Mechanics'), ('ElectricityMagnetism', 'Electricity and magnetism'),
+              ('Thermal', 'Thermal physics'), ('Optics', 'Optics'), ('ModernPhysics', 'Modern physics'),
+              ('WavesSound', 'Waves and sound'), ('UnitsEstimation', 'Units and estimation'),
+              ('ExperimentalData', 'Experimental and data analysis')],
+}
+SUBTOPICS = {
+    'Algebra': [('equations', 'Equations'), ('inequalities', 'Inequalities'), ('polynomials', 'Polynomials'),
+                ('functional_equations', 'Functional equations'), ('sequences_series', 'Sequences and series')],
+    'NumberTheory': [('divisibility', 'Divisibility'), ('modular', 'Modular arithmetic'), ('primes', 'Primes'),
+                     ('digits', 'Digits and bases'), ('diophantine', 'Integer equations (Diophantine)')],
+    'Geometry': [('triangle', 'Triangles'), ('circle', 'Circles'), ('coordinates', 'Coordinate geometry'),
+                 ('areas_lengths', 'Lengths, angles and areas'), ('transformations', 'Transformations')],
+    'Combinatorics': [('counting', 'Counting'), ('probability', 'Probability'), ('pigeonhole', 'Pigeonhole principle'),
+                      ('invariants', 'Invariants and colouring'), ('graphs', 'Graphs'), ('games', 'Games and processes')],
+    'ArithmeticLogic': [('word_problems', 'Word problems'), ('puzzles', 'Puzzles')],
+    'Mechanics': [('kinematics', 'Kinematics'), ('forces', 'Forces'), ('energy_momentum', 'Energy and momentum'),
+                  ('circular_gravitation', 'Circular motion and gravitation'), ('rotation', 'Rotation'),
+                  ('fluids', 'Fluids'), ('oscillations', 'Oscillations')],
+}
+
+ROUND_ORDER = ['National', 'Regional', 'Divisional', 'Selection', 'Preliminary', 'Sample', 'Unstated']
+ROUND_LABEL = {'National': 'National', 'Regional': 'Regional', 'Divisional': 'Divisional',
+               'Selection': 'Selection', 'Preliminary': 'Preliminary', 'Sample': 'Sample questions',
+               'Unstated': 'Round not stated'}
+
+# Region names. Keys: the spellings found in the archive's file names, lower case, letters only.
+# Values: one display name. Only unambiguous spelling variants of the same place are merged.
+# Names that could not be matched to a place with certainty are shown as spelled at the source.
+REGIONS = {
+    'bagerhat': 'Bagerhat', 'barguna': 'Barguna', 'barisal': 'Barishal', 'barishal': 'Barishal',
+    'bogra': 'Bogura', 'bogura': 'Bogura', 'chadpur': 'Chandpur', 'chandpur': 'Chandpur',
+    'chattogram': 'Chattogram', 'chittagong': 'Chattogram', 'ctg': 'Chattogram',
+    'comilla': 'Cumilla', 'cumilla': 'Cumilla', 'coxbazar': "Cox's Bazar", 'coxsbazar': "Cox's Bazar",
+    'dhaka': 'Dhaka', 'dinajpur': 'Dinajpur', 'faridpur': 'Faridpur', 'feni': 'Feni',
+    'gaibanda': 'Gaibandha', 'gaibandha': 'Gaibandha', 'gazipur': 'Gazipur', 'gopalganj': 'Gopalganj',
+    'hobigong': 'Habiganj', 'jalkhati': 'Jhalokathi', 'jashore': 'Jashore', 'jassor': 'Jashore',
+    'jessore': 'Jashore', 'jesssore': 'Jashore', 'jinaidha': 'Jhenaidah', 'khagrachari': 'Khagrachhari',
+    'khagrachori': 'Khagrachhari', 'khulna': 'Khulna', 'kishorgonj': 'Kishoreganj', 'kushtia': 'Kushtia',
+    'kustia': 'Kushtia', 'maymensing': 'Mymensingh', 'mymemsing': 'Mymensingh', 'mymensing': 'Mymensingh',
+    'mymensingh': 'Mymensingh', 'moulvibazar': 'Moulvibazar', 'narasongdi': 'Narsingdi',
+    'narsingdi': 'Narsingdi', 'narayanganj': 'Narayanganj', 'noakhali': 'Noakhali', 'pabna': 'Pabna',
+    'panchagar': 'Panchagarh', 'panchogor': 'Panchagarh', 'rajbari': 'Rajbari', 'rajshahi': 'Rajshahi',
+    'rangamati': 'Rangamati', 'rangpur': 'Rangpur', 'sariatpur': 'Shariatpur', 'sirajganj': 'Sirajganj',
+    'sunamgong': 'Sunamganj', 'sylhet': 'Sylhet', 'tangail': 'Tangail', 'thakurgaon': 'Thakurgaon',
+    # as spelled at the source; not merged with any other name
+    'bagora': 'Bagora', 'noril': 'Noril',
+}
+AS_AT_SOURCE = {'Bagora', 'Noril'}
+COMBINED_REGIONS = {  # split tokens that name two or three places
+    'ChattogramCumilla': ['chattogram', 'cumilla'], 'KushtiaRajshahiRangpur': ['kushtia', 'rajshahi', 'rangpur'],
+    'KhulnaSirajganj': ['khulna', 'sirajganj'], 'MymensinghBarishal': ['mymensingh', 'barishal'],
+}
+NOT_REGIONS = {'Isional', 'Olympiad', 'RegionUnlabelled'}  # parsing leftovers, not places
+
+def join_names(names):
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+
+def region_from_tokens(text):
+    """Find region names in a file name. Returns (display, number) e.g. ('Dhaka', '1')."""
+    low = text.lower().replace("'", '')
+    words = re.findall(r'[a-z]+|\d+', low)
+    found = []
+    for i, w in enumerate(words):
+        key = w
+        if w == 'cox' and i + 2 < len(words) and words[i + 1] == 's' and words[i + 2] == 'bazar': key = 'coxsbazar'
+        if w == 'cox' and i + 1 < len(words) and words[i + 1] == 'bazar': key = 'coxbazar'
+        if key in REGIONS and REGIONS[key] not in found:
+            found.append(REGIONS[key])
+    num = None
+    m = re.search(r'dhaka[-_ ]?([12])(?!\d)', low)
+    if m: num = m.group(1)
+    return found, num
+
+# ---------------------------------------------------------------- sources
+src_rows = list(csv.DictReader(open(f'{MAINT}/sources_master.csv', encoding='utf-8-sig')))
+src_by_path = {r['file_path']: r for r in src_rows}
+src_by_before = {r['file_path_before_cleanup']: r for r in src_rows if r['file_path_before_cleanup']}
+post_rows = {}
+for r in src_rows:
+    m = re.search(r'matholympiad\.org\.bd/posts/([a-z0-9]+)/', r['urls'])
+    if m and r['file_path'].endswith('post_original.html'):
+        post_rows[m.group(1)] = r
+
+def note_field(note, name):
+    m = re.search(r'^' + re.escape(name) + r':\s*(.+)$', note, re.M)
+    return m.group(1).strip() if m else None
+
+def pick_urls(row):
+    """(open_url, source_page_url) from a source row. open_url opens the file itself where possible."""
+    note = row['full_note_text']
+    urls = [u.strip() for u in row['urls'].split(' | ') if u.strip()]
+    file_url = note_field(note, 'File URL')
+    if file_url:  # BdPhO: full file URL with spaces
+        page = note_field(note, 'Listing page')
+        return urllib.parse.quote(file_url, safe=':/'), page
+    view = next((u for u in urls if '/file/d/' in u), None)
+    if view:
+        return view.split('?')[0], 'https://matholympiad.org.bd/bdmo-questions'
+    wb = [u for u in urls if 'web.archive.org' in u]
+    if wb:
+        return wb[0], (wb[-1] if len(wb) > 1 else None)
+    if any('artofproblemsolving.com' in u for u in urls):
+        pdf = next((u for u in urls if u.endswith('.pdf')), urls[0])
+        page = next((u for u in urls if '/community/' in u), None)
+        return pdf, page
+    if any('mathbustle' in u for u in urls):
+        pdf = next((u for u in urls if u.endswith('.pdf')), urls[-1])
+        return pdf, next((u for u in urls if u.endswith('problems.php')), None)
+    if urls:
+        return urls[0], None
+    # extracted from a zip in the official Drive: link the zip file
+    m = re.search(r'^Extracted from archive:\s*(.+)$', note, re.M)
+    if m:
+        zpath = m.group(1).strip().replace('\\', '/')
+        zrow = next((z for z in src_rows if z['file_path'].endswith('/' + zpath)), None)
+        if zrow:
+            u, pg = pick_urls(zrow)
+            return u, pg
+    return None, None
+
+def zip_name(row):
+    m = re.search(r'^Extracted from archive:\s*(.+)$', row['full_note_text'], re.M)
+    return m.group(1).strip().replace('\\', '/').split('/')[-1] if m else None
+
+# ---------------------------------------------------------------- papers
+papers = []
+paper_index = {}
+
+def add_paper(rel, olympiad):
+    parts = rel.split('/')            # BdMO/Papers/<year>/<round>/<cat>/<file>
+    fname = parts[-1]
+    sub = parts[2:-1]
+    row = src_by_path.get(rel)
+    p = {'o': olympiad, 'f': rel, 'name': fname, 'size': os.path.getsize(f'{ROOT}/{rel}')}
+
+    if olympiad == 'BdMO':
+        if sub[0] == '_Secondary':
+            p.update(y=None, r='Unstated', c='all', group='secondary-undated')
+        else:
+            p['y'] = int(sub[0])
+            rf = sub[1]
+            p['r'] = rf if rf in ROUND_LABEL else ('Unstated' if rf == '_RoundUnlabelledAtSource' else None)
+            cf = sub[2]
+            p['c'] = cf if cf in BDMO_CATS else ('all' if cf.startswith('_CategoryUnlabelled') else
+                                                ('SecHS' if cf.startswith('_Combined') else None))
+        if p['r'] is None or p['c'] is None: fail(f'unknown folder in {rel}')
+    else:
+        if sub[0].startswith('_sample'):
+            p.update(y=None, ed=None, r='Sample', c=sub[1].split('_')[1])
+        else:
+            m = re.match(r'(\d+)(st|nd|rd|th)_BdPhO_(\d{4})$', sub[0])
+            if not m: fail(f'unknown BdPhO folder {rel}')
+            p.update(ed=int(m.group(1)), y=int(m.group(3)), r=sub[1], c=sub[2].split('_')[1])
+        if p['r'] not in ROUND_LABEL or p['c'] not in BDPHO_CATS: fail(f'unknown BdPhO labels {rel}')
+
+    # --- provenance
+    if fname.startswith('matholympiad_post_'):
+        code = fname[len('matholympiad_post_'):-4]
+        row = post_rows.get(code)
+        p['kind'] = 'post'
+    if row is None: fail(f'no source row for {rel}')
+    st = row['source_type']
+    if st == 'split copy':
+        p['kind'] = 'split-secondary' if fname.startswith('SECONDARY_') else 'split'
+        om = re.match(r'(.+?) pages (\d+)(?:-(\d+))?\s*$', row['split_origin'].strip())
+        if not om: fail(f'bad split origin {rel}: {row["split_origin"]}')
+        origin_before = om.group(1)
+        p['pages'] = om.group(2) + ('-' + om.group(3) if om.group(3) else '')
+        orow = src_by_before.get(origin_before)
+        p['from'] = os.path.basename(origin_before)
+        # round label follows the heading printed on the pages; flag it when the original's file name says another round
+        named = [w for w in ('national', 'regional', 'divisional', 'selection', 'preliminary') if w in p['from'].lower() or (w == 'divisional' and '_div_' in p['from'].lower())]
+        if named and p.get('r', '').lower() not in named:
+            p['printedRound'] = 1
+        if orow and orow['file_path'].startswith(olympiad + '/Papers/'):
+            p['fromf'] = orow['file_path']
+    elif p.get('kind') == 'post':
+        pass
+    elif fname.startswith('WAYBACK_'):
+        p['kind'] = 'wayback'
+    # provenance from the file prefix and folder: the source_type column marks some official
+    # files 'secondary source' because their names contain the word "Secondary".
+    elif fname.startswith('SECONDARY_') or '/_Secondary/' in rel or 'forum transcription' in st:
+        p['kind'] = 'secondary'
+    else:
+        p['kind'] = 'official'
+    p['url'], p['page'] = pick_urls(row)
+    z = zip_name(row) if not row['urls'].strip() else None
+    if not p['url'] and st == 'split copy' and orow:   # a split of a file that came from a zip
+        p['url'], p['page'] = pick_urls(orow)
+        z = zip_name(orow)
+    if z: p['zip'] = z
+    if not p['url']: fail(f'no URL for {rel}')
+
+    # --- region / set / title details
+    det = []
+    if olympiad == 'BdMO':
+        m = re.match(r'(?:SECONDARY_mathbustle__)?BdMO_\d{4}_[A-Za-z]+_(.+)_(Primary|Junior|Secondary|HigherSecondary)\.pdf$', fname)
+        if m:
+            tok = m.group(1)
+            if tok in COMBINED_REGIONS:
+                det.append(join_names([REGIONS[k] for k in COMBINED_REGIONS[tok]]))
+            elif re.match(r'Set\d+$', tok):
+                det.append('Set ' + tok[3:])
+            elif re.match(r'Sample\d+$', tok):
+                det.append('Sample set ' + tok[6:])
+            elif re.match(r'Dhaka[12]$', tok):
+                det.append('Dhaka ' + tok[-1])
+            elif tok in NOT_REGIONS or tok.startswith('RegionUnlabelled'):
+                pass
+            else:
+                key = re.sub(r'[^a-z]', '', tok.lower())
+                if key not in REGIONS: fail(f'unmapped region token {tok} in {rel}')
+                det.append(REGIONS[key])
+        else:
+            found, num = region_from_tokens(fname)
+            if found:
+                det.append(join_names(found) + (' ' + num if num and found == ['Dhaka'] else ''))
+            ms = re.search(r'set[ _-]?0?(\d+)', fname, re.I)
+            if ms: det.append('Set ' + ms.group(1))
+            ms = re.search(r'sample(\d+)', fname, re.I)
+            if ms: det.append('Sample set ' + ms.group(1))
+        if 'aops' in fname.lower():
+            det.append('AoPS collection ' + re.search(r'aops_(\d+)', fname).group(1))
+        if 'mathbustle' in rel and not det:
+            det.append('mathbustle copy')
+        if 'bdmoforum' in fname and 'thread' in fname:
+            det.append('Forum thread')
+    else:
+        title = note_field(row['full_note_text'], 'Title (as stated)') or ''
+        ms = re.search(r'set[ _-]?(\d+)', title + ' ' + fname, re.I)
+        if ms: det.append('Set ' + ms.group(1))
+        if re.search(r'mcq', fname, re.I): det.append('Multiple choice')
+        if re.search(r'solution', fname + ' ' + title, re.I): p['sol'] = 1
+    p['det'] = ' · '.join(det)
+    p['regions'] = [d for d in det if not d.startswith(('Set ', 'Sample set', 'AoPS', 'mathbustle', 'Forum', 'Multiple'))]
+    p['asat'] = any(r in AS_AT_SOURCE for r in p['regions'])
+    return p
+
+for olympiad in ['BdMO', 'BdPhO']:
+    base = f'{ROOT}/{olympiad}/Papers'
+    for root, ds, fs in os.walk(base):
+        ds.sort()
+        for f in sorted(fs):
+            if f == 'INDEX.pdf' or not f.lower().endswith('.pdf'): continue
+            rel = os.path.relpath(os.path.join(root, f), ROOT).replace(os.sep, '/')
+            if '/_rules_and_notices/' in rel: continue   # not question papers
+            p = add_paper(rel, olympiad)
+            paper_index[rel] = len(papers)
+            papers.append(p)
+
+# ---------------------------------------------------------------- problems
+valid_top = {o: {t for t, _ in TOPICS[o]} for o in TOPICS}
+valid_tag = set()
+for o in TOPICS:
+    for t, _ in TOPICS[o]:
+        valid_tag.add(t)
+        for s, _ in SUBTOPICS.get(t, []): valid_tag.add(t + '/' + s)
+
+def split_tags(s):
+    return [t.strip() for t in s.split(';') if t.strip() and t.strip() != '-']
+
+problems = []
+tagged_per_paper = Counter()
+# pages found by find_pages.py (the problem's own words found on exactly one page of its PDF); the archive's page wins
+_pj = os.path.join(HERE, 'pages.json')
+found_pages = json.load(open(_pj)) if os.path.exists(_pj) else {}
+# problem pictures cut from the original papers by crop_problems.py (only where the file exists)
+_cj = os.path.join(HERE, 'crops.json')
+crops = {k: v for k, v in (json.load(open(_cj)) if os.path.exists(_cj) else {}).items()
+         if os.path.exists(os.path.join(SITE, 'crops', v['f']))}
+page_source = Counter()
+for olympiad in ['BdMO', 'BdPhO']:
+    rows = list(csv.DictReader(open(f'{MAINT}/data/{olympiad}/tag_index.csv', encoding='utf-8-sig')))
+    for r in rows:
+        rel = f'{olympiad}/{r["source_file"]}'
+        if rel not in paper_index: fail(f'tag row {r["problem_id"]} points at unknown paper {rel}')
+        pi = paper_index[rel]
+        prim, sec = split_tags(r['primary_tags']), split_tags(r['secondary_tags'])
+        for t in prim + sec:
+            if t not in valid_tag or t.split('/')[0] not in valid_top[olympiad]:
+                fail(f'tag {t} in {r["problem_id"]} is not in the taxonomy')
+        status = {'verbatim_text': 'v', 'rendered_page': 'r', 'pdf_only': 'p', 'unreadable': 'u'}[r['text_status']]
+        if status != 'u' and not prim: fail(f'tagged row without primary tag {r["problem_id"]}')
+        no = r['problem_no'].strip()
+        if re.fullmatch(r'\d+', no): num, printed = int(no), 1
+        elif re.fullmatch(r'pos\d+', no): num, printed = int(no[3:]), 0
+        elif re.fullmatch(r'Problem-\d+', no): num, printed = int(no.split('-')[1]), 1
+        else: fail(f'unknown problem number {no!r} in {r["problem_id"]}')
+        cat = r['category']
+        if cat not in (BDMO_CATS if olympiad == 'BdMO' else BDPHO_CATS): fail(f'bad category {cat}')
+        dp = None
+        m = re.search(r'=\s*([\d.]+)', r['difficulty_position'])
+        if m: dp = float(m.group(1))
+        page = int(r['page']) if r['page'].isdigit() else (found_pages.get(r['problem_id']) or (crops.get(r['problem_id']) or {}).get('p'))
+        page_source['archive' if r['page'].isdigit() else ('found' if page else 'none')] += 1
+        y = r['year/edition']
+        yv = int(y) if y.isdigit() else None
+        if papers[pi]['y'] is not None and yv is not None and yv != papers[pi]['y']:
+            fail(f'year mismatch {r["problem_id"]}: {yv} vs paper {papers[pi]["y"]}')
+        problems.append([pi, cat, num, printed, prim, sec,
+                         {'high': 'h', 'medium': 'm', 'low': 'l', '-': ''}[r['tagger_confidence']],
+                         status, dp, page,
+                         1 if 'same as' in r['notes'].lower() else 0,
+                         [crops[r['problem_id']]['f'], crops[r['problem_id']]['w'], crops[r['problem_id']]['h']] if r['problem_id'] in crops else 0])
+        if status != 'u': tagged_per_paper[pi] += 1
+
+for i, p in enumerate(papers):
+    p['n'] = tagged_per_paper.get(i, 0)
+copied = {p['fromf'] for p in papers if p.get('fromf')}
+for p in papers:
+    if p['f'] in copied: p['copies'] = 1   # its problems are tagged on its category copies
+
+# ---------------------------------------------------------------- verify against the archive's own analysis
+def stats(rows, olympiad):
+    tagged = [r for r in rows if r[7] != 'u']
+    n = len(tagged)
+    uses, weighted, prim_n = Counter(), Counter(), Counter()
+    for r in tagged:
+        tops = {t.split('/')[0] for t in r[4] + r[5]}
+        for t in tops: uses[t] += 1
+        ptops = sorted({t.split('/')[0] for t in r[4]})
+        for t in ptops:
+            weighted[t] += 1 / len(ptops); prim_n[t] += 1
+    return n, uses, weighted, prim_n
+
+checks = []
+def check_table(olympiad, table, sel):
+    rows = [r for r in problems if papers[r[0]]['o'] == olympiad and sel(r)]
+    n, uses, weighted, prim_n = stats(rows, olympiad)
+    ref = [x for x in csv.DictReader(open(f'{MAINT}/data/{olympiad}/topic_frequency.csv', encoding='utf-8-sig'))
+           if x['table'] == table and x['kind'] == 'topic']
+    if not ref: fail(f'table {table} not in archive CSV')
+    for x in ref:
+        t = x['topic']
+        ok = (int(x['group_n']) == n and int(x['count']) == uses[t] and int(x['extra1']) == prim_n[t]
+              and abs(float(x['extra2']) - weighted[t] / n) < 0.00006)
+        if not ok:
+            fail(f'{table}/{t}: archive says n={x["group_n"]} count={x["count"]} prim={x["extra1"]} w={x["extra2"]}, '
+                 f'site computes n={n} count={uses[t]} prim={prim_n[t]} w={weighted[t]/n:.4f}')
+    checks.append(f'{table}: n={n}, {len(ref)} topics match')
+
+check_table('BdMO', 'BdMO - all tagged (every appearance)', lambda r: True)
+for c, lab in [('Primary', 'Primary'), ('Junior', 'Junior'), ('Secondary', 'Secondary'), ('HigherSecondary', 'Higher Secondary')]:
+    check_table('BdMO', f'BdMO {lab} - all rounds', lambda r, c=c: r[1] == c)
+check_table('BdPhO', 'BdPhO - all tagged', lambda r: True)
+for c in BDPHO_CATS:
+    check_table('BdPhO', f'BdPhO Category {c} - all rounds', lambda r, c=c: r[1] == c)
+
+# ---------------------------------------------------------------- figures for the study plan
+# Read as published in the archive's own analysis tables (topic_frequency.csv), not recomputed.
+def table(olympiad, name, kind):
+    rows = [x for x in csv.DictReader(open(f'{MAINT}/data/{olympiad}/topic_frequency.csv', encoding='utf-8-sig'))
+            if x['table'] == name and x['kind'] == kind]
+    if not rows: fail(f'missing archive table {name}')
+    return rows
+
+facts = {}
+facts['late'] = {'n': int(table('BdMO', 'BdMO Sec + HS National - topics in late (harder) positions', 'late_vs_early')[0]['group_n']),
+                 'rows': [{'t': x['topic'], 'late': float(x['share']), 'early': float(x['extra1'])}
+                          for x in table('BdMO', 'BdMO Sec + HS National - topics in late (harder) positions', 'late_vs_early')]}
+facts['periods'] = {}
+for per in ['2006-2014', '2015-2024']:
+    rows = table('BdMO', f'BdMO Sec + HS National, {per}', 'topic')
+    facts['periods'][per] = {'n': int(rows[0]['group_n']), 'share': {x['topic']: float(x['share']) for x in rows}}
+combo = table('BdMO', 'BdMO - most common topic combinations', 'combination')
+facts['pair'] = {'name': combo[0]['topic'], 'count': int(combo[0]['count'])}
+bycat = [x for x in csv.DictReader(open(f'{MAINT}/data/BdMO/topic_frequency_by_category.csv', encoding='utf-8-sig'))
+         if x['table'] == 'combination' and x['topic'] == combo[0]['topic']]
+facts['pair']['byCat'] = {x['category']: int(x['count']) for x in bycat}
+if sum(facts['pair']['byCat'].values()) != facts['pair']['count']:
+    fail('pair counts by category do not add up to the total')
+facts['phoC'] = {}
+for key, name in [('all', 'BdPhO Category C - all rounds'), ('national', 'BdPhO Category C - National'),
+                  ('regional', 'BdPhO Category C - Regional (short questions, 2018-2026)')]:
+    rows = table('BdPhO', name, 'topic')
+    facts['phoC'][key] = {'n': int(rows[0]['group_n']), 'count': {x['topic']: int(x['count']) for x in rows},
+                          'share': {x['topic']: float(x['share']) for x in rows}}
+
+# ---------------------------------------------------------------- gaps (from the archive's Missing lists)
+def clean_note(s):
+    s = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', lambda m: m.group(1), s)   # markdown link -> its text
+    return s.strip()
+
+gaps = {}
+for olympiad in ['BdMO', 'BdPhO']:
+    out = []
+    for x in csv.DictReader(open(f'{MAINT}/data/{olympiad}/missing.csv', encoding='utf-8-sig')):
+        found = clean_note(x['found_elsewhere'])
+        out.append({'y': x['year'], 'r': x['round'], 'c': x['category'], 's': x['status'],
+                    'note': clean_note(x['note']), 'found': bool(found)})
+    gaps[olympiad] = out
+
+# ---------------------------------------------------------------- totals for the home page
+def count(o, **kw):
+    return sum(1 for p in papers if p['o'] == o and all(p.get(k) == v for k, v in kw.items()))
+totals = {}
+for o in ['BdMO', 'BdPhO']:
+    rows = [r for r in problems if papers[r[0]]['o'] == o]
+    ys = sorted({p['y'] for p in papers if p['o'] == o and p['y']})
+    totals[o] = {
+        'papers': count(o), 'split': sum(1 for p in papers if p['o'] == o and p['kind'].startswith('split')),
+        'secondary': sum(1 for p in papers if p['o'] == o and p['kind'] in ('secondary', 'split-secondary', 'wayback')),
+        'solutions': sum(1 for p in papers if p['o'] == o and p.get('sol')),
+        'rows': len(rows), 'tagged': sum(1 for r in rows if r[7] != 'u'),
+        'unreadable': sum(1 for r in rows if r[7] == 'u'),
+        'firstYear': ys[0], 'lastYear': ys[-1], 'years': len(ys),
+        'editions': sorted({p['ed'] for p in papers if p['o'] == o and p.get('ed')}),
+        'bytes': sum(p['size'] for p in papers if p['o'] == o),
+    }
+
+# ---------------------------------------------------------------- write
+local = WITH_PAPERS or os.path.isdir(os.path.join(SITE, 'papers'))
+if WITH_PAPERS:
+    for p in papers:
+        dst = os.path.join(SITE, 'papers', p['f'])
+        if not os.path.exists(dst) or os.path.getsize(dst) != p['size']:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(f'{ROOT}/{p["f"]}', dst)   # copy only; the archive is never changed
+
+out_papers = []
+for p in papers:
+    out_papers.append({k: v for k, v in p.items() if v not in (None, '', [], False) or k in ('n',)})
+
+data = {
+    'built': date.today().isoformat(),
+    'local': bool(local),
+    'cats': {'BdMO': BDMO_CATS, 'BdPhO': BDPHO_CATS},
+    'catLabel': CAT_LABEL, 'catClasses': CAT_CLASSES,
+    'topics': TOPICS, 'subtopics': SUBTOPICS,
+    'rounds': ROUND_ORDER, 'roundLabel': ROUND_LABEL,
+    'papers': out_papers,
+    'problems': problems,
+    'gaps': gaps, 'totals': totals, 'facts': facts,
+}
+os.makedirs(os.path.join(SITE, 'data'), exist_ok=True)
+js = 'window.ARCHIVE=' + json.dumps(data, ensure_ascii=True, separators=(',', ':')) + ';\n'
+open(os.path.join(SITE, 'data', 'archive.js'), 'w', encoding='ascii').write(js)
+
+print('papers:', len(papers), dict(Counter(p['o'] for p in papers)))
+print('kinds:', dict(Counter((p['o'], p['kind']) for p in papers)))
+print('problems:', len(problems), '| page known:', dict(page_source), '| pictures:', sum(1 for p in problems if p[11]))
+for c in checks: print('  OK', c)
+print('totals:', json.dumps(totals))
+print('wrote', os.path.join(SITE, 'data', 'archive.js'), round(len(js) / 1024), 'KB', '(local papers)' if local else '(links to sources)')

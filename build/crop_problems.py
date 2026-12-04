@@ -1,0 +1,313 @@
+"""Cut each problem out of its original paper as an image (what was printed, nothing retyped).
+
+For each tagged problem with a printed number and a known page:
+  start = the first line on that page that begins with the problem's number
+          (ASCII or Bangla digits, optionally after "Problem", "Q" or the Bangla word for problem);
+  end   = just above the next problem's number on the same page, or the end of the page's content.
+A crop is made only if all checks pass, otherwise the problem keeps its "Open paper" link:
+  - the page has a text layer (scanned papers are skipped);
+  - the problem's number is found on the page, and the next number is found below it or the problem
+    is the last one on the page AND the next page does not continue it;
+  - where the problem has English phrases (from find_pages.py), at least one lies inside the crop;
+  - the crop is between 18 and 700 points tall.
+Reads D:/Olympiad only. Writes ../site/crops/<problem_id>.webp and build/crops.json.
+
+Usage: python crop_problems.py [national|all] [--limit N]
+"""
+import csv, json, os, re, sys
+from collections import Counter
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import pypdfium2 as pdfium
+from PIL import ImageOps
+from pdf_lines import page_lines
+csv.field_size_limit(10**9)
+
+ROOT = 'D:/Olympiad'
+SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
+OUT = os.path.join(SITE, 'crops')
+SCALE = 2.0                      # 144 dpi: sharp on phones, small files
+BN = str.maketrans('\u09e6\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee\u09ef', '0123456789')
+MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09cd\u09af\u09be|\u09b8\u09ae\u09b8\u09be|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8)\s*)?([0-9\u09e6-\u09ef]{1,2})(\s*[.):\u0964]|\s+(?=\S))')
+
+scope = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'national'
+limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
+
+def letters(s): return re.sub(r'[^a-z]', '', s.lower())
+
+# English phrases per problem, reused from the page finder
+exec(open(os.path.join(HERE, 'find_pages.py'), encoding='utf-8').read().split('rows = []')[0].split('# problem text by id')[0])
+texts = {}
+for o in ['BdMO', 'BdPhO']:
+    for root, ds, fs in os.walk(f'{ROOT}/_maintenance/md_sources/{o}/Topics'):
+        if 'by_topic' not in root: continue
+        for f in fs:
+            if f.endswith('.md'):
+                md = open(os.path.join(root, f), encoding='utf-8').read()
+                pid = md.split('\n', 1)[0].lstrip('# ').strip()
+                if pid not in texts: texts[pid] = body_of(md)
+found_pages = json.load(open(os.path.join(HERE, 'pages.json')))
+
+jobs = []; tally0 = Counter()
+# pictures a person found faulty (crops_rejected.txt: problem id, tab, reason): not cut again
+_rj = os.path.join(HERE, 'crops_rejected.txt')
+rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else set()
+existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
+for o in ['BdMO', 'BdPhO']:
+    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+        if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
+        if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): tally0['answers in file'] += 1; continue
+        if scope == 'national' and not r['round'].startswith('National'): continue
+        if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: continue   # forum transcriptions show raw markup
+        if scope == 'new' and r['problem_id'] in existing: continue
+        if r['problem_id'] in rejected: tally0['rejected by a person'] += 1; continue
+        page = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
+        if not page: continue
+        jobs.append((r['problem_id'], f'{ROOT}/{o}/{r["source_file"]}', page, int(r['problem_no'])))
+if limit: jobs = jobs[:limit]
+
+docs, lines_cache = {}, {}
+def doc(pdf):
+    if pdf not in docs:
+        if len(docs) > 40: [d.close() for d in docs.values()]; docs.clear(); lines_cache.clear()
+        docs[pdf] = pdfium.PdfDocument(pdf)
+    return docs[pdf]
+def lines_of(pdf, page):
+    k = (pdf, page)
+    if k not in lines_cache:
+        d = doc(pdf)
+        lines_cache[k] = page_lines(d[page - 1]) if 1 <= page <= len(d) else ([], (0, 0))
+    return lines_cache[k]
+
+def markers(lines, H):
+    """[(y0, number, line_index)] for lines that start with a problem number, outside header/footer bands."""
+    body_x = sorted(l[0] for l in lines)[len(lines) // 2] if lines else 0
+    left = sorted(l[0] for l in lines)[len(lines) // 10] if lines else 0   # the page's left margin column
+    out = []
+    for i, (x0, y0, x1, y1, s) in enumerate(lines):
+        m = MARK.match(s)
+        if not m:
+            # a Bangla label spelt another way: up to 10 characters, then a Bangla number and ":" or "."
+            mb = re.match(r'^\S{1,10}\s*([০-৯]{1,2})\s*[:.।]', s)
+            if mb: out.append((y0, int(mb.group(1).translate(BN)), i)); continue
+            # the Bangla word for "problem" with a number the font made unreadable ("{", "}"): number unknown
+            if re.match(r'^সমস\S{0,3}া\s*\S{1,2}\s*:', s): out.append((y0, None, i))
+            continue
+        punct = m.group(2).strip() != ''
+        labelled = not s[0].isdigit() and not ('\u09e6' <= s[0] <= '\u09ef')
+        # a bare "7 ..." counts only when it hangs clearly left of the text, at the page's left margin
+        if not (punct or labelled or (x0 < body_x - 12 and x0 <= left + 6)): continue
+        out.append((y0, int(m.group(1).translate(BN)), i))
+    return out
+
+def style(t):
+    """How a label is written: 'P' Problem N, 'Q' QN, 'B' the Bangla word, 'n' a number with . ) or :, 'x' a bare number."""
+    if re.match(r'Prob', t): return 'P'
+    if re.match(r'Q', t): return 'Q'
+    if re.match(r'[ঀ-৥]', t): return 'B'
+    return 'n' if re.match(r'[0-9০-৯]{1,2}\s*[.):।]', t) else 'x'
+
+def same_kind(lines, a, b):
+    """Could marker b label a problem in the same series as marker a? A list item inside a problem is not one."""
+    la, lb = lines[a[2]], lines[b[2]]; sa, sb = style(la[4]), style(lb[4])
+    if (sa == 'x') != (sb == 'x'): return False          # a hanging bare number pairs only with another one
+    if sa in 'PB' and sb in 'PB': return True
+    return sa == sb and abs(la[0] - lb[0]) <= 8
+
+FIG = re.compile(r'figure|diagram|picture|graph|shown|drawing|sketch|image|circuit|চিত্র|িচত|ছবি|ছিব|wPÎ|Qwe', re.I)
+def has_drawing(pg, H, top, end):
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        if H - t >= top - 4 and H - b <= end + 4 and (r - l) > 25 and (t - b) > 18: return True
+    return False
+
+def is_footer(l, H):
+    """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
+    if l[1] < H * 0.86: return False
+    return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'20[0-2][0-9]|২০[০-২][০-৯]', l[4]) and l[1] > H * 0.88)
+
+def blank_rows(g, a=0, b=None):
+    """Rows of a greyscale image with at most 8 dark pixels: blank apart from thin vertical rules (boxed papers)."""
+    w, h = g.size; b = h if b is None else min(b, h); out = []
+    for y in range(max(0, a), b):
+        if sum(g.crop((0, y, w, y + 1)).histogram()[:170]) <= 8: out.append(y)
+    return out
+
+ANSWER_HEAD = re.compile(r'^\s*(উ\S{0,4}র|Answer|Ans\.?)\s*$', re.I)
+anscol_cache = {}
+def answer_column_x(lines, W):
+    """x of an answer-column heading ("উত্তর" or "Answer") on the right of the page, or None."""
+    xs = [l[0] for l in lines if l[0] > W * 0.55 and len(l[4]) <= 10 and ANSWER_HEAD.match(l[4])]
+    return min(xs) if xs else None
+
+def content_end(lines, H, after_y):
+    ys = [l[3] for l in lines if l[1] >= after_y - 1 and l[1] < H * 0.93 and not re.fullmatch(r'[\d\s\-/.|]+', l[4])]
+    return max(ys) if ys else None
+
+ANS = re.compile(r'(?i)\b(ans|answer|correct answer)\s*[:.=\-]+\s*\(?([a-e]|[1-5])\b')
+HEAD = re.compile(r'^\s*(Part|Section|Group)\s*[-:]?\s*([A-H]|[0-9]{1,2}|I{1,3}|IV|V)\b|\b(Long|Short)\s+(MCQ\s+)?Questions?\b|^\s*Problem\s*:', re.I)
+MARKUP = re.compile(r'\\[A-Za-z]{2,}|\$\$|\[(?:math|tex)\]', re.I)      # forum transcriptions (\BAD, $$); not the cent sign, old fonts use it
+ROWNO = re.compile(r'^\s*([\u09e6-\u09ef]{1,2})(?:\s|[.)\u0964]|$)')   # a table row's bare Bangla number (a bare ASCII digit is usually a denominator)
+# solution copies that print a marking key such as "(Ans) (MEDIUM, EM)" (BdPhO 2018 regional sets; found by tag check 01)
+SOLN = re.compile(r'\(Ans\)|\((?:EASY|MEDIUM|HARD)\s*[,)]')
+ans_cache = {}
+def has_answers(pdf):
+    """Does any page of this file print an answer ("Ans: C")? Then none of its problems gets a picture."""
+    if pdf not in ans_cache:
+        ans_cache[pdf] = False
+        d = doc(pdf)
+        for i in range(len(d)):
+            tp = d[i].get_textpage(); t = tp.get_text_range(); tp.close()
+            if any(ANS.search(ln) or SOLN.search(ln) for ln in t.splitlines()): ans_cache[pdf] = True; break
+    return ans_cache[pdf]
+
+def coloured_text(page, H, top, end):
+    """Number of clearly coloured characters inside the cut: how these files mark the right option."""
+    import ctypes
+    tp = page.get_textpage(); n = 0; R, G, B, A_ = (ctypes.c_uint() for _ in range(4))
+    for i in range(tp.count_chars()):
+        l, b, r, t = tp.get_charbox(i)
+        if r <= l or not (top - 2 <= H - t and H - b <= end + 2): continue
+        if pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A_) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: n += 1
+    tp.close(); return n
+
+os.makedirs(OUT, exist_ok=True)
+result, tally = {}, Counter()
+for pid, pdf, page, no in jobs:
+    lines, (W, H) = lines_of(pdf, page)
+    if has_answers(pdf): tally['file prints answers'] += 1; continue
+    if len(lines) < 3: tally['no text layer'] += 1; continue
+    ms = markers(lines, H)
+    mine = [m for m in ms if m[1] == no]
+    if not mine: tally['number not found on page'] += 1; continue
+    own = mine[0][0]
+    start = own
+    # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
+    before = [m for m in ms if m[0] < own - 1]
+    if before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
+    if page > 1 and start == own:                       # does the problem already begin on the page before?
+        pl, (pw, pH) = lines_of(pdf, page - 1)
+        if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 for m in markers(pl, pH)):
+            tally['starts on previous page'] += 1; continue
+    nxt = [m for m in ms if m[0] > own + 4 and (m[1] == no + 1 or m[1] is None) and same_kind(lines, mine[0], m)]
+    if nxt:
+        # up to the next number's line (figures included); text that dips lower may go to its middle, no further
+        ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
+        above = [l[3] for l in lines if l[1] >= start - 1 and l[1] < ny0 - 1]
+        end = max(ny0 - 1, min(max(above, default=ny0) + 4, nmid))
+    else:
+        later = [m for m in ms if m[0] > own + 4 and m[1] != no and same_kind(lines, mine[0], m)]
+        if later: tally['another number follows'] += 1; continue
+        # last on this page: make sure the next page does not continue it
+        nl, (W2, H2) = lines_of(pdf, page + 1)
+        if nl:
+            nm = markers(nl, H2)
+            first_marker = min((m[0] for m in nm if m[1] in (no + 1, None) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
+            body = [l for l in nl if l[1] > H2 * 0.08 and l[1] < H2 * 0.93 and not re.fullmatch(r'[\d\s\-/.|]+', l[4])]
+            if body and (first_marker is None or body[0][1] < first_marker - 4):
+                tally['continues on next page'] += 1; continue
+        if content_end(lines, H, start) is None: tally['no content'] += 1; continue
+        end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
+        # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
+        foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
+        if foot: end = min(end, min(foot) - 2)
+    prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
+    top = max(start - 6, (max(prev) + 0.5) if prev else 0)
+    # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
+    _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
+    _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 else False
+    if _top_ink:
+        floor_y = (max(prev) + 0.5) if prev else 0
+        cand = [y for y in blank_rows(_t) if (max(0, top - 12) + y / SCALE) >= floor_y]
+        if not cand: tally['ink at top edge'] += 1; continue
+        top = max(0, top - 12) + max(cand) / SCALE
+    if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
+    inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and l[3] <= end + 1))
+    ph = phrases(texts.get(pid, ''))
+    if ph and not any(p in inside for p in ph): tally['own text not inside'] += 1; continue
+    x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
+    img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
+    if nxt:
+        # cut only along a fully blank row right beside the next number; nothing is ever discarded to make a cut fit
+        lo, hi = max(ny0 - 14, own + 8), nmid
+        img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - hi, W - x1, top)).to_pil().convert('RGB')
+        g = img.convert('L'); gw, gh = g.size
+        blank = blank_rows(g, max(1, int((lo - top) * SCALE)))
+        if not blank: tally['no blank row to cut along'] += 1; continue
+        img = img.crop((0, 0, gw, min(blank, key=lambda y: abs(y - (ny0 - top) * SCALE)) + 1))
+    # trim blank space at the bottom (keeps figures, which are not text)
+    ink = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
+    if not ink: tally['blank'] += 1; continue
+    img = img.crop((0, 0, img.width, min(img.height, ink[3] + 14)))
+    # a table whose last column is narrow is an answer column (headed "উত্তর"/"Answer", sometimes in an old font
+    # that can't be read): the picture stops at that column's left rule. A readable heading with no rule = no picture.
+    if pdf not in anscol_cache:
+        xs = [answer_column_x(lines_of(pdf, q)[0], lines_of(pdf, q)[1][0]) for q in range(1, len(doc(pdf)) + 1)]
+        xs = [x for x in xs if x is not None]
+        anscol_cache[pdf] = min(xs) if xs else None
+    gcol = img.convert('L'); cw, ch = gcol.size
+    rules = [cx for cx in range(cw) if ch > 20 and sum(gcol.crop((cx, 0, cx + 1, ch)).histogram()[:150]) > ch * 0.6]
+    groups = []
+    for cx in rules:
+        if groups and cx - groups[-1][-1] <= 3: groups[-1].append(cx)
+        else: groups.append([cx])
+    rx = [g[0] for g in groups]
+    if len(rx) >= 3 and (rx[-1] - rx[-2]) < cw * 0.3 and (rx[-1] - rx[-2]) > cw * 0.04:
+        # the column cut off must hold no drawing or image: a figure in a narrow last column is not an answer
+        cx0, cx1 = x0 + rx[-2] / SCALE, x0 + rx[-1] / SCALE; pgo = doc(pdf)[page - 1]; fig_there = False
+        for ob in pgo.get_objects(max_depth=4):
+            if ob.type not in (2, 3): continue
+            try: l, b, r, t = ob.get_pos()
+            except Exception: continue
+            if l >= cx0 - 2 and r <= cx1 + 2 and H - t >= top - 4 and H - b <= top + img.height / SCALE + 4 and (r - l) > 12 and (t - b) > 12: fig_there = True; break
+        if fig_there: tally['last column holds a figure'] += 1; continue
+        img = img.crop((0, 0, rx[-2], img.height))
+    elif anscol_cache[pdf] is not None:
+        tally['answer column, rule not found'] += 1; continue
+    # the source marks the answer on some files (red or highlighted option, "Ans: C"): no picture for those
+    sm = img.resize((max(1, img.width // 2), max(1, img.height // 2))); pxs = sm.tobytes()
+    yellow = red = 0
+    for i in range(0, len(pxs), 3):
+        r_, g_, b_ = pxs[i], pxs[i + 1], pxs[i + 2]
+        if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
+        elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
+    if coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE)) or yellow > 60 or red > 25 or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)):
+        tally['answer may be visible'] += 1; continue
+    # trim blank sides by ink
+    bb = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
+    lx, rx = max(0, bb[0] - 24), min(img.width, bb[2] + 24)
+    img = img.crop((lx, 0, rx, img.height)); x0 = lx / SCALE
+    # completeness: nothing cut at the top, and every text line of this problem is inside the picture
+    gg = img.convert('L')
+    if sum(gg.crop((0, 0, gg.width, 2)).histogram()[:130]) > 16: tally['ink at top edge'] += 1; continue
+    limit_y = nxt[0][0] if nxt else H
+    mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
+    if mine_lines and top + img.height / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
+    whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
+    if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end): tally['figure mentioned, none inside'] += 1; continue
+    # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
+    # and a picture that ends at the page foot must not stop mid-sentence (a table row carried onto the next page)
+    pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + img.height / SCALE + 1), key=lambda l: l[1])
+    rest = [l[4].strip() for l in pic[1:] if l[1] > own + 2]
+    if any(HEAD.search(t) for t in rest): tally['section heading inside'] += 1; continue
+    if any(MARKUP.search(l[4]) for l in pic): tally['forum markup inside'] += 1; continue
+    if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
+    if not nxt:
+        # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
+        last_t = pic[-1][4].strip() if pic else ''
+        if pic and pic[-1][3] > H * 0.85 and not re.match(r'\(?[A-Ea-e]\)', last_t) and len(re.findall(r'[A-Za-z]{2,}', last_t)) >= 6 and not re.search(r'[.?!:;)\]]\s*$', last_t): tally['ends mid-sentence'] += 1; continue
+    name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
+    img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
+    result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + img.height / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
+    tally['cropped'] += 1
+
+for d in docs.values(): d.close()
+old = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
+old.update(result)
+json.dump(old, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
+print('problems considered:', len(jobs)); print(dict(tally), dict(tally0))
+size = sum(os.path.getsize(os.path.join(OUT, v['f'])) for v in result.values())
+print('crops written:', len(result), 'total', round(size / 1e6, 1), 'MB')

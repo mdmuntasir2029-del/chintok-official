@@ -1,0 +1,15 @@
+"""Make one self-contained HTML file (style, script and data inlined) from site/.
+Output: ../site/Olympiad-Paper-Archive.html  (about 1.6 MB). It sits next to site/papers/ so its paper links
+open the PDFs; on its own, without that folder, the pages work but the paper links do not."""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.join(HERE, '..', 'site')
+read = lambda p: open(os.path.join(SITE, p), encoding='utf-8').read()
+html = read('index.html')
+html = html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>\n' + read('assets/site.css') + '\n</style>', 1)
+html = html.replace('<script src="data/archive.js"></script>', '<script>\n' + read('data/archive.js').replace('</', '<\\/') + '\n</script>', 1)
+html = html.replace('<script src="assets/app.js"></script>', '<script>\n' + read('assets/app.js') + '\n</script>', 1)
+assert 'assets/' not in html.split('<style>')[0] and 'src="data/' not in html, 'an asset was not inlined'
+out = os.path.normpath(os.path.join(SITE, 'Olympiad-Paper-Archive.html'))
+open(out, 'w', encoding='utf-8').write(html)
+print('wrote', out, round(len(html.encode('utf-8')) / 1024), 'KB')
