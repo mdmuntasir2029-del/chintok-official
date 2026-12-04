@@ -1,0 +1,4 @@
+# Python 3.10 or newer. Install with:  python -m pip install -r requirements.txt
+# check_site.py also needs Google Chrome or Microsoft Edge installed (it renders the pages headless).
+pypdfium2>=5.15
+pillow>=12.0
