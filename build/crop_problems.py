@@ -47,6 +47,13 @@ for o in ['BdMO', 'BdPhO']:
                 md = open(os.path.join(root, f), encoding='utf-8').read()
                 pid = md.split('\n', 1)[0].lstrip('# ').strip()
                 if pid not in texts: texts[pid] = body_of(md)
+# the archive removed the text block from 1,024 pilot problems (handover note, section 7): take their text from machine_text.jsonl
+_mt = f'{ROOT}/_maintenance/data/machine_text.jsonl'
+if os.path.exists(_mt):
+    for _ln in open(_mt, encoding='utf-8'):
+        try: _o = json.loads(_ln)
+        except ValueError: continue
+        if _o.get('problem_id') and _o.get('text') and not texts.get(_o['problem_id'], '').strip(): texts[_o['problem_id']] = _o['text']
 found_pages = json.load(open(os.path.join(HERE, 'pages.json')))
 
 jobs = []; tally0 = Counter()
