@@ -1,0 +1,71 @@
+# CLAUDE.md: how to work on this project
+
+Read [README.md](README.md) first. It is the single source of truth for what the project is and how it is built. This file holds the rules and the routine for Claude sessions, as the owner gave them.
+
+## Hard rules
+
+1. **Archive is read-only.**
+   - Never edit, add or delete anything under `D:\Olympiad`, except this folder, `D:\Olympiad\Olympiad-Website`.
+   - The archive's own folders (`BdMO`, `BdPhO`, `_maintenance`, the top-level PDFs) are strictly read-only.
+   - Never import the archive's Python scripts in place, because that writes `__pycache__` there. Copy them.
+2. **Never open `.env.local`** or any `.env*` file; they hold keys. Never commit keys.
+3. **Never invent numbers.** Use only the archive's figures, or clearly labelled placeholders.
+4. **No garbled text anywhere.** "Mostly clean is not good enough." `check_site.py` must pass.
+5. **Never show machine-extracted problem text** on the site. Problems are pictures cut from the papers, plus links.
+6. **No logos, nothing official-looking.** The footer says the site is independent and not affiliated.
+7. **Ask the organisers before the paper PDFs go online.** Flag it whenever a deploy would publish them.
+8. **Report honestly.** Never call a crop "complete" or a sample "clean" without having looked at it on its full page.
+
+## The routine for every run (owner's instruction, 2026-12-04)
+
+### 1. Cropping, by the scripts only
+
+From `build/`, run:
+```
+python crop_problems.py new
+python audit_crops.py
+python audit_foreign.py
+python build_data.py --with-papers
+python verify_papers.py
+python check_site.py
+python make_single_file.py
+```
+
+Look only at what the audits flag, plus a small random sample.
+- **How to look:** judge each cut as a box on its full page, never the picture alone.
+- **Faulty pictures:** add them to `build/crops_rejected.txt` (id, tab, reason), delete their file and their `crops.json` entry, then rebuild.
+- **A new kind of defect:** add a rule for it to `crop_problems.py`, so the next run catches it unattended.
+
+### 2. Tag check
+
+Run `python tag_check.py packet <batch>`, then tag the sheets blind into `tag_checks/<batch>/answers.csv`.
+- **Blind means blind:** don't open `key.csv` or the archive's tags before the compare.
+- **Defective pictures:** put a note in the answer's note column (two problems in one picture, raw markup, cut off) and fix them after the compare.
+
+Then run `python tag_check.py compare <batch>`. The confusing ones (the disagreements) go to the owner's son for review, in `review.html`. He saves `tag_corrections_<batch>.csv` and applies it to the archive himself.
+
+The owner said on 2026-12-04 that tagging can wait; check before starting packets 02 and 03. An API tagging script is proposed, not decided.
+
+### 3. Commit and push
+
+1. Commit the new pictures, scripts and site data on `main`, ending the message with the Co-Authored-By line.
+2. Push `main`.
+3. Bring `staging` level with `main` and push it:
+   ```
+   git switch staging
+   git pull --ff-only
+   git merge main
+   git push origin staging
+   git switch main
+   ```
+4. Never commit `tag_checks/`, `.env*` or `shots/`.
+
+## Practical notes
+
+- **Python on this machine:** Python 3.14. Run scripts with `python -B` (no `__pycache__`).
+- **Encoding:** use `PYTHONIOENCODING=utf-8` when output holds Bangla.
+- **Writing Python:** don't write it through a bash heredoc that contains backslashes. Use the file tools.
+- **Bangla in the papers:** old Bijoy/Sutonny fonts extract as Latin gibberish (for example "¢" or "‡"). That is not forum markup.
+- **The archive's handover:** `D:\Olympiad\_maintenance\handover_antigravity`. Take only its "clean" crops, through `merge_handover.py`.
+- **Problem texts:** the archive's 1,024 pilot problems (BdMO 2019, BdPhO 2023) have no text in `md_sources`. The scripts fall back to `_maintenance/data/machine_text.jsonl`.
+- **Leftover folder:** a stray empty `D:\Olympiad-Website` (outside the archive) is left over from before the move. The owner deletes it.

@@ -1,89 +1,333 @@
-# Olympiad Paper Archive: website
+# Olympiad Paper Archive
 
-An independent, unofficial website for the BdMO and BdPhO past-paper archive in `D:\Olympiad`.
-It is a static site: plain HTML, CSS and JavaScript, with no server code and no build tools to install.
+A free archive of past papers from the **Bangladesh Mathematical Olympiad (BdMO)** and the **Bangladesh Physics Olympiad (BdPhO)**:
+- every paper as published;
+- every readable problem tagged by topic;
+- how often each topic comes up;
+- a study plan;
+- a public website.
 
-## Folders
+A 15-year-old student built it, and the family plans to donate it to the BdMO organising committee. It is **independent and not affiliated** with BdMO or BdPhO. It carries no logos and nothing that suggests it is official.
+
+This README is the single source of truth for the project: the archive, the website, how both are built and checked, and their limits. Rules for Claude sessions working on it are in [CLAUDE.md](CLAUDE.md).
+
+**Contents**
+1. [The two parts](#1-the-two-parts)
+2. [What the archive holds](#2-what-the-archive-holds)
+3. [Scope and sources](#3-scope-and-sources)
+4. [Coverage gaps](#4-coverage-gaps)
+5. [Topic tags and how accurate they are](#5-topic-tags-and-how-accurate-they-are)
+6. [Key findings](#6-key-findings)
+7. [Study material](#7-study-material)
+8. [The website](#8-the-website)
+9. [Problem pictures (crops)](#9-problem-pictures-crops)
+10. [Tag check](#10-tag-check)
+11. [Building and checking](#11-building-and-checking)
+12. [The archive's maintenance folder](#12-the-archives-maintenance-folder)
+13. [Rules that never change](#13-rules-that-never-change)
+14. [Caveats](#14-caveats)
+15. [Open items](#15-open-items)
+
+---
+
+## 1. The two parts
+
+| Part | Where | What |
+|---|---|---|
+| **The archive** | `D:\Olympiad` (not in this repository) | The papers, topic PDFs, analysis and study material, all as PDFs. Its build scripts and data live in the hidden `D:\Olympiad\_maintenance`. |
+| **The website** | `D:\Olympiad\Olympiad-Website` (this repository) | A static site built from the archive. It reads the archive and never writes to it. |
+
+The archive is the authority. The website only presents it and checks that its figures match the archive's own.
+
+## 2. What the archive holds
+
+Figures as the website reads them from the archive's tag index (December 2026):
+
+| | BdMO | BdPhO |
+|---|---|---|
+| Question papers (PDF) | 1,164 (incl. 829 split copies and 30 from secondary sources) | 243 (incl. 28 official solutions and 4 sample sets) |
+| Problems in the tag index | 9,434 | 2,101 |
+| Tagged by topic | 9,286 | 2,099 |
+| Unreadable (not tagged) | 148 | 2 |
+| Years | 2004-2026 | 2nd-16th edition, 2012-2026 |
+| Categories | Primary, Junior, Secondary, Higher Secondary | A, B, C, D |
+
+The archive's own PROJECT_SUMMARY (dated 2026-11-28) gives slightly different figures (9,235 tagged; 245 BdPhO PDFs). Both differences have reasons:
+- **Tagged problems:** 53 more problems were tagged after that date.
+- **BdPhO PDFs:** 2 of the 245 are rules notices, not question papers.
+
+**Archive layout** (`D:\Olympiad`, every user-facing file is a PDF):
+
+| Folder or file | What is inside |
+|---|---|
+| `README.pdf` | Start here: what to open first. |
+| `Study_Plan.pdf` | A 12-week plan using both olympiads (a suggestion, not an official guideline). |
+| `PROJECT_SUMMARY.pdf`, `Scope_and_Caveats.pdf` | Main numbers and findings; what the archive covers and its limits. Their content is merged into this README. |
+| `<Olympiad>/Papers` | The question papers by year (BdPhO: edition), round and category, as downloaded, plus split copies, i.e. one category or region cut out of a combined paper (e.g. `BdMO_2015_Regional_Ctg_Secondary.pdf`). Folders starting with `_` hold papers whose round or category is not stated at source. Category folders with split copies have an `INDEX.pdf`. |
+| `<Olympiad>/Topics` | Every tagged problem, one PDF each, by category, then by topic (`by_topic`) and by pairs of topics (`by_combination`). Each links to its original paper. The topic list is `taxonomy.pdf`. |
+| `<Olympiad>/Analysis` | `topic_frequency.pdf` (all categories), one `Topic_Frequency_<category>.pdf` per category, `Category_Comparison.pdf`. |
+| `<Olympiad>/Study` | Per main topic: `notes.pdf` (key ideas, original worked examples) and `practice.pdf` (real past problems, easiest first). `Syllabus_by_Category.pdf`. |
+| `<Olympiad>/Coverage.pdf`, `Missing.pdf`, `Unlabelled_Categories.pdf`, `Sources.pdf` | Which years, rounds and categories exist; what is missing and where it was searched for; what is unlabelled at source; where every paper came from (address and date). |
+| `_maintenance` (hidden) | Scripts, data, logs and source notes. See [section 12](#12-the-archives-maintenance-folder). |
+
+## 3. Scope and sources
+
+- **The rule used throughout:** problems are never invented, rewritten or paraphrased. Every paper is the file as downloaded, or a page-for-page split copy of it. Year, round and category labels are used only when the source states them or they are printed on the paper. Otherwise the folder or file says "unlabelled at source", "RoundUnlabelled" or "RegionUnlabelled".
+- **BdMO, official:** matholympiad.org.bd: its questions page and the official Google Drive folder it links to (all 243 files), plus 9 question posts on the site (National 2020 and 2021).
+- **BdPhO, official:** bdpho.org past papers (239 files, 28 of them official solutions) and 4 sample-question PDFs.
+- **Secondary sources (BdMO only, used only to fill gaps):**
+  - files marked `SECONDARY_`: 9 AoPS printable PDFs, 4 mathbustle PDFs, and four finds of 2026-11-27 (one PDF attachment and three problem-set threads from the old BdMO forum, read through the Internet Archive);
+  - files marked `WAYBACK_`: the 2013 National papers (all four categories), posted on that forum by its "BdMO" account.
+- **Not used:** Kaggle and the AoPS collection pages (bot checks, not bypassed), Facebook (sign-in required), Cheenta (same BdPhO papers as bdpho.org).
+- **Split copies** were cut at the category and region headings, checked on the rendered pages. Where a new section starts part-way down a page (the 2020 "Full Problemset"), that page is in both copies.
+- **Round labels** on split copies follow the heading printed on the paper (বিভাগীয় = Divisional, আঞ্চলিক = Regional), which sometimes differs from the source's file name. Example: the 2007 and 2009 files named "regional" print বিভাগীয়.
+- **One oddity:** the 2008 "Sylhet" paper's heading names Bogura, while its footer names a venue in Sylhet. The copy keeps the name Sylhet.
+- **Class ranges:** BdMO Secondary is classes 9-10. BdPhO Category C is classes 9-10 (SSC candidates), per bdpho.org's notice for the 17th BdPhO (2027), kept in `BdPhO/Papers/_rules_and_notices`.
+
+## 4. Coverage gaps
+
+- **BdMO National:**
+  - no paper at all for 2017 or 2025 (the official Drive has no 2025 folder, and none was found anywhere);
+  - 2011, 2015 and 2016 are covered only partly, by secondary copies or forum transcriptions;
+  - 2013 is complete from the forum archive.
+- **Truncated at source:** six BdMO PDFs don't open (four from 2005, 2011 Rangpur, 2011 Bogra). Bogra is covered by a mathbustle copy.
+- **BdPhO:**
+  - the 1st edition has no papers, and there's no 16th (2026) national paper;
+  - national papers are missing for some categories in the 4th-6th and 8th-10th editions;
+  - regional papers start at the 8th edition, and selection rounds exist only for the 11th-13th.
+- **Full lists:** `BdMO/Missing`, `BdPhO/Missing`, `BdMO/Unlabelled_Categories`, and the Coverage PDFs.
+
+## 5. Topic tags and how accurate they are
+
+- **How tags were made:** every tag was assigned by reading the problem, one decision per distinct problem text. No keyword rule decided any tag. Tags read from short stems, or from page images ("rendered_page"), are marked medium confidence.
+- **Taxonomy:**
+  - BdMO: NumberTheory, Geometry, Algebra, Combinatorics, ArithmeticLogic.
+  - BdPhO: Mechanics, Thermal, WavesSound, Optics, ElectricityMagnetism, ModernPhysics, UnitsEstimation, ExperimentalData.
+  - Each has subtopics (`taxonomy.pdf`). A problem has one main tag and may have a second.
+- **First audit (2026-11-27):** 60 rows.
+- **Wider audit (2026-11-28):** 200 random rows, 25 in each of 8 groups, each checked against the paper:
+  - main topic wrong: 0-12% per group, before fixes;
+  - BdMO Secondary was highest, at 3 of 25, so all 1,599 Secondary problems were read again: about 1.3% needed a different topic, and a fresh 25-row check then found 0 errors;
+  - subtopic wrong: 0-8% per group;
+  - problem or number wrong: 0-4% for papers with a text layer, but 24% for problems read by OCR from page images.
+- **Error ranges are rough:** with 25 rows per group, each error rate is only roughly known. The 95% range for 0 errors out of 25 is 0-13%, so treat small differences between topic shares as noise.
+- **Fixed along the way:**
+  - in 16 of the 2012 all-category papers, the problem text came from another section (the tags were right);
+  - four BdPhO papers number their options like their questions;
+  - some Bangla-numbered papers had problem 1 starting at the date line.
+- **Rescued from "unreadable":** 991 problems had English or maths in the same paper and were tagged on 2026-11-27, at medium confidence where fragmentary. A 25-row check found no clear errors.
+- **"posN" numbers:** in papers numbered in Bangla numerals and read by OCR, "posN" means the N-th problem the English OCR could read, not the printed number. Use the linked paper.
+- **Ongoing checks:** each batch of pictures gets a blind tag check ([section 10](#10-tag-check)).
+
+## 6. Key findings
+
+From the archive's PROJECT_SUMMARY (2026-11-28; shares of tagged problems that use each topic). The website shows the current figures, which the build checks against the archive's `topic_frequency.csv`.
+
+- **BdMO Secondary (2,320 problems):** Number Theory 32%, Geometry 29%, Algebra 19%, Combinatorics 17%, arithmetic/logic 7%. Geometry is the most common topic among the late, harder problems in every category except Primary.
+- **BdPhO Category C (567 problems):** Mechanics 46%, Electricity & Magnetism 24%, Thermal 11%, Modern Physics 10%, Optics 7%.
+- **Across categories:**
+  - BdMO: arithmetic/logic falls from 28% (Primary) to 7-8% (Secondary, Higher Secondary), while Algebra and Combinatorics grow.
+  - BdPhO: Mechanics falls from 62% (A) to 42% (D), while Modern Physics grows from 1% to 14%.
+
+Topic shares describe past papers, not future exams.
+
+## 7. Study material
+
+- **`Study_Plan.pdf`:** 12 weeks, with 60% on your own category, 25% on the category above and 15% on the one below.
+- **Topic folders:** 10 of them, each with notes and practice lists of real past problems, easiest first, each showing its category.
+- **Worked examples:** the notes hold 43 original examples, written for this guide and labelled as such. Their numbers were checked by a script; they are not archive problems.
+- **What each category needs:** `BdMO/Study/Syllabus_by_Category`, `BdPhO/Study/Syllabus_by_Category`.
+- The study plan is a suggestion, not an official guideline.
+
+## 8. The website
+
+A static site: plain HTML, CSS and JavaScript, no server code, no build tools. Visual style follows the apple-design skill.
+
+**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about.
+
+**Look:** the site follows the visitor's system setting for light or dark. There is no toggle on the page yet; the home page always opens on the dark stage.
 
 | Path | What |
 |---|---|
-| `site/` | The website. Upload this folder to any static host (GitHub Pages, Netlify, a university web server). |
-| `site/papers/` | The paper PDFs, copied unchanged from the archive. |
-| `site/data/archive.js` | All the data the site shows, generated from the archive. Do not edit by hand. |
-| `build/build_data.py` | Reads `D:\Olympiad` (read-only) and writes `site/data/archive.js`. |
-| `build/check_site.py` | Checks for garbled text, non-ASCII characters and leftovers, on the source files and on every rendered page; takes screenshots. |
-| `build/mojibake_detector.py` | The archive's own garbled-text detector, copied unchanged. |
-| `shots/` | Screenshots from the last check. |
+| `site/` | The website. Deployable to any static host; this repository deploys it with Vercel. |
+| `site/papers/` | The paper PDFs, copied byte-for-byte from the archive (about 780 MB). |
+| `site/crops/` | Problem pictures (WebP), see [section 9](#9-problem-pictures-crops). |
+| `site/data/archive.js` | All data the site shows, generated. Never edit by hand. |
+| `site/Olympiad-Paper-Archive.html` | Single-file copy of the site. |
+| `build/` | The scripts (below). Kept in git, not deployed (`.vercelignore`). |
+| `tag_checks/` | Tag-check packets. Never in git or deployed: the key links codes to problems. |
+| `shots/` | Screenshots from the last check (not in git). |
 
-## Rebuild after the archive changes
+**What the site does not do:**
+- **Problem text:** it shows no machine-extracted problem text. Even after strict filtering, roughly a quarter of the extracted texts had wrong or missing maths (flattened powers, lost fractions, neighbouring problems slipping in), and old-font Bangla is often garbled. Problems are shown as pictures cut from the original paper where that can be done safely, and always link to the paper at the right page.
+- **Class ranges:** it states them only where the archive does (all four BdMO categories, and BdPhO Category C).
+- **Contact address:** the About page has a clearly marked placeholder. Fill it in before publishing.
+
+**Paper links:** every "Open" link opens the PDF itself from `site/papers/`, at the problem's page where known, and each paper row also links to where it was first published. Without `site/papers/`, links fall back to the original source (on Google Drive that's a viewer page, not the PDF). **Ask the organisers before putting the copies online.** To keep them off Vercel, add `site/papers` to `.vercelignore`.
+
+**Pages:** `find_pages.py` finds each problem's page from English phrases in its machine text. It keeps a page only when the match is unique, and it agreed with the archive's recorded page 345 times out of 348. The archive's own page always wins where one exists.
+
+## 9. Problem pictures (crops)
+
+**Current state (2026-12-04):** 4,561 pictures. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline.
+
+**How `crop_problems.py` cuts a picture:**
+- It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style.
+- Both cuts land on fully blank rows. It renders at 144 dpi with pypdfium2, saves WebP with Pillow, and trims blank sides.
+- A narrow last table column is treated as an answer column and cut off, unless it holds a figure.
+
+**When it makes no picture** (the problem keeps its "Open paper" link):
+- the paper is scanned (no text layer), or a number can't be found;
+- the problem starts on the page before or runs onto the next page;
+- there's no blank row to cut along;
+- the problem's own English text isn't inside the cut;
+- a figure is mentioned but none is inside;
+- the file prints answers ("Ans: C", "(Ans) (MEDIUM, EM)"), or coloured text or marks are inside;
+- since 2026-12-04, any of these is inside: a section heading ("Part B", "Long Questions"), forum markup, the next table row's Bangla number;
+- since 2026-12-04, a picture at the page foot ends mid-sentence;
+- the problem is listed in `build/crops_rejected.txt`.
+
+**Checks after each run:**
+- `audit_crops.py` checks for answers and colour.
+- `audit_foreign.py` lists pictures that may hold more than their problem.
+- Someone looks at its flags and a small sample. **Judge a cut as a box on its full page, never the picture alone:** a cut that lost a line still looks tidy.
+
+**Taken down on 2026-12-04:** 44 pictures, listed with reasons in `crops_rejected.txt`:
+- printed answers in three BdPhO 2018 regional files (Cat-B sets 5 and 6, Cat-C set 5);
+- a "Part B" heading or the next long problem;
+- the next rows of table papers;
+- a forum transcription (BdMO 2008 National problem 10);
+- table rows cut at a page break;
+- a clipped line;
+- problems that need a setup printed before them.
+
+**Handover from the archive:** `merge_handover.py` adds the "clean" crops from `D:\Olympiad\_maintenance\handover_antigravity` (read only), converting 200 dpi PNG to the site's 144 dpi WebP.
+- Problems that already have a site picture keep it, and forum transcriptions are skipped.
+- Crops with coloured marks are held back (`handover_held_back.txt`) until a person has looked. The ones found fine are listed in `handover_reviewed_ok.txt`.
+- The archive's own pipeline also made whole-page and page-bottom fallbacks. The site never takes those.
+
+## 10. Tag check
+
+Every batch of pictures gets a blind re-tagging, to catch wrong archive tags.
 
 ```
-cd D:\Olympiad\Olympiad-Website\build
-python find_pages.py              # which page each problem is on (about 1.5 minutes)
-python crop_problems.py all       # pictures of problems cut from the papers (about 6 minutes; delete site/crops and crops.json first)
+python tag_check.py packet 03     # make the packet: sheets show only a code and the olympiad
+                                  # tag the sheets blind into tag_checks/03/answers.csv
+python tag_check.py compare 03    # writes tag_checks/03/review.html
+```
+
+- **Who is re-tagged:** the batch's problems whose archive tag is medium or low confidence (capped at 240), plus a random control group of high-confidence ones (about 10%, at least 30, at most 60), mixed together.
+- **Why a control group:** it shows how often blind tagging disagrees with tags that are probably right.
+- **Blind:** the sheets never show the current tags, category or source. `key.csv` links codes to problems; it stays closed until the compare.
+- **The output:** in `review.html`, a person decides each disagreement and saves `tag_corrections_<batch>.csv`. Then they apply it to the archive's tag files by hand and rebuild. The site's topic figures must still match the archive's `topic_frequency.csv`.
+- **Packets so far:**
+  - 01 (266: 166 doubtful, 100 control): tagged and compared. The control's main topic agreed 94 times out of 100; the doubtful ones agreed 135 out of 166. Its review is waiting for a decision.
+  - 02 (300, the handed-over crops) and 03 (300, the 2026-12-04 run): made, not yet tagged.
+- **A cheaper way to tag:** an API tagging script is proposed but not decided.
+
+## 11. Building and checking
+
+**Install once:**
+- Python 3.10 or newer;
+- `python -m pip install -r build\requirements.txt` (pypdfium2, Pillow);
+- Chrome or Edge (for `check_site.py`);
+- Git;
+- the archive at `D:\Olympiad`.
+
+**A run** (from `D:\Olympiad\Olympiad-Website\build`):
+```
+python crop_problems.py new       # cut problems that have no picture yet (keeps existing ones)
 python audit_crops.py             # no picture may show a printed answer or coloured text
-python audit_foreign.py           # lists pictures that may hold more than their problem (foreign_flags.csv): look at each
+python audit_foreign.py           # suspects -> foreign_flags.csv: look at each, reject faulty ones
 python build_data.py --with-papers
-python verify_papers.py
-python check_site.py
+python verify_papers.py           # every link opens a real PDF, identical to the archive's
+python check_site.py              # no garbled or non-ASCII text on any page; screenshots
 python make_single_file.py
 ```
+Then: tag check ([section 10](#10-tag-check)), commit, push `main`, and bring `staging` level with `main`.
 
-## Pictures handed over from the archive (2026-12-04)
+**A full rebuild after the archive changes:**
+1. Run `python find_pages.py` (about 1.5 minutes).
+2. Delete `site/crops` and `build/crops.json`.
+3. Run `python crop_problems.py all` (about 6 minutes), then the rest of the run above.
 
-`python merge_handover.py` adds the clean crops from `D:\Olympiad\_maintenance\handover_antigravity` (read only).
-- **Not taken:** problems that already have a website picture keep it, and forum transcriptions are skipped.
-- **Coloured marks:** crops with coloured marks are held back (`handover_held_back.txt`) until a person has looked at them. The ones found free of answer marks are listed in `handover_reviewed_ok.txt` and then merged.
-- **Pages:** the handed-over page also fills in "Open paper" where the site didn't know the page.
-- **Result:** 843 merged on 2026-12-04, bringing the total to 2,013 pictures.
+| Script | What it does |
+|---|---|
+| `find_pages.py` | Which page of its PDF each problem is on (`pages.json`). |
+| `crop_problems.py` | Cuts problem pictures (`site/crops`, `crops.json`). Scopes: `national`, `all`, `new`. |
+| `pdf_lines.py` | Text lines with positions from a PDF page (used by the cutter and audits). |
+| `merge_handover.py` | Merges clean crops handed over by the archive. |
+| `audit_crops.py`, `audit_answer_columns.py`, `audit_foreign.py` | Checks on the pictures. |
+| `build_data.py` | Writes `site/data/archive.js`; `--with-papers` copies the PDFs. |
+| `verify_papers.py` | Every paper link opens a real PDF, byte-identical to the archive's. |
+| `check_site.py` | Garbled, non-ASCII or leftover text, in source and rendered pages; screenshots. |
+| `mojibake_detector.py` | The archive's garbled-text detector, copied unchanged. |
+| `make_single_file.py` | The single-file copy of the site. |
+| `tag_check.py` | Tag-check packets and comparison. |
 
-## Pictures taken down (2026-12-04)
-
-Tag check 01 and `audit_foreign.py` found pictures that held more than their own problem. 44 were removed and listed, with the reason, in `build/crops_rejected.txt`; `crop_problems.py` and `merge_handover.py` never cut or merge those again. Those problems keep their "Open paper" link.
-- **Answers printed:** three BdPhO 2018 regional files (Cat-B sets 5 and 6, Cat-C set 5) print worked answers with "(Ans) (MEDIUM, EM)". The cutter now treats such files as answer files.
-- **Extra content:** a "Part B" heading or the next long problem below the last question; the next row(s) of a table paper; a forum transcription (BdMO 2008 National problem 10).
-- **Cut short:** table rows that carry on onto the next page; one clipped top line.
-- **Not standalone:** problems that need a setup printed before them.
-
-The cutter now refuses, by itself, a picture with a section heading, forum markup or the next row's Bangla number inside, or one that ends mid-sentence at the page foot. A run therefore needs only a small sample checked by eye.
-
-## Tag check, with every 10% batch of pictures
-
-```
-python tag_check.py packet 02     # the batch's doubtful tags plus a random 10% control, tags hidden, as sheets
-                                  # then tag tag_checks/02/sheets blind into tag_checks/02/answers.csv
-python tag_check.py compare 02    # writes tag_checks/02/review.html: decide each disagreement, then "Save corrections file"
-```
-
-- **Who is re-tagged:** the batch's new pictures whose archive tag is medium or low confidence, plus a random 10% (at least 30) of the high-confidence ones as a control. They are mixed, so the tagger can't tell which is which. The control shows how often blind tagging disagrees with tags that are probably right.
-- **What the tagger sees:** the sheets show only a code and the olympiad, never the current tags, category or source. `key.csv` links the codes to problems; keep it closed while tagging.
-- **The output** is `tag_corrections_<batch>.csv`, the changes a person chose. Apply them to the archive's tag files by hand, then rebuild. The site's topic figures must keep matching the archive's own `topic_frequency.csv`.
-- **Never published:** `tag_checks/` is in `.gitignore` and `.vercelignore`.
-
-`find_pages.py` takes English phrases from each problem's machine-extracted text and finds the one page of its PDF that contains them. It moves back a page when the problem's number is printed at the foot of the page before. It keeps a page only when the match is unique. On the problems whose page the archive already records, it agreed 345 times out of 348; in the 3 others, the problem's words were on the page it found. The archive's own page always wins where one exists.
-
-`crop_problems.py` cuts each problem out of its original paper as a picture (`site/crops/`), from the line that starts with the problem's number to just above the next one. It skips any problem where that can't be done with confidence: scanned papers, numbers it can't find, problems that run onto the next page, and forum transcriptions. Where the problem has English text, the crop must contain it. It also skips problems that mention a figure not inside the cut, files that print answers, and any cut without a blank row beside the next problem. Those problems keep their "Open paper" link. The pictures are checked by samples, not one by one: view each cut as a box on its full page, because a cut that lost a line still looks tidy on its own.
-
-Problem statements are never retyped or shown as extracted text. Even after strict filtering, roughly a quarter or more of the archive's extracted texts still had wrong or missing maths (flattened powers, lost fractions, neighbouring problems slipping in). Each problem links to its original paper at its page instead.
-
-`build_data.py` never writes inside `D:\Olympiad`. It stops without writing anything if:
+**`build_data.py` stops without writing anything if:**
 - a tag is not in the taxonomy;
-- a problem points at a paper that does not exist;
+- a problem points at a missing paper;
 - a region name has no mapping;
-- the site's topic figures differ from the archive's own `topic_frequency.csv`.
+- the site's topic figures differ from the archive's `topic_frequency.csv`.
 
-`check_site.py` exits with an error if any visible text is garbled or not plain ASCII (the one allowed extra character is the middle dot). It needs Chrome or Edge.
+**`check_site.py`** fails on any garbled or non-ASCII visible text (the middle dot is the one allowed extra).
 
-## Paper files
+**Git:** the repository is `github.com/mdmuntasir2029-del/oly-maestro`, with branches `main` and `staging`. Vercel deploys from it.
 
-The site serves the PDFs itself. Every "Open" link opens the PDF directly from `site/papers/`, including each category copy, at the right page where the page is known. Each paper row also links to where the paper was first published.
+## 12. The archive's maintenance folder
 
-- **Build:** `python build_data.py --with-papers` copies the PDFs (about 780 MB) from the archive into `site/papers/`. Without the flag, and with no `site/papers/` folder, the links fall back to where each paper was published; on Google Drive that is a viewer page, not the PDF.
-- **Verify:** `python verify_papers.py` checks that every link opens a real PDF, byte-identical to the archive's file.
-- **Permission:** ask the organisers before putting the copies online.
+`D:\Olympiad\_maintenance` holds everything behind the archive's PDFs. The website reads parts of it and never writes there.
 
-## What the site does not do
+| Path | What |
+|---|---|
+| `MAINTAINER_NOTES.md` | The archive's own build notes and standing rules. |
+| `scripts/` | Archive build: `tags/build_tags.py` (tag index and problem files), `analysis/topic_frequency*.py`, `study/make_practice.py`, `make_docs.py`, `make_lists.py`, `make_pdfs.py` (Markdown to PDF via Chrome), `scan_mojibake.py` (must report 0 hits), `check_links.py`, `crops/` (the archive's own crop pipeline). |
+| `data/<olympiad>/tag_index.csv`, `topic_frequency.csv` | The tag index (problem ids, tags, confidence, pages) and topic counts. The website reads both. |
+| `data/machine_text.jsonl` | Machine-extracted text of every problem: for search and page finding only, never for display (about 30% has errors). |
+| `data/ids_changed_since_2026-11-28.csv` | 92 renumbered and 53 newly tagged problem ids. |
+| `md_sources/` | Markdown sources of every user-facing PDF. |
+| `extracted_text/`, `posts_html/`, `source_notes/`, `sources_master.csv` | Extracted text per paper, saved forum posts, per-file source notes, and one row per source (1,945). |
+| `source_mirror/` | Exact mirror of the official BdMO Google Drive. |
+| `crops/` | The archive pipeline's 8,418 pictures, including whole-page and page-bottom fallbacks. Not used by the site except through a handover. |
+| `handover_antigravity/` | 928 clean crops handed to the website on 2026-12-04, with an index, the not-done list and `HANDOVER.md`. |
+| `logs/` | Audits, run logs, move logs, the answer log (`crops_answers.csv`). |
 
-- **Problem statements.** It does not reproduce them. The archive's machine-extracted text is often garbled (old-font Bangla especially), so every problem links to its original paper instead.
-- **Class ranges.** It states them only where the archive states them: all four BdMO categories, and BdPhO Category C.
-- **Contact address.** The About page has a clearly marked placeholder for it. Fill it in before publishing.
+The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, playwright and pypdf), in this order:
+1. `tags/build_tags.py`
+2. `analysis/topic_frequency.py`
+3. `analysis/topic_frequency_by_category.py`
+4. `study/make_practice.py`
+5. `make_docs.py`
+6. `make_lists.py`
+7. `make_pdfs.py`
+8. `scan_mojibake.py`
+9. `check_links.py`
+
+## 13. Rules that never change
+
+1. **The archive is read-only for the website.** Nothing under `D:\Olympiad` is edited, added or deleted, except this folder `D:\Olympiad\Olympiad-Website`.
+2. **Original papers are never edited, moved or deleted.** In the archive itself, nothing is deleted at all: old files move into `_maintenance`.
+3. **Never invent numbers.** Use only the archive's figures, or clearly labelled placeholders.
+4. **No garbled text anywhere.** "Mostly clean" is not good enough.
+5. **No logos and nothing official-looking.** The footer says the site is independent and not affiliated.
+6. **Never invent or guess problems, years, rounds or categories.** Where the source doesn't say, write "unlabelled at source".
+7. **No keys in git or in conversations:** `.env*` files stay out.
+
+## 14. Caveats
+
+- Topic shares describe past tagged papers, not future exams.
+- Problems with no readable text (legacy-font Bangla, or images) are counted as unreadable, not guessed.
+- BdPhO Category D exists only from 2023, so its sample is small.
+- In the archive's Topics PDFs, problem text is machine-extracted, with old-font Bangla dropped. A line of the next problem can slip in. The original paper is always the authority.
+- Problem pictures are checked by samples and automated rules, not one by one.
+- Problem numbers read by OCR are less reliable than those from a text layer (see "posN" above).
+
+## 15. Open items
+
+- **Paper PDFs online:** ask the BdMO/BdPhO organisers before the copies go online. They currently deploy with the site.
+- **Contact address:** fill in the placeholder on the About page.
+- **Tag check:** review packet 01's disagreements (`tag_checks/01/review.html`), and tag packets 02 and 03.
+- **API tagging script:** decide whether to use it.
+- **Crops:** problems in scanned papers, and those that run across pages, have no picture yet.
+- **Light/dark toggle:** none on the page; the site follows the system setting.
