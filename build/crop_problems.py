@@ -33,6 +33,10 @@ MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09c
 
 scope = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'national'
 limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
+# --dry: a trial run. Pictures go to ../dry_crops (not the site), crops.json is left alone.
+dry = '--dry' in sys.argv
+DRY_OUT = os.path.join(HERE, '..', 'dry_crops')
+if dry: os.makedirs(DRY_OUT, exist_ok=True)
 
 def letters(s): return re.sub(r'[^a-z]', '', s.lower())
 
@@ -136,11 +140,25 @@ def is_footer(l, H):
     if l[1] < H * 0.86: return False
     return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'20[0-2][0-9]|২০[০-২][০-৯]', l[4]) and l[1] > H * 0.88)
 
-def blank_rows(g, a=0, b=None):
-    """Rows of a greyscale image with at most 8 dark pixels: blank apart from thin vertical rules (boxed papers)."""
+def rule_cols(g, frac=0.85):
+    """Columns dark (<170) in at least `frac` of a strip's rows: a table's vertical rules, widened by 2 px each side."""
+    w, h = g.size; px = g.tobytes(); cols = set()
+    if h < 6: return cols
+    for x in range(w):
+        if sum(1 for y in range(h) if px[y * w + x] < 170) >= frac * h: cols.update(range(x - 2, x + 3))
+    return cols
+
+def dark_in_row(g, y, skip=()):
+    w = g.size[0]; row = g.tobytes()[y * w:(y + 1) * w]
+    return sum(1 for x, v in enumerate(row) if v < 170 and x not in skip)
+
+def blank_rows(g, a=0, b=None, rules=False):
+    """Rows of a greyscale image with at most 8 dark pixels: blank apart from thin vertical rules (boxed papers).
+    rules=True ignores the columns of a table's vertical rules altogether (they run through every row of a table)."""
     w, h = g.size; b = h if b is None else min(b, h); out = []
+    skip = rule_cols(g) if rules else ()
     for y in range(max(0, a), b):
-        if sum(g.crop((0, y, w, y + 1)).histogram()[:170]) <= 8: out.append(y)
+        if (dark_in_row(g, y, skip) if rules else sum(g.crop((0, y, w, y + 1)).histogram()[:170])) <= 8: out.append(y)
     return out
 
 ANSWER_HEAD = re.compile(r'^\s*(উ\S{0,4}র|Answer|Ans\.?)\s*$', re.I)
@@ -182,8 +200,17 @@ def coloured_text(page, H, top, end):
     tp.close(); return n
 
 os.makedirs(OUT, exist_ok=True)
-result, tally = {}, Counter()
+class Tally(Counter):
+    """A Counter that also remembers, per problem, the last reason it was counted for."""
+    cur = None; ctx = {}
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k); self.why = {}
+    def __setitem__(self, key, val):
+        if self.cur is not None and key != 'cropped': self.why[self.cur] = [key, dict(self.ctx)]
+        super().__setitem__(key, val)
+result, tally = {}, Tally()
 for pid, pdf, page, no in jobs:
+    tally.cur = pid; tally.ctx = {'pdf': os.path.relpath(pdf, ROOT), 'page': page, 'no': no}
     lines, (W, H) = lines_of(pdf, page)
     if has_answers(pdf): tally['file prints answers'] += 1; continue
     if len(lines) < 3: tally['no text layer'] += 1; continue
@@ -191,6 +218,8 @@ for pid, pdf, page, no in jobs:
     mine = [m for m in ms if m[1] == no]
     if not mine: tally['number not found on page'] += 1; continue
     own = mine[0][0]
+    _ol = lines[mine[0][2]]
+    if _ol[3] - _ol[1] > 40: tally['own line merged with others'] += 1; continue   # extraction ran several rows into one line: the start can't be trusted
     start = own
     # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
     before = [m for m in ms if m[0] < own - 1]
@@ -223,14 +252,16 @@ for pid, pdf, page, no in jobs:
         if foot: end = min(end, min(foot) - 2)
     prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
     top = max(start - 6, (max(prev) + 0.5) if prev else 0)
+    tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1))
     # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
     _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
     _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 else False
     if _top_ink:
         floor_y = (max(prev) + 0.5) if prev else 0
-        cand = [y for y in blank_rows(_t) if (max(0, top - 12) + y / SCALE) >= floor_y]
-        if not cand: tally['ink at top edge'] += 1; continue
+        cand = [y for y in blank_rows(_t, rules=True) if (max(0, top - 12) + y / SCALE) >= floor_y]
+        if not cand: tally['ink at top edge (no blank row above)'] += 1; continue
         top = max(0, top - 12) + max(cand) / SCALE
+        tally.ctx['top2'] = round(top, 1)
     if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
     inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and l[3] <= end + 1))
     ph = phrases(texts.get(pid, ''))
@@ -289,7 +320,8 @@ for pid, pdf, page, no in jobs:
     img = img.crop((lx, 0, rx, img.height)); x0 = lx / SCALE
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
-    if sum(gg.crop((0, 0, gg.width, 2)).histogram()[:130]) > 16: tally['ink at top edge'] += 1; continue
+    _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
+    if sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
     limit_y = nxt[0][0] if nxt else H
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
     if mine_lines and top + img.height / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
@@ -302,19 +334,27 @@ for pid, pdf, page, no in jobs:
     if any(HEAD.search(t) for t in rest): tally['section heading inside'] += 1; continue
     if any(MARKUP.search(l[4]) for l in pic): tally['forum markup inside'] += 1; continue
     if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
+    # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
+    _bot = top + img.height / SCALE
+    if any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
     if not nxt:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''
         if pic and pic[-1][3] > H * 0.85 and not re.match(r'\(?[A-Ea-e]\)', last_t) and len(re.findall(r'[A-Za-z]{2,}', last_t)) >= 6 and not re.search(r'[.?!:;)\]]\s*$', last_t): tally['ends mid-sentence'] += 1; continue
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
-    img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
+    if dry: img.save(os.path.join(DRY_OUT, name), 'WEBP', quality=72, method=6)
+    else: img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
     result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + img.height / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
     tally['cropped'] += 1
 
 for d in docs.values(): d.close()
-old = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
-old.update(result)
-json.dump(old, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
+json.dump(tally.why, open(os.path.join(HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)   # why each problem got no picture
+if dry:
+    json.dump(result, open(os.path.join(DRY_OUT, 'dry_crops.json'), 'w'), indent=0, sort_keys=True)
+else:
+    old = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
+    old.update(result)
+    json.dump(old, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
 print('problems considered:', len(jobs)); print(dict(tally), dict(tally0))
-size = sum(os.path.getsize(os.path.join(OUT, v['f'])) for v in result.values())
+size = sum(os.path.getsize(os.path.join(DRY_OUT if dry else OUT, v['f'])) for v in result.values())
 print('crops written:', len(result), 'total', round(size / 1e6, 1), 'MB')

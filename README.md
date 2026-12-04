@@ -169,11 +169,11 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-04):** 4,561 pictures. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline.
+**Current state (2026-12-05):** 4,729 pictures, 41.0% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows.
 
 **How `crop_problems.py` cuts a picture:**
 - It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style.
-- Both cuts land on fully blank rows. It renders at 144 dpi with pypdfium2, saves WebP with Pillow, and trims blank sides.
+- Both cuts land on fully blank rows. Since 2026-12-05, a row counts as blank when the only ink in it belongs to a table's vertical rules (columns inked from top to bottom of the strip), so problems inside table rows can be cut too. It renders at 144 dpi with pypdfium2, saves WebP with Pillow, and trims blank sides.
 - A narrow last table column is treated as an answer column and cut off, unless it holds a figure.
 
 **When it makes no picture** (the problem keeps its "Open paper" link):
@@ -185,6 +185,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 - the file prints answers ("Ans: C", "(Ans) (MEDIUM, EM)"), or coloured text or marks are inside;
 - since 2026-12-04, any of these is inside: a section heading ("Part B", "Long Questions"), forum markup, the next table row's Bangla number;
 - since 2026-12-04, a picture at the page foot ends mid-sentence;
+- since 2026-12-05, another problem's number is anywhere inside, or the problem's own number line is over 40 pt tall (the PDF's text runs several rows into one line, as in many 2022-23 regional papers, so the start can't be trusted);
 - the problem is listed in `build/crops_rejected.txt`.
 
 **Checks after each run:**
@@ -200,6 +201,10 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 - table rows cut at a page break;
 - a clipped line;
 - problems that need a setup printed before them.
+
+**Taken down on 2026-12-05:** 14 more pictures from the 2022-23 regional papers, where merged text lines had pulled in the end of the previous problem or cut off a last line. All 22 site pictures with that pattern were looked at on their pages; the other 8 were fine.
+
+**Why problems still have no picture:** `crop_problems.py` writes `build/crop_fails.json` (not in git): the reason for each problem it couldn't cut, with the file, page and cut position. `python crop_problems.py new --dry` is a trial run: pictures go to `dry_crops/` (not in git) and nothing on the site changes.
 
 **Handover from the archive:** `merge_handover.py` adds the "clean" crops from `D:\Olympiad\_maintenance\handover_antigravity` (read only), converting 200 dpi PNG to the site's 144 dpi WebP.
 - Problems that already have a site picture keep it, and forum transcriptions are skipped.
