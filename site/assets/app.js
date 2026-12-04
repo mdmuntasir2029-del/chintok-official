@@ -1,0 +1,779 @@
+/* Olympiad Paper Archive. Every figure on the page is computed here from data/archive.js,
+   which build/build_data.py makes from the archive. Data values are always escaped. */
+if (!window.ARCHIVE) {
+  document.getElementById('main').innerHTML = '<div class="wrap viewhead"><h1 class="title">The archive data did not load.</h1>' +
+    '<p class="lede">Reload the page. If you copied index.html on its own, keep the assets and data folders next to it.</p></div>';
+} else {
+const A = window.ARCHIVE;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n).toLocaleString('en-US');
+const pct = (x, d = 0) => (x * 100).toFixed(d) + '%';
+const plural = (n, one, many) => fmt(n) + ' ' + (n === 1 ? one : (many || one + 's'));
+const OLYS = ['BdMO', 'BdPhO'];
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ------------------------------------------------------------ topics, colours, labels */
+const TOPIC = {}, SUB = {};
+const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)'];
+for (const o of OLYS) A.topics[o].forEach(([code, label], i) => {
+  TOPIC[code] = { o, code, label, color: i < 5 ? COLORS[i] : 'var(--so)', i };
+  (A.subtopics[code] || []).forEach(([s, sl]) => { SUB[code + '/' + s] = { top: code, code: code + '/' + s, s, label: sl }; });
+});
+/* text on a coloured block: dark ink clears 4.5:1 on every series hue in both themes (white on the blue
+   does not: 4.3:1 light, 3.4:1 dark); the grey "Other" flips with the theme */
+const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : color === 'var(--s1)' ? '#000000' : '#1d1d1f';
+const tagLabel = t => (SUB[t] ? SUB[t].label : TOPIC[t].label);
+const top = t => t.split('/')[0];
+const catLabel = c => A.catLabel[c] || c;
+const catSlug = c => c.length === 1 ? 'cat' + c.toLowerCase() : c.toLowerCase();
+const SLUG_CAT = {}; for (const o of OLYS) for (const c of A.cats[o]) SLUG_CAT[catSlug(c)] = c;
+const SLUG_TOPIC = {}; for (const t in TOPIC) SLUG_TOPIC[t.toLowerCase()] = t;
+const SLUG_SUB = {}; for (const t in SUB) SLUG_SUB[SUB[t].s.replace(/_/g, '')] = t;
+const roundLabel = r => A.roundLabel[r] || r;
+const ROUND_GROUP = { National: 'National', Regional: 'Regional', Divisional: 'Regional', Selection: 'Selection', Preliminary: 'Other', Sample: 'Other', Unstated: 'Other' };
+const ROUND_GROUP_LABEL = { National: 'National', Regional: 'Regional and divisional', Selection: 'Selection', Other: 'Other or not stated' };
+const PERIODS = { BdMO: ['2004-2009', '2010-2014', '2015-2019', '2020-2026'], BdPhO: ['2012-2017', '2018-2021', '2022-2026'] };
+const inPeriod = (y, per) => { if (!per) return true; if (!y) return false; const [a, b] = per.split('-').map(Number); return y >= a && y <= b; };
+
+/* ------------------------------------------------------------ rows */
+const P = A.papers;
+const ROWS = A.problems.map((r, i) => {
+  const p = P[r[0]];
+  const prim = r[4], sec = r[5];
+  return { i, pi: r[0], p, o: p.o, y: p.y || null, cat: r[1], num: r[2], printed: r[3], prim, sec,
+    conf: r[6], st: r[7], dp: r[8], page: r[9], rep: r[10], pic: r[11] || null, round: p.r,
+    tPrim: new Set(prim.map(top)), tAll: new Set(prim.concat(sec).map(top)), tags: new Set(prim.concat(sec)) };
+});
+const TAGGED = ROWS.filter(r => r.st !== 'u');
+
+/* topic statistics, the same method as the archive's analysis (verified at build time) */
+function stats(rows) {
+  const n = rows.length, uses = {}, weighted = {}, primN = {}, subs = {};
+  for (const r of rows) {
+    for (const t of r.tAll) uses[t] = (uses[t] || 0) + 1;
+    const pt = Array.from(r.tPrim);
+    for (const t of pt) { weighted[t] = (weighted[t] || 0) + 1 / pt.length; primN[t] = (primN[t] || 0) + 1; }
+    for (const t of r.tags) if (SUB[t]) subs[t] = (subs[t] || 0) + 1;
+  }
+  return { n, uses, weighted, primN, subs };
+}
+
+/* ------------------------------------------------------------ paper helpers */
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const HOSTNAME = { 'drive.google.com': 'Google Drive', 'admin.bdpho.org': 'bdpho.org', 'web.archive.org': 'the Internet Archive',
+  'artofproblemsolving.com': 'AoPS', 'mathbustle.yolasite.com': 'mathbustle', 'matholympiad.org.bd': 'matholympiad.org.bd' };
+function openHref(p, page) {
+  if (A.local) return 'papers/' + p.f.split('/').map(encodeURIComponent).join('/') + (page ? '#page=' + page : '');
+  return p.url;
+}
+function openLabel(p) { return A.local ? 'Open paper' : 'Open on ' + (HOSTNAME[host(p.url)] || 'source'); }
+function paperHead(p) {
+  const parts = [p.o];
+  if (p.y) parts.push(String(p.y));
+  return parts.join(' ') + (p.ed ? ' (' + ordinal(p.ed) + ')' : '');
+}
+function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function paperLine(p) { return roundLabel(p.r) + (p.det ? ', ' + p.det : ''); }
+const KIND = {
+  official: ['Official', 'off'], split: ['Category copy', 'off'], 'split-secondary': ['Category copy, secondary source', 'sec'],
+  secondary: ['Secondary source', 'sec'], wayback: ['Official forum, via the Internet Archive', ''], post: ['Official website post', 'off'],
+};
+function provenance(p) {
+  const bits = [];
+  if (p.kind === 'split' || p.kind === 'split-secondary') {
+    const pg = p.pages ? (p.pages.includes('-') ? 'pages ' + p.pages.replace('-', ' to ') : 'page ' + p.pages) + ' of ' : '';
+    bits.push(A.local ? 'Cut from ' + pg + p.from : (pg ? pg.charAt(0).toUpperCase() + pg.slice(1) : 'Cut from ') + p.from + (p.zip ? ', inside ' + p.zip : ''));
+    if (p.printedRound) bits.push('round as printed on these pages');
+  } else if (p.zip && !A.local) bits.push('Inside ' + p.zip + ' on the official Drive');
+  if (p.asat) bits.push('place name as spelled at the source');
+  if (p.sol) bits.push('includes official solutions');
+  return bits;
+}
+
+/* ------------------------------------------------------------ tooltip */
+const tip = $('#tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.classList.add('on');
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + 14, topY = y + 14;
+  if (left + w > innerWidth - 8) left = x - w - 14;
+  if (topY + h > innerHeight - 8) topY = y - h - 14;
+  tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, topY) + 'px';
+}
+function hideTip() { tip.classList.remove('on'); }
+addEventListener('scroll', hideTip, { passive: true });
+
+/* ------------------------------------------------------------ segmented control */
+function seg(id, options, value, label) {
+  return '<div class="seg" role="group" aria-label="' + esc(label) + '" id="' + id + '"><span class="thumb" aria-hidden="true"></span>' +
+    options.map(([v, l]) => '<button type="button" class="pressable" data-v="' + esc(v) + '" aria-pressed="' + (v === value) + '">' + esc(l) + '</button>').join('') + '</div>';
+}
+function placeThumb(el, animate) {
+  if (!el) return;
+  const on = el.querySelector('[aria-pressed="true"]'), th = el.querySelector('.thumb');
+  if (!on || !th) return;
+  if (!animate) th.style.transition = 'none';
+  th.style.width = on.offsetWidth + 'px';
+  th.style.transform = 'translateX(' + (on.offsetLeft - 3) + 'px)';
+  if (!animate) { th.offsetWidth; th.style.transition = ''; }
+}
+function bindSeg(el, onPick) {
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    $$('button', el).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    placeThumb(el, true); onPick(b.dataset.v);
+  });
+}
+addEventListener('resize', () => $$('.seg').forEach(s => placeThumb(s, false)));
+
+const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+
+/* ------------------------------------------------------------ routing (plain #name hashes) */
+const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about'];
+let current = null;
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if (h.startsWith('study-plan')) return { view: 'study-plan', tokens: [] };
+  const [v, ...tokens] = h.split('-');
+  return { view: VIEWS.includes(v) ? v : 'home', tokens };
+}
+function setHash(name) {
+  try { history.replaceState(null, '', '#' + name); } catch (e) { /* the viewer may not allow it */ }
+}
+function route() {
+  const { view, tokens } = parseHash();
+  const changed = view !== current;
+  current = view;
+  for (const v of VIEWS) $('#v-' + v).classList.toggle('on', v === view);
+  document.body.dataset.view = view;
+  const tc = $$('meta[name="theme-color"]');   // the browser bar matches the dark stage on the home page
+  tc.forEach(m => m.setAttribute('content', view === 'home' || m.media.includes('dark') ? '#000000' : '#ffffff'));
+  $$('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (view === 'papers') { applyPaperTokens(tokens); renderPapers(); }
+  if (view === 'problems') { applyProbTokens(tokens); renderProblems(); }
+  if (view === 'topics') { applyTopicTokens(tokens); renderTopics(); }
+  if (view === 'study-plan') renderPlan();
+  if (view === 'about') renderAbout();
+  if (changed) scrollTo(0, 0);
+  requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
+  document.title = { home: 'Olympiad Paper Archive', papers: 'Papers - Olympiad Paper Archive', problems: 'Problems by topic - Olympiad Paper Archive',
+    topics: 'Topic charts - Olympiad Paper Archive', 'study-plan': 'Study plan - Olympiad Paper Archive', about: 'About - Olympiad Paper Archive' }[view];
+}
+addEventListener('hashchange', route);
+const navEl = $('#nav');
+addEventListener('scroll', () => navEl.classList.toggle('scrolled', scrollY > 4), { passive: true });
+// on a phone the nav scrolls sideways: fade the edge only while more links are hidden there
+const navLinks = $('.navlinks');
+const navFade = () => {
+  navLinks.classList.toggle('fade-r', navLinks.scrollLeft + navLinks.clientWidth < navLinks.scrollWidth - 2);
+  navLinks.classList.toggle('fade-l', navLinks.scrollLeft > 2);
+};
+function centreNav() {
+  const a = navLinks.querySelector('[aria-current="page"]');
+  if (!a) { navLinks.scrollLeft = 0; navFade(); return; }
+  const box = navLinks.getBoundingClientRect(), r = a.getBoundingClientRect();
+  if (r.left < box.left || r.right > box.right) navLinks.scrollLeft += (r.left + r.width / 2) - (box.left + box.width / 2);
+  navFade();
+}
+navLinks.addEventListener('scroll', navFade, { passive: true });
+addEventListener('resize', navFade);
+requestAnimationFrame(navFade);
+
+/* ============================================================ HOME */
+function renderHome() {
+  const T = A.totals;
+  const tagged = T.BdMO.tagged + T.BdPhO.tagged, listed = T.BdMO.rows + T.BdPhO.rows;
+  const ed = T.BdPhO.editions;
+  $('#home-facts').innerHTML = '<b>' + fmt(T.BdMO.papers + T.BdPhO.papers) + '</b> papers and <b>' + fmt(tagged) + '</b> of ' + fmt(listed) +
+    ' listed problems tagged by topic. BdMO from <b>' + T.BdMO.firstYear + '</b> to <b>' + T.BdMO.lastYear + '</b>; BdPhO from the <b>' + ordinal(ed[0]) +
+    '</b> edition to the <b>' + ordinal(ed[ed.length - 1]) + '</b>, ' + T.BdPhO.firstYear + ' to ' + T.BdPhO.lastYear + '.';
+
+  // where to start: one row per reader, each with a real figure from the archive
+  const prim = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Primary'));
+  const hs = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'HigherSecondary'));
+  const gapCount = A.gaps.BdMO.length + A.gaps.BdPhO.length;
+  const sec = TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Secondary').length, catC = TAGGED.filter(r => r.o === 'BdPhO' && r.cat === 'C').length;
+  const chev = '<svg class="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $('#startlist').innerHTML = [
+    ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],
+    ['#topics', 'Coaches', 'See how the mix shifts with age: arithmetic and logic is in ' + pct(prim.uses.ArithmeticLogic / prim.n) + ' of Primary problems but ' + pct(hs.uses.ArithmeticLogic / hs.n) + ' of Higher Secondary ones.'],
+    ['#about', 'Organisers', 'Check the ' + fmt(gapCount) + ' gaps the archive lists, from national papers never found to files truncated at the source.'],
+    ['#papers', 'Anyone', 'Browse all ' + fmt(T.BdMO.papers + T.BdPhO.papers) + ' papers by year, round, category and region, and open each where it was published.'],
+  ].map(([href, who, text]) => '<li><a class="startrow" href="' + href + '"><span class="who">' + who + '</span><span class="what">' + esc(text) + '</span>' + chev + '</a></li>').join('');
+
+  // coverage matrix: tagged problems per category and year
+  const years = []; for (let y = 2004; y <= 2026; y++) years.push(y);
+  const cell = {}, papersIn = {};
+  for (const r of TAGGED) { if (!r.y) continue; const k = r.o + '|' + r.cat + '|' + r.y; cell[k] = (cell[k] || 0) + 1; (papersIn[k] = papersIn[k] || new Set()).add(r.pi); }
+  const bin = n => n >= 180 ? 5 : n >= 120 ? 4 : n >= 60 ? 3 : n >= 25 ? 2 : 1;
+  const m = $('#matrix');
+  m.style.gridTemplateColumns = 'minmax(118px, auto) repeat(' + years.length + ', minmax(20px, 1fr))';
+  let html = '<div aria-hidden="true"></div>' + years.map(y => '<div class="yr" aria-hidden="true" title="' + y + '">' + String(y).slice(2) + '</div>').join('');
+  for (const o of OLYS) {
+    html += '<div class="grp">' + (o === 'BdMO' ? 'BdMO, mathematics' : 'BdPhO, physics') + '</div>';
+    for (const c of A.cats[o]) {
+      html += '<div class="rowlab">' + esc(catLabel(c)) + '</div>';
+      years.forEach((y, yi) => {
+        const k = o + '|' + c + '|' + y, n = cell[k] || 0, d = ' style="--c:' + yi + '"';
+        if (!n) { html += '<div class="cell empty" aria-hidden="true"' + d + '></div>'; return; }
+        const np = papersIn[k].size;
+        const lab = o + ' ' + catLabel(c) + ', ' + y + ': ' + plural(n, 'tagged problem') + ' in ' + plural(np, 'paper');
+        html += '<button type="button" class="cell b' + bin(n) + '" data-k="' + esc(k) + '" aria-label="' + esc(lab) + '" data-tip="' + esc(lab) + '"' + d + '></button>';
+      });
+    }
+  }
+  m.innerHTML = html;
+  // the one authored moment: the years fill in from left to right, as the archive did, once, on first view
+  if (!reduceMotion && parseHash().view === 'home') {
+    m.classList.add('reveal');
+    setTimeout(() => m.classList.remove('reveal'), 1400);
+  }
+  m.addEventListener('click', e => {
+    const b = e.target.closest('.cell[data-k]'); if (!b) return;
+    const [o, c, y] = b.dataset.k.split('|');
+    location.hash = 'problems-' + o.toLowerCase() + '-' + catSlug(c) + '-' + y;
+  });
+  m.addEventListener('pointerover', e => { const b = e.target.closest('.cell[data-tip]'); if (b && e.pointerType === 'mouse') showTip(esc(b.dataset.tip), e.clientX, e.clientY); });
+  m.addEventListener('pointermove', e => { const b = e.target.closest('.cell[data-tip]'); if (b && e.pointerType === 'mouse') showTip(esc(b.dataset.tip), e.clientX, e.clientY); else hideTip(); });
+  m.addEventListener('pointerleave', hideTip);
+  $('#qlegend').innerHTML = '<span>Tagged problems:</span>' +
+    [['1 to 24', 1], ['25 to 59', 2], ['60 to 119', 3], ['120 to 179', 4], ['180 or more', 5]].map(([l, b]) => '<span><i style="background:var(--q' + b + ')"></i>' + l + '</span>').join('') +
+    '<span><i style="box-shadow:inset 0 0 0 1px var(--line)"></i>none in the archive</span>';
+
+  // olympiad tiles, each with the main-topic split of the class 9 to 10 category
+  $('#home-olys').innerHTML = OLYS.map(o => {
+    const focus = o === 'BdMO' ? 'Secondary' : 'C';
+    const s = stats(TAGGED.filter(r => r.o === o && r.cat === focus));
+    const parts = pieParts(o, s);
+    const bar = parts.map(pt => '<span style="flex:' + pt.v.toFixed(5) + ';background:' + pt.color + ';color:' + inkOn(pt.color) + '" title="' + esc(pt.label + ': ' + pct(pt.v)) + '">' + (pt.v >= 0.09 ? pct(pt.v) : '') + '</span>').join('');
+    const leg = parts.map(pt => '<li><i class="sw" style="background:' + pt.color + '"></i>' + esc(pt.label) + (pt.v < 0.09 ? ' ' + pct(pt.v) : '') + '</li>').join('');
+    const cats = A.cats[o].map(c => catLabel(c) + (A.catClasses[c] ? ' (' + A.catClasses[c].charAt(0).toLowerCase() + A.catClasses[c].slice(1) + ')' : '')).join(', ');
+    return '<a class="tile pressable" href="#papers-' + o.toLowerCase() + '">' +
+      '<h2 class="h2">' + o + ' ' + (o === 'BdMO' ? 'mathematics' : 'physics') + '</h2>' +
+      '<p style="margin:8px 0 22px">' + esc(cats) + '.</p>' +
+      '<p class="small" style="margin:0;color:var(--ink)"><strong>' + esc(catLabel(focus)) + '</strong>, main topic of ' + fmt(s.n) + ' tagged problems</p>' +
+      '<div class="segbar" role="img" aria-label="' + esc(parts.map(pt => pt.label + ' ' + pct(pt.v)).join(', ')) + '">' + bar + '</div>' +
+      '<ul class="seglegend">' + leg + '</ul>' +
+      '<p class="go">Browse ' + fmt(A.totals[o].papers) + ' ' + o + ' papers</p></a>';
+  }).join('');
+}
+$('#home-search').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('#home-q').value.trim();
+  const lq = q.toLowerCase();
+  PS.q = q;
+  if (/bdpho|physics/.test(lq)) PS.o = 'BdPhO'; else if (/bdmo|math/.test(lq)) PS.o = 'BdMO';
+  else if (!paperMatches({ ...PS, o: 'BdMO', y: '', r: '', c: '', region: '', kind: '' }).length &&
+           paperMatches({ ...PS, o: 'BdPhO', y: '', r: '', c: '', region: '', kind: '' }).length) PS.o = 'BdPhO';
+  PS.y = PS.r = PS.c = PS.region = PS.kind = '';
+  PS.keepQ = true;
+  const target = '#papers-' + PS.o.toLowerCase();
+  if (location.hash === target) route(); else location.hash = target;
+});
+
+/* ============================================================ PAPERS */
+const PS = { o: 'BdMO', y: '', r: '', c: '', region: '', kind: '', q: '', limit: 150, keepQ: false };
+const ROUND_TOKENS = { national: 'National', regional: 'Regional', divisional: 'Divisional', selection: 'Selection', preliminary: 'Preliminary', sample: 'Sample', unstated: 'Unstated' };
+function applyPaperTokens(tokens) {
+  if (!tokens.length && PS.keepQ) { PS.keepQ = false; return; }
+  const keep = PS.keepQ; PS.keepQ = false;
+  if (!tokens.length) return;
+  const st = { o: PS.o, y: '', r: '', c: '', region: '', kind: '', q: keep ? PS.q : '', limit: 150 };
+  for (const t of tokens) {
+    if (t === 'bdmo') st.o = 'BdMO'; else if (t === 'bdpho') st.o = 'BdPhO';
+    else if (/^\d{4}$/.test(t)) st.y = t;
+    else if (ROUND_TOKENS[t]) st.r = ROUND_TOKENS[t];
+    else if (SLUG_CAT[t]) st.c = SLUG_CAT[t];
+  }
+  Object.assign(PS, st);
+}
+const searchText = p => (p.o + ' ' + (p.y || '') + ' ' + roundLabel(p.r) + ' ' + (p.det || '') + ' ' + catLabel(p.c) + ' ' + (p.ed ? ordinal(p.ed) : '') + ' ' + p.name).toLowerCase();
+P.forEach((p, i) => { p._s = searchText(p); p._i = i; });
+function paperMatches(s) {
+  const words = (s.q || '').toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'question', 'questions'].includes(w));
+  return P.filter(p => p.o === s.o &&
+    (!s.y || (s.y === 'none' ? !p.y : String(p.y) === s.y)) &&
+    (!s.r || p.r === s.r) && (!s.c || p.c === s.c) &&
+    (!s.region || (p.regions || []).includes(s.region)) &&
+    (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
+    words.every(w => p._s.includes(w)));
+}
+function renderPaperFilters() {
+  const mine = P.filter(p => p.o === PS.o);
+  const years = Array.from(new Set(mine.map(p => p.y).filter(Boolean))).sort((a, b) => b - a);
+  const hasNone = mine.some(p => !p.y);
+  const rounds = A.rounds.filter(r => mine.some(p => p.r === r));
+  const cats = A.cats[PS.o].concat(['SecHS', 'all']).filter(c => mine.some(p => p.c === c));
+  const regionCount = {};
+  mine.forEach(p => (p.regions || []).forEach(g => { regionCount[g] = (regionCount[g] || 0) + 1; }));
+  const regions = Object.keys(regionCount).sort();
+  $('#paper-filters').innerHTML =
+    seg('pf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], PS.o, 'Olympiad') +
+    '<label class="sr" for="pf-y">Year</label><select id="pf-y">' + options([['', 'All years']].concat(years.map(y => [String(y), PS.o === 'BdPhO' ? y + ' (' + ordinal(mine.find(p => p.y === y).ed) + ')' : String(y)])).concat(hasNone ? [['none', 'Year not stated']] : []), PS.y) + '</select>' +
+    '<label class="sr" for="pf-r">Round</label><select id="pf-r">' + options([['', 'All rounds']].concat(rounds.map(r => [r, roundLabel(r)])), PS.r) + '</select>' +
+    '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catLabel(c)])), PS.c) + '</select>' +
+    (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
+    (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') +
+    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
+    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>';
+  bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
+  for (const [id, key] of [['#pf-y', 'y'], ['#pf-r', 'r'], ['#pf-c', 'c'], ['#pf-g', 'region'], ['#pf-k', 'kind']]) {
+    const el = $(id); if (el) el.addEventListener('change', () => { PS[key] = el.value; PS.limit = 150; syncPaperHash(); renderPaperList(); });
+  }
+  let t = null;
+  $('#pf-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { PS.q = e.target.value; PS.limit = 150; renderPaperList(); }, 120); });
+  $('#pf-clear').addEventListener('click', () => { PS.y = PS.r = PS.c = PS.region = PS.kind = PS.q = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
+  placeThumb($('#pf-o'), false);
+}
+function syncPaperHash() {
+  const t = ['papers', PS.o.toLowerCase()];
+  if (PS.y && PS.y !== 'none') t.push(PS.y);
+  if (PS.r) t.push(PS.r.toLowerCase());
+  if (PS.c && SLUG_CAT[catSlug(PS.c)]) t.push(catSlug(PS.c));
+  setHash(t.join('-'));
+}
+function renderPapers() { renderPaperFilters(); renderPaperList(); }
+function renderPaperList() {
+  const list = paperMatches(PS);
+  const catOrder = c => { const i = A.cats[PS.o].indexOf(c); return i < 0 ? 9 : i; };
+  list.sort((a, b) => (b.y || 0) - (a.y || 0) || A.rounds.indexOf(a.r) - A.rounds.indexOf(b.r) ||
+    (a.det || '').localeCompare(b.det || '', 'en', { numeric: true }) || catOrder(a.c) - catOrder(b.c) || a.name.localeCompare(b.name));
+  $('#paper-count').textContent = plural(list.length, 'paper');
+  const tagged = list.reduce((s, p) => s + p.n, 0);
+  $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' +
+    (A.local ? '' : ' Links open each paper where it was published. For a category copy that is the full original file, so use the page numbers shown.') : '';
+  if (!list.length) {
+    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters.</p><button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
+    $('#pl-reset').addEventListener('click', () => $('#pf-clear').click());
+    $('#paper-more').innerHTML = '';
+    return;
+  }
+  const shown = list.slice(0, PS.limit);
+  const groups = [];
+  for (const p of shown) {
+    const g = p.y ? String(p.y) : (p.group === 'secondary-undated' ? 'nosort' : 'none');
+    if (!groups.length || groups[groups.length - 1].k !== g) groups.push({ k: g, items: [] });
+    groups[groups.length - 1].items.push(p);
+  }
+  const total = {}; list.forEach(p => { const g = p.y ? String(p.y) : (p.group === 'secondary-undated' ? 'nosort' : 'none'); total[g] = (total[g] || 0) + 1; });
+  $('#paper-list').innerHTML = groups.map(g => {
+    const first = g.items[0];
+    const head = g.k === 'nosort' ? 'Secondary-source files, not sorted by year' : g.k === 'none' ? 'Sample questions, edition not stated' : g.k;
+    const sub = (first.ed && g.k !== 'none' ? ordinal(first.ed) + ' BdPhO, ' : '') + plural(total[g.k], 'paper');
+    return '<section class="yeargroup"><h2 class="h2">' + esc(head) + ' <span class="muted">' + esc(sub) + '</span></h2><ul class="rows">' +
+      g.items.map(paperRow).join('') + '</ul></section>';
+  }).join('');
+  $('#paper-more').innerHTML = list.length > PS.limit ? '<button type="button" class="btn ghost pressable" id="pl-more">Show ' + fmt(Math.min(150, list.length - PS.limit)) + ' more of ' + fmt(list.length - PS.limit) + '</button>' : '';
+  const more = $('#pl-more'); if (more) more.addEventListener('click', () => { PS.limit += 150; renderPaperList(); });
+}
+function paperRow(p) {
+  const idx = p._i;
+  const [kl, kc] = KIND[p.kind];
+  // the badge only appears when it changes how much to trust the file: official is the default
+  const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
+  const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems tagged in its category copies' : 'no tagged problems']);
+  return '<li class="prow"><div><div class="t">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></div>' +
+    (badge || bits.length || A.local ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) +
+      (A.local ? (bits.length || badge ? '. ' : '') + '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Where it was published</a>' : '') + '</div>' : '') + '</div>' +
+    '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
+    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">Open<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a></div></li>';
+}
+
+/* ============================================================ PROBLEMS */
+/* tops: the chosen topics. One topic can narrow to a subtopic. Two or more combine, in one of two ways:
+   mode 'all'   = the problem uses every chosen topic, and may use others;
+   mode 'exact' = its topics are exactly the chosen ones (the archive's own definition of a topic combination). */
+const QS = { o: 'BdMO', c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new', limit: 48 };
+const TOP_ORDER = t => TOPIC[t].i;
+function applyProbTokens(tokens) {
+  if (!tokens.length) return;
+  const st = { o: QS.o, c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: QS.pics, paper: null, sort: 'new', limit: 48 };
+  for (const t of tokens) {
+    if (t === 'bdmo') st.o = 'BdMO'; else if (t === 'bdpho') st.o = 'BdPhO';
+    else if (/^\d{4}$/.test(t)) st.y0 = st.y1 = t;
+    else if (/^p\d+$/.test(t) && P[+t.slice(1)]) { st.paper = +t.slice(1); st.o = P[st.paper].o; }
+    else if (SLUG_CAT[t]) st.c = SLUG_CAT[t];
+    else if (SLUG_TOPIC[t]) { if (!st.tops.includes(SLUG_TOPIC[t])) st.tops.push(SLUG_TOPIC[t]); }
+    else if (SLUG_SUB[t]) { st.sub = SLUG_SUB[t]; st.tops = [SUB[st.sub].top]; }
+    else if (t === 'only') st.mode = 'exact';
+    else if (t === 'national' || t === 'regional' || t === 'selection' || t === 'other') st.rg = t[0].toUpperCase() + t.slice(1);
+  }
+  if (st.tops.length > 1) st.sub = '';
+  st.tops.sort((a, b) => TOP_ORDER(a) - TOP_ORDER(b));
+  if (st.c && !A.cats[st.o].includes(st.c)) st.o = OLYS.find(o => A.cats[o].includes(st.c));
+  if (st.tops.length && TOPIC[st.tops[0]].o !== st.o) st.o = TOPIC[st.tops[0]].o;
+  Object.assign(QS, st);
+}
+function syncProbHash() {
+  const t = ['problems', QS.o.toLowerCase()];
+  if (QS.paper !== null) { setHash('problems-p' + QS.paper); return; }
+  if (QS.c) t.push(catSlug(QS.c));
+  if (QS.sub) t.push(SUB[QS.sub].s.replace(/_/g, ''));
+  else QS.tops.forEach(x => t.push(x.toLowerCase()));
+  if (QS.tops.length > 1 && QS.mode === 'exact') t.push('only');
+  if (QS.y0 && QS.y0 === QS.y1) t.push(QS.y0);
+  if (QS.rg) t.push(QS.rg.toLowerCase());
+  setHash(t.join('-'));
+}
+function selectionLabel(s) {
+  if (s.sub) return SUB[s.sub].label;
+  if (!s.tops.length) return 'All topics';
+  const names = s.tops.map(t => TOPIC[t].label);
+  if (names.length === 1) return names[0];
+  const low = names.map((n, i) => i ? n.toLowerCase() : n);
+  const list = low.slice(0, -1).join(', ') + ' and ' + low[low.length - 1];
+  if (s.mode === 'exact') return list + ' only,';
+  return list + ' together,';
+}
+function baseRows(s, ignore) {
+  return TAGGED.filter(r => r.o === s.o &&
+    (s.paper === null || r.pi === s.paper) &&
+    (ignore === 'c' || !s.c || r.cat === s.c) &&
+    (!s.y0 || (r.y && r.y >= +s.y0)) && (!s.y1 || (r.y && r.y <= +s.y1)) &&
+    (!s.rg || ROUND_GROUP[r.round] === s.rg) &&
+    (!s.hideRep || !r.rep) &&
+    (!s.pics || r.pic));
+}
+function topicMatch(r, s) {
+  if (s.sub) return s.main ? r.prim.includes(s.sub) : r.tags.has(s.sub);
+  if (!s.tops.length) return true;
+  const have = s.main ? r.tPrim : r.tAll;
+  if (!s.tops.every(t => have.has(t))) return false;
+  return s.mode !== 'exact' || s.tops.length < 2 || have.size === s.tops.length;
+}
+/* the most frequent exact combinations of two topics among these rows */
+function commonPairs(rows, n) {
+  const c = {};
+  for (const r of rows) if (r.tAll.size === 2) { const k = Array.from(r.tAll).sort((a, b) => TOP_ORDER(a) - TOP_ORDER(b)).join('+'); c[k] = (c[k] || 0) + 1; }
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+function renderProbFilters() {
+  const pool = baseRows(QS, 'c');
+  const catCount = {}; pool.forEach(r => { catCount[r.cat] = (catCount[r.cat] || 0) + 1; });
+  const inCat = QS.c ? pool.filter(r => r.cat === QS.c) : pool;
+  const topCount = {}; inCat.forEach(r => (QS.main ? r.tPrim : r.tAll).forEach(t => { topCount[t] = (topCount[t] || 0) + 1; }));
+  const years = Array.from(new Set(TAGGED.filter(r => r.o === QS.o && r.y).map(r => r.y))).sort((a, b) => a - b);
+  const one = QS.tops.length === 1 ? QS.tops[0] : '';
+  const subs = one ? (A.subtopics[one] || []) : [];
+  const subCount = {}; if (subs.length) inCat.forEach(r => r.tags.forEach(t => { if (SUB[t] && SUB[t].top === one) subCount[t] = (subCount[t] || 0) + 1; }));
+  const pairs = commonPairs(inCat, 4);
+  const moreActive = [QS.y0, QS.y1, QS.rg, QS.main, QS.hideRep, QS.pics, QS.sort !== 'new'].filter(Boolean).length;
+  if (QS.moreOpen === undefined) QS.moreOpen = innerWidth > 760 || moreActive > 0;
+  const paperChip = QS.paper !== null ? '<div class="note" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between"><span>Showing one paper: <strong>' +
+    esc(paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)) + '</strong></span><button type="button" class="btn ghost sm pressable" id="qf-unpaper">Show all papers</button></div>' : '';
+  const pairKey = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
+  $('#prob-filters').innerHTML = paperChip +
+    '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], QS.o, 'Olympiad') + '</div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Category</p><div class="chips" role="group" aria-label="Category">' +
+      [['', 'All']].concat(A.cats[QS.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
+        '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (QS.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
+    '</div></div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two or more to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
+      '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!QS.tops.length) + '">All topics</button>' +
+      A.topics[QS.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + QS.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
+    '</div></div>' +
+    (QS.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], QS.mode, 'How to combine topics') +
+      '<span class="small muted">' + (QS.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
+    (pairs.length ? '<div><p class="flabel" style="margin:0 0 8px">Common combinations' + (QS.c ? ' in ' + esc(catLabel(QS.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
+      pairs.map(([k, n]) => '<button type="button" class="chip pressable" data-pair="' + k + '" aria-pressed="' + (pairKey === k) + '">' +
+        k.split('+').map(t => '<i class="sw" style="background:' + TOPIC[t].color + '"></i>').join('') + esc(k.split('+').map(t => TOPIC[t].label).join(' + ')) + ' <span class="ct">' + fmt(n) + '</span></button>').join('') +
+    '</div></div>' : '') +
+    (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), QS.sub) + '</select></div></div>' : '') +
+    '<details class="moref" id="qf-more"' + (QS.moreOpen ? ' open' : '') + '><summary>More filters' +
+      (moreActive ? ' <span class="ct">' + moreActive + ' on</span>' : '') + '</summary>' +
+    '<div class="frow">' +
+      '<div class="field"><label for="qf-y0">From</label><select id="qf-y0">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y0) + '</select></div>' +
+      '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y1) + '</select></div>' +
+      '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(Object.keys(ROUND_GROUP_LABEL).filter(g => TAGGED.some(r => r.o === QS.o && ROUND_GROUP[r.round] === g)).map(g => [g, ROUND_GROUP_LABEL[g]])), QS.rg) + '</select></div>' +
+      '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Hardest position first']], QS.sort) + '</select></div>' +
+    '</div>' +
+    '<div class="frow">' +
+      '<label class="check"><input type="checkbox" id="qf-main"' + (QS.main ? ' checked' : '') + '> Main topics only</label>' +
+      '<label class="check"><input type="checkbox" id="qf-pics"' + (QS.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
+      '<label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide repeats set in another category</label>' +
+      '<button type="button" class="btn ghost sm pressable" id="qf-clear">Clear filters</button>' +
+    '</div></details>';
+  $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
+  const rerender = () => { QS.limit = 48; syncProbHash(); renderProblems(); };
+  bindSeg($('#qf-o'), v => { QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = ''; rerender(); });
+  $$('#prob-filters [data-c]').forEach(b => b.addEventListener('click', () => { QS.c = b.dataset.c; rerender(); }));
+  $$('#prob-filters [data-t]').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.t;
+    if (!t) QS.tops = [];
+    else QS.tops = QS.tops.includes(t) ? QS.tops.filter(x => x !== t) : QS.tops.concat(t).sort((a, c) => TOP_ORDER(a) - TOP_ORDER(c));
+    QS.sub = ''; rerender();
+  }));
+  $$('#prob-filters [data-pair]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.pair;
+    if (pairKey === k) { QS.tops = []; QS.mode = 'all'; } else { QS.tops = k.split('+'); QS.mode = 'exact'; }
+    QS.sub = ''; rerender();
+  }));
+  const modeEl = $('#qf-mode'); if (modeEl) { bindSeg(modeEl, v => { QS.mode = v; rerender(); }); placeThumb(modeEl, false); }
+  const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { QS[key] = el.value; rerender(); }); };
+  bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-sort', 'sort');
+  const mainEl = $('#qf-main'); if (mainEl) mainEl.addEventListener('change', e => { QS.main = e.target.checked; rerender(); });
+  $('#qf-rep').addEventListener('change', e => { QS.hideRep = e.target.checked; rerender(); });
+  $('#qf-pics').addEventListener('change', e => { QS.pics = e.target.checked; rerender(); });
+  $('#qf-clear').addEventListener('click', () => { Object.assign(QS, { c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new' }); rerender(); });
+  const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { QS.paper = null; rerender(); });
+  placeThumb($('#qf-o'), false);
+}
+function renderProblems() {
+  renderProbFilters();
+  const base = baseRows(QS);
+  const list = base.filter(r => topicMatch(r, QS));
+  const key = r => [r.y || 0, r.p.r, r.p.det || '', r.cat, r.num];
+  if (QS.sort === 'late') list.sort((a, b) => (b.dp ?? -1) - (a.dp ?? -1) || (b.y || 0) - (a.y || 0));
+  else list.sort((a, b) => { const ka = key(a), kb = key(b); const d = QS.sort === 'old' ? (ka[0] - kb[0]) : (kb[0] - ka[0]); return d || A.rounds.indexOf(ka[1]) - A.rounds.indexOf(kb[1]) || String(ka[2]).localeCompare(kb[2]) || A.cats[QS.o].indexOf(ka[3]) - A.cats[QS.o].indexOf(kb[3]) || ka[4] - kb[4]; });
+  $('#prob-count').textContent = plural(list.length, 'problem');
+  const what = selectionLabel(QS);
+  const picked = QS.tops.length || QS.sub;
+  const where = QS.paper !== null ? 'in this paper' : (QS.c ? 'in ' + catLabel(QS.c) : 'in all ' + QS.o + ' categories');
+  const yrs = QS.y0 && QS.y0 === QS.y1 ? ', ' + QS.y0 : (QS.y0 || QS.y1) ? ', ' + (QS.y0 || 'first') + ' to ' + (QS.y1 || 'latest') : '';
+  const share = picked && base.length ? '. ' + pct(list.length / base.length, 1) + ' of the ' + fmt(base.length) + ' tagged problems selected' : '';
+  const unread = ROWS.filter(r => r.st === 'u' && r.o === QS.o && (QS.paper === null || r.pi === QS.paper) && (!QS.c || r.cat === QS.c)).length;
+  $('#prob-hint').textContent = what + ' ' + where + yrs + share + (unread && !picked ? '. ' + plural(unread, 'problem') + ' here could not be read and are not tagged.' : '.');
+  const shown = list.slice(0, QS.limit);
+  $('#prob-list').innerHTML = shown.length ? shown.map(probCard).join('') : '<li class="empty-state" style="grid-column:1/-1"><p>No tagged problems match these filters.</p></li>';
+  $('#prob-more').innerHTML = list.length > QS.limit ? '<button type="button" class="btn ghost pressable" id="ql-more">Show ' + fmt(Math.min(48, list.length - QS.limit)) + ' more of ' + fmt(list.length - QS.limit) + '</button>' : '';
+  const more = $('#ql-more'); if (more) more.addEventListener('click', () => { QS.limit += 48; const y = scrollY; renderProblems(); scrollTo(0, y); });
+}
+$('#prob-list').addEventListener('click', e => {
+  const b = e.target.closest('.picmore'); if (!b) return;
+  const fig = b.closest('.pic'), open = fig.classList.toggle('open');
+  b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Show less' : 'Show all';
+  if (!open) fig.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+});
+/* the problem as printed, cut from the original paper; tall ones fold, and expand in place */
+function pictureOf(r) {
+  if (!r.pic) return '';
+  const [f, w, h] = r.pic, tall = h / w > 0.62;
+  const alt = (r.printed ? 'Problem ' : 'Position ') + r.num + ', ' + paperHead(r.p) + ' ' + paperLine(r.p) + ', ' + catLabel(r.cat) + ', as printed in the original paper';
+  return '<figure class="pic' + (tall ? ' tall' : '') + '"><a href="crops/' + encodeURIComponent(f) + '" target="_blank" rel="noopener" title="Open the picture full size">' +
+    '<img src="crops/' + encodeURIComponent(f) + '" width="' + w + '" height="' + h + '" loading="lazy" decoding="async" alt="' + esc(alt) + '"></a>' +
+    (tall ? '<button type="button" class="picmore" aria-expanded="false">Show all</button>' : '') + '</figure>';
+}
+function probCard(r) {
+  const p = r.p;
+  const tags = r.prim.map(t => '<span class="tag"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')
+    .concat(r.sec.map(t => '<span class="tag sec" title="Supporting topic"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')).join('');
+  const flags = [];
+  if (r.dp !== null && r.dp >= 0.67) flags.push('Late in the paper');
+  if (!r.printed) flags.push('Printed number not readable; this is its position');
+  if (r.page) flags.push('Page ' + r.page);
+  if (r.st === 'r') flags.push('Read from a page image');
+  if (r.st === 'p') flags.push('Read from the PDF image');
+  if (r.conf === 'm') flags.push('Medium-confidence tag');
+  if (r.conf === 'l') flags.push('Low-confidence tag');
+  if (r.rep) flags.push('Also set in another category');
+  return '<li class="pcard"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
+    '<span class="catname">' + esc(catLabel(r.cat)) + '</span></div>' +
+    '<div class="src"><b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p)) + (p.c !== r.cat ? '<br><span class="muted small">' + esc(catLabel(p.c)) + '</span>' : '') + '</div>' +
+    pictureOf(r) +
+    '<div class="tags">' + tags + '</div>' +
+    (flags.length ? '<div class="flags">' + flags.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
+    '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">Open paper<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
+    (QS.paper === null ? '<a class="tlink" href="#problems-p' + r.pi + '">Whole paper</a>' : '') + '</div></li>';
+}
+
+/* ============================================================ TOPIC CHARTS */
+const TS = { o: 'BdMO', rg: '', per: '', sel: 'Secondary' };
+function applyTopicTokens(tokens) {
+  for (const t of tokens) {
+    if (t === 'bdmo') { TS.o = 'BdMO'; if (!A.cats.BdMO.includes(TS.sel) && TS.sel !== 'all') TS.sel = 'Secondary'; }
+    else if (t === 'bdpho') { TS.o = 'BdPhO'; if (!A.cats.BdPhO.includes(TS.sel) && TS.sel !== 'all') TS.sel = 'C'; }
+    else if (SLUG_CAT[t]) { TS.sel = SLUG_CAT[t]; TS.o = OLYS.find(o => A.cats[o].includes(TS.sel)); }
+  }
+}
+function pieParts(o, s) {
+  if (!s.n) return [];
+  const parts = [];
+  let other = 0; const otherList = [];
+  for (const [t, l] of A.topics[o]) {
+    const v = (s.weighted[t] || 0) / s.n;
+    if (TOPIC[t].i < 5) parts.push({ t, label: l, v, color: TOPIC[t].color, prim: s.primN[t] || 0 });
+    else { other += v; otherList.push({ t, label: l, v, prim: s.primN[t] || 0 }); }
+  }
+  if (otherList.length) parts.push({ t: 'other', label: 'Other', v: other, color: 'var(--so)', list: otherList, prim: otherList.reduce((a, b) => a + b.prim, 0) });
+  return parts;
+}
+function pieSVG(parts, size) {
+  const R = size / 2, cx = R, cy = R;
+  let a0 = -Math.PI / 2;
+  const total = parts.reduce((a, b) => a + b.v, 0) || 1;
+  let paths = '', labels = '';
+  parts.forEach((pt, i) => {
+    if (pt.v <= 0) return;
+    const ang = pt.v / total * Math.PI * 2, a1 = a0 + ang, mid = a0 + ang / 2;
+    const dx = Math.cos(mid), dy = Math.sin(mid);
+    let d;
+    if (ang >= Math.PI * 2 - 1e-6) d = 'M' + cx + ',' + (cy - R) + 'A' + R + ',' + R + ' 0 1 1 ' + (cx - 0.01) + ',' + (cy - R) + 'Z';
+    else d = 'M' + cx + ',' + cy + 'L' + (cx + R * Math.cos(a0)).toFixed(2) + ',' + (cy + R * Math.sin(a0)).toFixed(2) +
+      'A' + R + ',' + R + ' 0 ' + (ang > Math.PI ? 1 : 0) + ' 1 ' + (cx + R * Math.cos(a1)).toFixed(2) + ',' + (cy + R * Math.sin(a1)).toFixed(2) + 'Z';
+    paths += '<path d="' + d + '" fill="' + pt.color + '" data-i="' + i + '" data-dx="' + dx.toFixed(3) + '" data-dy="' + dy.toFixed(3) + '"></path>';
+    if (pt.v / total >= 0.08) {
+      const lx = cx + R * 0.64 * dx, ly = cy + R * 0.64 * dy;
+      labels += '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="middle" fill="' + inkOn(pt.color) + '">' + Math.round(pt.v / total * 100) + '%</text>';
+    }
+    a0 = a1;
+  });
+  return '<svg class="pie" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true">' + paths + labels + '</svg>';
+}
+function topicRows(sel) {
+  return TAGGED.filter(r => r.o === TS.o && (sel === 'all' || r.cat === sel) &&
+    (!TS.rg || ROUND_GROUP[r.round] === TS.rg) && inPeriod(r.y, TS.per));
+}
+function renderTopics() {
+  const groups = Object.keys(ROUND_GROUP_LABEL).filter(g => TAGGED.some(r => r.o === TS.o && ROUND_GROUP[r.round] === g));
+  $('#topic-filters').innerHTML = seg('tf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], TS.o, 'Olympiad') +
+    '<div class="field"><label for="tf-rg">Round</label><select id="tf-rg">' + options([['', 'All rounds']].concat(groups.map(g => [g, ROUND_GROUP_LABEL[g]])), TS.rg) + '</select></div>' +
+    '<div class="field"><label for="tf-per">Years</label><select id="tf-per">' + options([['', 'All years']].concat(PERIODS[TS.o].map(p => [p, p.replace('-', ' to ')])), TS.per) + '</select></div>';
+  bindSeg($('#tf-o'), v => { TS.o = v; TS.sel = v === 'BdMO' ? 'Secondary' : 'C'; TS.per = ''; TS.rg = ''; setHash('topics-' + v.toLowerCase()); renderTopics(); });
+  $('#tf-rg').addEventListener('change', e => { TS.rg = e.target.value; renderTopics(); });
+  $('#tf-per').addEventListener('change', e => { TS.per = e.target.value; renderTopics(); });
+  placeThumb($('#tf-o'), false);
+
+  const sels = ['all'].concat(A.cats[TS.o]);
+  const S = {}; sels.forEach(c => { S[c] = stats(topicRows(c)); });
+  $('#pies').innerHTML = sels.map(c => {
+    const s = S[c], parts = pieParts(TS.o, s);
+    const name = c === 'all' ? 'All categories' : catLabel(c);
+    const otherLine = parts.find(p => p.list) ? '<p class="tiny muted" style="margin:0">Other: ' + parts.find(p => p.list).list.map(x => x.label.toLowerCase() + ' ' + pct(x.v, 1)).join(', ') + '</p>' : '';
+    const body = s.n ? '<div class="piebody">' + pieSVG(parts, 150) +
+      '<ul class="legend">' + parts.map(pt => '<li><i class="sw" style="background:' + pt.color + '"></i><span>' + esc(pt.label) + '</span><span class="v">' + pct(pt.v, 1) + '</span></li>').join('') + '</ul></div>' + otherLine
+      : '<p class="muted small" style="margin:0">No tagged problems for this selection.</p>';
+    const small = s.n && s.n < 100 ? '<p class="tiny" style="margin:0;color:var(--warn-ink)">Small sample: read these shares as rough.</p>' : '';
+    return '<div class="piecard' + (TS.sel === c ? ' sel' : '') + '" data-sel="' + c + '">' +
+      '<button type="button" class="ph" aria-pressed="' + (TS.sel === c) + '" aria-label="' + esc(name + ', ' + fmt(s.n) + ' tagged problems: show subtopics') + '"><span class="h3">' + esc(name) + '</span><span class="small muted num">' + plural(s.n, 'tagged problem') + '</span></button>' +
+      (c !== 'all' && A.catClasses[c] ? '<span class="tiny muted" style="margin-top:-8px">' + esc(A.catClasses[c]) + '</span>' : '') + body + small + '</div>';
+  }).join('');
+  // pie interaction: hint the slice outward, show its numbers
+  $$('#pies .piecard').forEach(card => {
+    const c = card.dataset.sel, parts = pieParts(TS.o, S[c]);
+    card.addEventListener('click', () => {
+      TS.sel = c;
+      $$('#pies .piecard').forEach(x => { x.classList.toggle('sel', x === card); x.querySelector('.ph').setAttribute('aria-pressed', String(x === card)); });
+      renderSubBars(S); setHash('topics-' + (c === 'all' ? TS.o.toLowerCase() : catSlug(c)));
+    });
+    const svg = card.querySelector('svg'); if (!svg) return;
+    svg.addEventListener('pointermove', e => {
+      const path = e.target.closest('path');
+      $$('path', svg).forEach(pa => { pa.style.transform = pa === path ? 'translate(' + (pa.dataset.dx * 4) + 'px,' + (pa.dataset.dy * 4) + 'px)' : ''; });
+      if (!path) { hideTip(); return; }
+      const pt = parts[+path.dataset.i];
+      const extra = pt.list ? '<br>' + pt.list.map(x => esc(x.label) + ': ' + pct(x.v, 1)).join('<br>') : '';
+      showTip('<b>' + esc(pt.label) + ': ' + pct(pt.v, 1) + '</b><br>Main topic of ' + plural(pt.prim, 'problem') + ' in ' + esc(c === 'all' ? 'all categories' : catLabel(c)) + ', counted once each' + extra, e.clientX, e.clientY);
+    });
+    svg.addEventListener('pointerleave', () => { $$('path', svg).forEach(pa => { pa.style.transform = ''; }); hideTip(); });
+  });
+  const lede = (TS.rg ? ROUND_GROUP_LABEL[TS.rg] + ' rounds' : 'All rounds') + ', ' + (TS.per ? TS.per.replace('-', ' to ') : 'all years') + '.';
+  $('#topics-lede').textContent = 'Each pie splits a category\'s tagged problems by main topic. ' + lede + ' Select a pie to see its subtopics below.';
+  renderSubBars(S);
+  renderCompare(S, sels);
+}
+function renderSubBars(S) {
+  const c = TS.sel, s = S[c] || stats(topicRows(c));
+  const name = c === 'all' ? 'all ' + TS.o + ' categories' : catLabel(c);
+  $('#sub-title').textContent = (TS.o === 'BdPhO' ? 'Mechanics subtopics in ' : 'Subtopics in ') + name;
+  const items = Object.keys(s.subs).filter(t => TOPIC[SUB[t].top].o === TS.o).map(t => ({ t, v: s.subs[t] / s.n, n: s.subs[t] })).sort((a, b) => b.v - a.v);
+  const max = items.length ? items[0].v : 1;
+  const catTok = c === 'all' ? '' : '-' + catSlug(c);
+  $('#sub-bars').innerHTML = items.length ? items.map(it => '<li><a href="#problems-' + TS.o.toLowerCase() + catTok + '-' + SUB[it.t].s.replace(/_/g, '') + '">' + esc(SUB[it.t].label) + '<span class="sr">, ' + esc(TOPIC[SUB[it.t].top].label) + '</span></a>' +
+    '<span class="track" title="' + esc(fmt(it.n) + ' of ' + fmt(s.n) + ' problems') + '"><span class="fill" style="width:' + (it.v / max * 100).toFixed(2) + '%;background:' + TOPIC[SUB[it.t].top].color + '"></span></span>' +
+    '<span class="v">' + pct(it.v, 1) + '</span></li>').join('') : '<li class="muted">No subtopic tags in this selection.</li>';
+}
+function renderCompare(S, sels) {
+  const head = '<tr><th scope="col">Topic</th>' + sels.map(c => '<th scope="col" class="n">' + esc(c === 'all' ? 'All' : catLabel(c)) + '</th>').join('') + '</tr>';
+  const rows = A.topics[TS.o].map(([t, l]) => '<tr><th scope="row" style="background:transparent;color:var(--ink);font-size:15px;font-weight:500"><i class="sw" style="background:' + TOPIC[t].color + ';margin-right:8px"></i>' + esc(l) + '</th>' +
+    sels.map(c => { const s = S[c]; if (!s.n) return '<td class="n muted">none</td>'; const v = (s.uses[t] || 0) / s.n;
+      return '<td class="n"><span class="heat" style="background:color-mix(in srgb, var(--q3) ' + Math.round(Math.min(v / 0.6, 1) * 42) + '%, transparent)" title="' + esc(fmt(s.uses[t] || 0) + ' of ' + fmt(s.n)) + '">' + pct(v) + '</span></td>'; }).join('') + '</tr>').join('');
+  const nrow = '<tr><th scope="row" style="background:transparent;color:var(--ink2);font-size:14px;font-weight:500">Tagged problems</th>' + sels.map(c => '<td class="n muted">' + fmt(S[c].n) + '</td>').join('') + '</tr>';
+  $('#compare').innerHTML = '<table><thead>' + head + '</thead><tbody>' + rows + nrow + '</tbody></table>';
+}
+
+/* ============================================================ STUDY PLAN */
+let planDone = false;
+function practiceLink(o, cat, t, label) {
+  const rows = TAGGED.filter(r => r.o === o && r.cat === cat);
+  let n, slug;
+  if (t.includes('+')) { const [a, b] = t.split('+'); n = rows.filter(r => r.tAll.size === 2 && r.tAll.has(a) && r.tAll.has(b)).length; slug = a.toLowerCase() + '-' + b.toLowerCase() + '-only'; }
+  else if (SUB[t]) { n = rows.filter(r => r.tags.has(t)).length; slug = SUB[t].s.replace(/_/g, ''); }
+  else { n = rows.filter(r => r.tAll.has(t)).length; slug = t.toLowerCase(); }
+  return '<a href="#problems-' + o.toLowerCase() + '-' + catSlug(cat) + '-' + slug + '">' + esc(label || 'Practice') + ': ' + plural(n, 'past problem') + '</a>';
+}
+function renderPlan() {
+  if (planDone) return; planDone = true;
+  const mo = (t, l) => practiceLink('BdMO', 'Secondary', t, l), pho = (t, l) => practiceLink('BdPhO', 'C', t, l);
+  const W = [
+    ['Weeks', '1 to 3', 'Geometry: triangles, circles, lengths and areas.', mo('Geometry'),
+      'Mechanics, part 1: kinematics, forces, energy and momentum.', [pho('Mechanics/kinematics', 'Kinematics'), pho('Mechanics/forces', 'Forces'), pho('Mechanics/energy_momentum', 'Energy and momentum')].join('<br>')],
+    ['Weeks', '4 to 6', 'Number theory: divisibility, modular arithmetic, primes, digits.', mo('NumberTheory'),
+      'Mechanics, part 2: circular motion and gravitation, oscillations, rotation.', [pho('Mechanics/circular_gravitation', 'Circular motion and gravitation'), pho('Mechanics/oscillations', 'Oscillations'), pho('Mechanics/rotation', 'Rotation')].join('<br>')],
+    ['Weeks', '7 and 8', 'Combinatorics: counting, pigeonhole, invariants.', mo('Combinatorics'), 'Electricity and magnetism.', pho('ElectricityMagnetism')],
+    ['Week', '9', 'Problems that combine combinatorics and number theory, the most common pair of topics.', mo('Combinatorics+NumberTheory'), 'Thermal physics.', pho('Thermal')],
+    ['Week', '10', 'Algebra: equations, the basics of inequalities, sequences.', mo('Algebra'), 'Modern physics, plus basic optics.', [pho('ModernPhysics', 'Modern physics'), pho('Optics', 'Optics')].join('<br>')],
+    ['Week', '11', 'Mixed revision, weakest topic first.', '<a href="#problems-bdmo-secondary">All Secondary problems</a>', 'Experimental and data analysis.', pho('ExperimentalData')],
+    ['Week', '12', 'Full timed past papers.', '<a href="#papers-bdmo-national-secondary">BdMO national Secondary papers</a>', 'Full timed past papers.', '<a href="#papers-bdpho-national-catc">BdPhO national Category C papers</a>'],
+  ];
+  $('#weeks').innerHTML = '<li class="week head" aria-hidden="true"><span></span><span>Maths, BdMO Secondary</span><span>Physics, BdPhO Category C</span></li>' +
+    W.map(w => '<li class="week"><div class="wk">' + w[0] + ' ' + w[1] + '</div>' +
+    '<div><p><strong class="subj">Maths: </strong>' + w[2] + '</p><p class="prac">' + w[3] + '</p></div>' +
+    '<div><p><strong class="subj">Physics: </strong>' + w[4] + '</p><p class="prac">' + w[5] + '</p></div></li>').join('');
+
+  // why this order: current figures
+  const sec = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Secondary'));
+  const items = A.topics.BdMO.map(([t, l]) => ({ t, l, v: (sec.uses[t] || 0) / sec.n, n: sec.uses[t] || 0 })).sort((a, b) => b.v - a.v);
+  const max = items[0].v;
+  $('#why-intro').textContent = 'The order was first set from the topic counts of 26 November 2026. These are the archive\'s current figures, which include more tagged papers: the share of tagged problems that use each topic, in all rounds. The pattern behind the order still holds. Geometry and number theory lead in maths, and mechanics leads in physics.';
+  $('#why-mo').innerHTML = items.map(it => '<li><a href="#problems-bdmo-secondary-' + it.t.toLowerCase() + '">' + esc(it.l) + '</a><span class="track" title="' + esc(fmt(it.n) + ' of ' + fmt(sec.n)) + '"><span class="fill" style="width:' + (it.v / max * 100).toFixed(2) + '%;background:' + TOPIC[it.t].color + '"></span></span><span class="v">' + pct(it.v) + '</span></li>').join('') +
+    '<li style="display:block" class="small muted">' + fmt(sec.n) + ' tagged Secondary problems. Algebra sat last of the four main topics when the plan was written. It is now just ahead of combinatorics, and it is used inside geometry and number theory problems too, so do not skip it.</li>';
+  const F = A.facts.phoC;
+  const order = A.topics.BdPhO.map(([t]) => t).sort((a, b) => F.all.share[b] - F.all.share[a]);
+  $('#why-pho').innerHTML = '<table><thead><tr><th scope="col">Topic</th><th scope="col" class="n">All rounds<br>' + fmt(F.all.n) + '</th><th scope="col" class="n">National<br>' + fmt(F.national.n) + '</th><th scope="col" class="n">Regional<br>' + fmt(F.regional.n) + '</th></tr></thead><tbody>' +
+    order.map(t => '<tr><td><i class="sw" style="background:' + TOPIC[t].color + ';margin-right:8px"></i>' + esc(TOPIC[t].label) + '</td><td class="n">' + pct(F.all.share[t]) + '</td><td class="n">' + pct(F.national.share[t]) + '</td><td class="n">' + pct(F.regional.share[t]) + '</td></tr>').join('') +
+    '</tbody></table>';
+
+  const L = A.facts.late, find = t => L.rows.find(x => x.t === t);
+  const per = A.facts.periods, pair = A.facts.pair;
+  const pairNames = pair.name.split('+').map(t => TOPIC[t].label.toLowerCase());
+  const byCat = A.cats.BdMO.slice().sort((a, b) => (pair.byCat[b] || 0) - (pair.byCat[a] || 0)).map(c => catLabel(c) + ' ' + (pair.byCat[c] || 0)).join(', ');
+  const box = (h, body) => '<div class="tile" style="padding:24px"><h3 class="h3" style="margin-bottom:8px">' + h + '</h3><p style="margin:0">' + body + '</p></div>';
+  const why = $('#why-facts'); why.className = 'grid2';
+  why.innerHTML = [
+    box('Harder problems lean to combinatorics', 'In Secondary and Higher Secondary national papers, ' + pct(find('Combinatorics').late) + ' of late problems use combinatorics, against ' + pct(find('Combinatorics').early) + ' of earlier ones. Algebra goes the other way: ' + pct(find('Algebra').late) + ' late, ' + pct(find('Algebra').early) + ' earlier. Late means the last third of a paper. ' + fmt(L.n) + ' problems with a known position.'),
+    box('Combinatorics has grown', 'In the same national papers, combinatorics rose from ' + pct(per['2006-2014'].share.Combinatorics) + ' of problems in 2006 to 2014 to ' + pct(per['2015-2024'].share.Combinatorics) + ' in 2015 to 2024. Number theory went from ' + pct(per['2006-2014'].share.NumberTheory) + ' to ' + pct(per['2015-2024'].share.NumberTheory) + ', geometry from ' + pct(per['2006-2014'].share.Geometry) + ' to ' + pct(per['2015-2024'].share.Geometry) + '. ' + fmt(per['2006-2014'].n) + ' and ' + fmt(per['2015-2024'].n) + ' problems.'),
+    box('The most common pair', 'Problems whose topics are exactly ' + esc(pairNames.join(' and ')) + ': ' + fmt(pair.count) + ' across all BdMO categories (' + esc(byCat) + '). That is why week 9 is given to them. ' + mo('Combinatorics+NumberTheory', 'Secondary')),
+    box('Experiments matter in the national round', 'Experimental and data work appears in ' + fmt(F.national.count.ExperimentalData) + ' of the ' + fmt(F.national.n) + ' Category C national problems, but in only ' + fmt(F.regional.count.ExperimentalData) + ' of the ' + fmt(F.regional.n) + ' short regional questions. That is why it stays in the plan every week.'),
+  ].join('');
+}
+
+/* ============================================================ ABOUT */
+let aboutDone = false;
+function renderAbout() {
+  if (aboutDone) return; aboutDone = true;
+  const T = A.totals, cnt = (o, f) => P.filter(p => p.o === o && f(p)).length;
+  $('#about-counts').innerHTML = '<strong>In numbers:</strong> ' + fmt(T.BdMO.papers) + ' BdMO papers, of which ' + fmt(T.BdMO.split) + ' are category copies and ' +
+    fmt(cnt('BdMO', p => ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) + ' are from secondary sources or the Internet Archive (' +
+    fmt(cnt('BdMO', p => p.group === 'secondary-undated')) + ' of those sit in a separate folder of secondary-source files, not sorted by year). ' +
+    fmt(T.BdPhO.papers) + ' BdPhO papers, of which ' + fmt(T.BdPhO.solutions) + ' include official solutions and ' + fmt(cnt('BdPhO', p => p.r === 'Sample')) + ' are sample question sets. ' +
+    fmt(T.BdMO.tagged + T.BdPhO.tagged) + ' problems are tagged by topic; ' + fmt(T.BdMO.unreadable + T.BdPhO.unreadable) + ' could not be read and are left untagged.';
+  const STATUS = { missing: 'Missing', incomplete: 'Incomplete', partial: 'Partial', truncated: 'Truncated at the source', note: 'Note' };
+  const roundTxt = r => r.endsWith('?') ? r.slice(0, -1) + ', round not stated at the source' : r;
+  $('#gaps').innerHTML = OLYS.map(o => '<div><h3 class="h3" style="margin-bottom:10px">' + o + '</h3><ul class="rows">' +
+    A.gaps[o].map(g => {
+      const cap = s => /^\S+\.(org|bd)\b/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);   // keep web addresses as written
+      const what = cap([g.y, roundTxt(g.r), g.c].filter(Boolean).join(', '));
+      const st = STATUS[g.s] || cap(g.s);
+      const note = g.note ? cap(g.note) + '.' : '';
+      return '<li class="prow" style="grid-template-columns:1fr"><div><div class="t" style="font-size:16px">' + esc(what) + '</div><div class="m"><span class="badge ' + (g.s === 'missing' ? 'sec' : '') + '">' + esc(st) + '</span>' + esc(note) +
+        (g.found ? ' A copy from a secondary source is in the archive.' : '') + '</div></div></li>';
+    }).join('') + '</ul></div>').join('');
+  $('#built').textContent = 'Data built from the archive on ' + A.built + '. ' + (A.local ? 'Papers are served from this site.' : 'Paper links open the copy where it was published.');
+}
+
+/* ============================================================ start */
+renderHome();
+route();
+}

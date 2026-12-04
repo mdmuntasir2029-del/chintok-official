@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olympiad Paper Archive</title>
+<meta name="description" content="A free, independent archive of Bangladesh Mathematical Olympiad and Bangladesh Physics Olympiad past papers, with every readable problem tagged by topic. Not an official site.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="sr" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#home" aria-label="Olympiad Paper Archive, home">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="3" width="22" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 10h22M9 10v13" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="13" width="9" height="3" rx="1.5" fill="currentColor"/><rect x="12" y="18" width="6" height="2.4" rx="1.2" fill="currentColor" opacity=".55"/></svg>
+      <span>Olympiad Paper Archive</span>
+    </a>
+    <nav class="navlinks" aria-label="Main">
+      <a href="#papers" data-nav="papers">Papers</a>
+      <a href="#problems" data-nav="problems">Problems by topic</a>
+      <a href="#topics" data-nav="topics">Topic charts</a>
+      <a href="#study-plan" data-nav="study-plan">Study plan</a>
+      <a href="#about" data-nav="about">About and coverage</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<noscript><div class="wrap viewhead"><h1 class="title">This archive needs JavaScript.</h1><p class="lede">Turn JavaScript on in your browser to browse the papers and topic charts.</p></div></noscript>
+
+<!-- ================================================================ HOME -->
+<section class="view" id="v-home" aria-labelledby="h-home">
+  <div class="stage">
+  <div class="hero">
+    <div class="wrap">
+      <h1 class="display" id="h-home">Bangladesh olympiad past papers, all in one place.</h1>
+      <p class="lede">Every BdMO and BdPhO paper this archive could find, sorted by year, round and category, with each readable problem tagged by topic. Free for students, coaches and organisers.</p>
+      <form class="search" id="home-search" role="search">
+        <label class="sr" for="home-q">Search papers by year, region or round</label>
+        <input id="home-q" type="search" placeholder="Try 2019 Rajshahi, or national" autocomplete="off" enterkeyhint="search">
+        <button class="btn pressable" type="submit">Find papers</button>
+      </form>
+      <p class="facts" id="home-facts"></p>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="matrix-card" style="margin:0">
+      <div class="matrix-head">
+        <figcaption>
+          <h2 class="h3">What the archive holds, year by year</h2>
+          <p class="muted" style="margin:6px 0 0;font-size:15px;max-width:52em">Tagged problems for each category and year; the key below gives the count for each shade. An empty square means the archive has no tagged problem for it. Select a square to see those problems.</p>
+        </figcaption>
+      </div>
+      <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="grid" aria-label="Tagged problems by year and category"></div></div>
+      <div class="qlegend" id="qlegend" aria-hidden="true"></div>
+    </figure>
+  </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap grid2" id="home-olys"></div>
+  </div>
+
+  <div class="band alt">
+    <div class="wrap">
+      <h2 class="title">Where to start</h2>
+      <p class="lede" style="margin-bottom:26px">Students, coaches and organisers come here for different things.</p>
+      <ul class="startlist" id="startlist"></ul>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap grid2" style="align-items:start">
+      <h2 class="title">Made by a student, free for everyone.</h2>
+      <div class="prose">
+        <p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p>
+        <p>Papers come from the official sites, matholympiad.org.bd and bdpho.org, wherever they were available there. Anything from another source is marked as a secondary source.</p>
+        <p><a href="#about">Read how it was made, and what is missing</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ PAPERS -->
+<section class="view" id="v-papers" aria-labelledby="h-papers">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-papers">Papers</h1>
+    <p class="lede">Every question paper in the archive. Category copies were cut page for page from papers that printed every category in one file.</p>
+  </div>
+  <div class="toolbar">
+    <div class="wrap" id="paper-filters"></div>
+  </div>
+  <div class="wrap">
+    <div class="resultbar" aria-live="polite"><strong id="paper-count"></strong><span class="small muted" id="paper-hint"></span></div>
+    <div id="paper-list"></div>
+    <div class="more" id="paper-more"></div>
+  </div>
+</section>
+
+<!-- ================================================================ PROBLEMS -->
+<section class="view" id="v-problems" aria-labelledby="h-problems">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-problems">Problems by topic</h1>
+    <p class="lede">Every tagged problem, with its topics and a link to the paper it comes from.</p>
+  </div>
+  <div class="wrap">
+    <p class="note">Where a problem could be cut cleanly from its paper, it is shown as a picture of the printed page, exactly as set. Nothing is retyped: text taken out of these PDFs by machine is often garbled, especially Bangla in older fonts. Every problem also links to its original paper, at its page where that is known.</p>
+    <div class="filters" id="prob-filters"></div>
+    <div class="resultbar" aria-live="polite"><strong id="prob-count"></strong><span class="small muted" id="prob-hint"></span></div>
+    <ul class="plist" id="prob-list"></ul>
+    <div class="more" id="prob-more"></div>
+  </div>
+</section>
+
+<!-- ================================================================ TOPICS -->
+<section class="view" id="v-topics" aria-labelledby="h-topics">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-topics">Which topics come up most</h1>
+    <p class="lede" id="topics-lede">Each pie splits a category's tagged problems by main topic. Select a pie to see its subtopics below.</p>
+  </div>
+  <div class="wrap">
+    <div class="frow" id="topic-filters"></div>
+    <div class="piegrid" id="pies"></div>
+    <p class="small muted" style="margin-top:14px" id="pie-method">How the pies count: each problem counts once. A problem with two main topics gives half to each, so every pie adds up to 100%. Problems that could not be read are left out.</p>
+  </div>
+  <div class="band tight">
+    <div class="wrap">
+      <h2 class="h2" id="sub-title"></h2>
+      <p class="small muted" style="margin:6px 0 18px">Share of the category's tagged problems with each subtopic tag, main or supporting. A problem can have several, so these do not add up to 100%.</p>
+      <ul class="bars" id="sub-bars"></ul>
+    </div>
+  </div>
+  <div class="band alt">
+    <div class="wrap">
+      <h2 class="h2">The categories side by side</h2>
+      <p class="small muted" style="margin:6px 0 18px">Share of tagged problems that use each topic at all, as a main or supporting topic. Rows can add up to more than 100%. This is the measure the archive's own reports quote.</p>
+      <div class="table-scroll" id="compare"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ STUDY PLAN -->
+<section class="view" id="v-study-plan" aria-labelledby="h-plan">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-plan">A 12-week plan for BdMO Secondary and BdPhO Category C</h1>
+    <p class="lede">Written for a class 9 student taking both olympiads, about 8 hours a week. It is a suggestion, not an official guideline. Adjust it to how you are actually doing.</p>
+  </div>
+  <div class="wrap">
+    <ol class="weeks" id="weeks"></ol>
+    <p class="small muted" style="margin-top:14px">Each practice link opens that topic's real past problems for the category. Do one experimental or data task every week from week 3 on.</p>
+  </div>
+
+  <div class="band">
+    <div class="wrap grid2" style="align-items:start">
+      <div>
+        <h2 class="h2">A week, day by day</h2>
+        <p class="small muted" style="margin:6px 0 16px">A suggestion. Alternate BdMO and BdPhO for the timed paper on day 6.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="n">Time</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>Read the maths topic: key ideas and worked examples. Cover each solution and try first.</td><td class="n">1 h</td></tr>
+              <tr><td>2</td><td>Maths practice on that topic's past problems</td><td class="n">1 h</td></tr>
+              <tr><td>3</td><td>Read the physics topic and its worked examples</td><td class="n">1 h</td></tr>
+              <tr><td>4</td><td>Physics practice on that topic's past problems</td><td class="n">1 h</td></tr>
+              <tr><td>5</td><td>Warm-up set: Junior and Category B problems, timed and quick</td><td class="n">45 min</td></tr>
+              <tr><td>6</td><td>One full past paper, timed</td><td class="n">2 h</td></tr>
+              <tr><td>7</td><td>Review your mistakes, then one stretch problem from the category above</td><td class="n">1 h 15 min</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h2 class="h2">How to split practice time</h2>
+        <p class="small muted" style="margin:6px 0 0">Applies to days 2, 4, 5, 6 and 7.</p>
+        <div class="segbar" role="img" aria-label="Practice split: 60% your own category, 25% the category above, 15% the category below">
+          <span style="flex:60;background:var(--s1);color:#000">60%</span><span style="flex:25;background:var(--s3)">25%</span><span style="flex:15;background:var(--s4)">15%</span>
+        </div>
+        <ul class="seglegend">
+          <li><i class="sw" style="background:var(--s1)"></i>Your own category: BdMO Secondary, BdPhO Category C</li>
+          <li><i class="sw" style="background:var(--s3)"></i>The category above: Higher Secondary, Category D</li>
+          <li><i class="sw" style="background:var(--s4)"></i>The category below: Junior, Category B, as timed warm-ups</li>
+        </ul>
+        <p class="small" style="margin-top:16px">If a warm-up from the category below takes a long time, that topic needs more work.</p>
+        <p class="small">Keep a mistake notebook. For every wrong answer, write down the idea you missed, not just the right number.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="band alt">
+    <div class="wrap">
+      <h2 class="h2">Why this order</h2>
+      <p class="small muted" style="margin:6px 0 20px" id="why-intro"></p>
+      <div class="grid2" style="align-items:start">
+        <div>
+          <h3 class="h3" style="margin-bottom:12px">BdMO Secondary</h3>
+          <ul class="bars" id="why-mo"></ul>
+        </div>
+        <div>
+          <h3 class="h3" style="margin-bottom:12px">BdPhO Category C</h3>
+          <div class="table-scroll" id="why-pho"></div>
+        </div>
+      </div>
+      <div class="grid3" style="margin-top:28px" id="why-facts"></div>
+      <p class="small muted" style="margin-top:22px">Topic frequency describes past papers. It is not a promise about the next exam.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ ABOUT -->
+<section class="view" id="v-about" aria-labelledby="h-about">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-about">About this archive</h1>
+    <p class="lede">What it covers, where the papers came from, how the topics were tagged, and what is still missing.</p>
+  </div>
+  <div class="wrap">
+    <div class="note warn" style="margin-bottom:28px"><strong>Independent and unofficial.</strong> This archive is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad, the Bangladesh Physics Olympiad or their organising committees. For official notices, rules and registration, use matholympiad.org.bd and bdpho.org.</div>
+    <div class="grid2" style="align-items:start;gap:28px 56px">
+      <div class="prose">
+        <h2 class="h2" style="margin-bottom:12px">Where the papers come from</h2>
+        <p><strong>BdMO:</strong> the official site matholympiad.org.bd, through its questions page and the Google Drive folder it links to, plus the question posts on the site for the 2020 and 2021 national rounds.</p>
+        <p><strong>BdPhO:</strong> the official past-paper pages on bdpho.org, including official solutions and sample question sets.</p>
+        <p><strong>Secondary sources, BdMO only, used to fill gaps:</strong> printable collections from AoPS (Art of Problem Solving), copies from the mathbustle site, and posts on the old BdMO online forum read through the Internet Archive. These are marked as secondary sources wherever they appear.</p>
+        <p><strong>Never changed.</strong> Every paper is the file as it was downloaded, or a page-for-page category copy of it. Problems are never rewritten. A year, round or category is used only when the source states it or the paper prints it. Otherwise the site says "not stated".</p>
+        <p id="about-counts"></p>
+      </div>
+      <div class="prose">
+        <h2 class="h2" style="margin-bottom:12px">How the topics were tagged</h2>
+        <p>Every readable problem was read and given one or more topics from a fixed list, as a main topic and, where it really uses another, a supporting topic. No keyword rule decided any tag. Problems that could not be read are left untagged.</p>
+        <p>The tags were audited against the papers. These figures are from the archive's own audits:</p>
+        <ul>
+          <li>Two audits checked 60 and then 200 random rows, 25 in each of 8 groups.</li>
+          <li>Main topic wrong: 0 to 12% per group before fixes. The worst group, BdMO Secondary, was then read again in full (1,599 problems at the time); about 1.3% needed a different topic, and a fresh 25-row check found no errors.</li>
+          <li>Subtopic wrong: 0 to 8% per group.</li>
+          <li>Wrong problem or number: 0 to 4% per group for papers with a text layer, but 24% for problems read by OCR from page images.</li>
+        </ul>
+        <p>With 25 rows a group, each rate is only roughly known: the 95% range for 0 errors out of 25 is 0 to 13%. Treat small differences between topic shares as noise.</p>
+        <p>Where a paper prints its numbers in Bangla numerals and they could not be read, a problem is listed by its position among the readable problems instead. The site says so on each one.</p>
+      </div>
+    </div>
+  </div>
+  <div class="band">
+    <div class="wrap">
+      <h2 class="h2">What is missing</h2>
+      <p class="small muted" style="margin:6px 0 18px">From the archive's own gap lists. If you have any of these papers, the organisers or this archive would be glad to hear of it.</p>
+      <div class="grid2" style="align-items:start" id="gaps"></div>
+    </div>
+  </div>
+  <div class="band alt">
+    <div class="wrap grid2" style="align-items:start">
+      <div class="prose">
+        <h2 class="h2" style="margin-bottom:12px">Using the papers</h2>
+        <p>The papers remain the work of their setters and organisers. This site links each one to where it was published, so the official sites stay the first place to find them.</p>
+        <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p>
+      </div>
+      <div class="prose">
+        <h2 class="h2" style="margin-bottom:12px">Contact</h2>
+        <p>Corrections and missing papers are welcome.</p>
+        <p><span class="placeholder">Placeholder: contact address to be added</span></p>
+        <p class="small muted" id="built"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <p style="margin:0"><strong>Independent archive, not an official site.</strong> This site is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad (BdMO), the Bangladesh Physics Olympiad (BdPhO) or their organising committees. Papers remain the work of their setters and organisers, and each one links to where it was published. Topic figures come from this archive's own tagging.</p>
+    <p style="margin:0">Official sites: matholympiad.org.bd and bdpho.org.<br><a href="#about">Scope, sources and gaps</a></p>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" aria-hidden="true"></div>
+<script src="data/archive.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
