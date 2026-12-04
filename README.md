@@ -18,15 +18,47 @@ It is a static site: plain HTML, CSS and JavaScript, with no server code and no 
 ## Rebuild after the archive changes
 
 ```
-cd D:\Olympiad-Website\build
+cd D:\Olympiad\Olympiad-Website\build
 python find_pages.py              # which page each problem is on (about 1.5 minutes)
 python crop_problems.py all       # pictures of problems cut from the papers (about 6 minutes; delete site/crops and crops.json first)
 python audit_crops.py             # no picture may show a printed answer or coloured text
+python audit_foreign.py           # lists pictures that may hold more than their problem (foreign_flags.csv): look at each
 python build_data.py --with-papers
 python verify_papers.py
 python check_site.py
 python make_single_file.py
 ```
+
+## Pictures handed over from the archive (2026-12-04)
+
+`python merge_handover.py` adds the clean crops from `D:\Olympiad\_maintenance\handover_antigravity` (read only).
+- **Not taken:** problems that already have a website picture keep it, and forum transcriptions are skipped.
+- **Coloured marks:** crops with coloured marks are held back (`handover_held_back.txt`) until a person has looked at them. The ones found free of answer marks are listed in `handover_reviewed_ok.txt` and then merged.
+- **Pages:** the handed-over page also fills in "Open paper" where the site didn't know the page.
+- **Result:** 843 merged on 2026-12-04, bringing the total to 2,013 pictures.
+
+## Pictures taken down (2026-12-04)
+
+Tag check 01 and `audit_foreign.py` found pictures that held more than their own problem. 44 were removed and listed, with the reason, in `build/crops_rejected.txt`; `crop_problems.py` and `merge_handover.py` never cut or merge those again. Those problems keep their "Open paper" link.
+- **Answers printed:** three BdPhO 2018 regional files (Cat-B sets 5 and 6, Cat-C set 5) print worked answers with "(Ans) (MEDIUM, EM)". The cutter now treats such files as answer files.
+- **Extra content:** a "Part B" heading or the next long problem below the last question; the next row(s) of a table paper; a forum transcription (BdMO 2008 National problem 10).
+- **Cut short:** table rows that carry on onto the next page; one clipped top line.
+- **Not standalone:** problems that need a setup printed before them.
+
+The cutter now refuses, by itself, a picture with a section heading, forum markup or the next row's Bangla number inside, or one that ends mid-sentence at the page foot. A run therefore needs only a small sample checked by eye.
+
+## Tag check, with every 10% batch of pictures
+
+```
+python tag_check.py packet 02     # the batch's doubtful tags plus a random 10% control, tags hidden, as sheets
+                                  # then tag tag_checks/02/sheets blind into tag_checks/02/answers.csv
+python tag_check.py compare 02    # writes tag_checks/02/review.html: decide each disagreement, then "Save corrections file"
+```
+
+- **Who is re-tagged:** the batch's new pictures whose archive tag is medium or low confidence, plus a random 10% (at least 30) of the high-confidence ones as a control. They are mixed, so the tagger can't tell which is which. The control shows how often blind tagging disagrees with tags that are probably right.
+- **What the tagger sees:** the sheets show only a code and the olympiad, never the current tags, category or source. `key.csv` links the codes to problems; keep it closed while tagging.
+- **The output** is `tag_corrections_<batch>.csv`, the changes a person chose. Apply them to the archive's tag files by hand, then rebuild. The site's topic figures must keep matching the archive's own `topic_frequency.csv`.
+- **Never published:** `tag_checks/` is in `.gitignore` and `.vercelignore`.
 
 `find_pages.py` takes English phrases from each problem's machine-extracted text and finds the one page of its PDF that contains them. It moves back a page when the problem's number is printed at the foot of the page before. It keeps a page only when the match is unique. On the problems whose page the archive already records, it agreed 345 times out of 348; in the 3 others, the problem's words were on the page it found. The archive's own page always wins where one exists.
 
