@@ -44,3 +44,17 @@ BdPhO_2024_Regional-Set3_A_P05	holds the Part B heading and its instructions
 BdPhO_2024_Regional-Set3_B_P08	holds the Part B heading and the next long problem
 BdPhO_2024_Regional-Set3_D_P08	holds the Part B heading and the next long problem
 BdPhO_2024_Regional-Set4_B_P04	needs a shared setup printed before it (does not stand alone)
+BdMO_2022_Divisional-Isional_Junior_P04	holds problem 3 as well (merged text lines, 2026-12-04)
+BdMO_2022_Divisional-Isional_Junior_P11	holds problem 10 as well (merged text lines, 2026-12-04)
+BdMO_2022_Regional-RegionUnlabelled_HigherSecondary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
+BdMO_2022_Regional-S_Secondary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
+BdMO_2022_Regional-RegionUnlabelled_Junior_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
+BdMO_2022_Regional-RegionUnlabelled_Junior_P06	starts with the end of problem 5, last line cut off (merged text lines, 2026-12-04)
+BdMO_2022_Regional-RegionUnlabelled_Primary_P03	starts with the end of problem 2 (merged text lines, 2026-12-04)
+BdMO_2022_Selection-RegionUnlabelled_Junior_P05	starts with the end of problem 4 (merged text lines, 2026-12-04)
+BdMO_2022_Selection-RegionUnlabelled_Primary_P10	starts with part of problem 9's figure (merged text lines, 2026-12-04)
+BdMO_2023_Regional-RegionUnlabelled04_HigherSecondary_P06	starts with the end of problem 5 (merged text lines, 2026-12-04)
+BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P06	starts with the end of problem 5 (merged text lines, 2026-12-04)
+BdMO_2023_Regional-RegionUnlabelled04_Primary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
+BdMO_2023_Regional-RegionUnlabelled05_Primary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
+BdMO_2023_Regional-RegionUnlabelled19_Junior_P01	last lines cut off (merged text lines, 2026-12-04)
