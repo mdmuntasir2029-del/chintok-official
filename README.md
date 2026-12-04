@@ -183,11 +183,16 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-05):** 4,729 pictures, 41.0% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows.
+**Current state (2026-12-05):** 5,269 pictures, 45.7% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, and table-row matching added 540, mostly from the 2012 regional papers.
 
 **How `crop_problems.py` cuts a picture:**
 - It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style.
 - Both cuts land on fully blank rows. Since 2026-12-05, a row counts as blank when the only ink in it belongs to a table's vertical rules (columns inked from top to bottom of the strip), so problems inside table rows can be cut too. It renders at 144 dpi with pypdfium2, saves WebP with Pillow, and trims blank sides.
+- **Table-row matching** (since 2026-12-05), when the number can't be read as text (the 2012 papers print it in a font that extracts as control characters):
+  - the table's rows are found from its drawn rules (one unbroken stroke; a Bangla headline breaks between words);
+  - the problem's row is the only one holding its own English phrases;
+  - the cut takes the row with both its rules;
+  - the row is skipped if its number cell is empty (it carries on from an earlier row or page), if another problem's phrases are inside, or if it is the page's last row and the next page starts with an unnumbered row.
 - A narrow last table column is treated as an answer column and cut off, unless it holds a figure.
 
 **When it makes no picture** (the problem keeps its "Open paper" link):
