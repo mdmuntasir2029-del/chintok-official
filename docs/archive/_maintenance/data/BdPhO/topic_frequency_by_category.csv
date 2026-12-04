@@ -1,0 +1,322 @@
+﻿olympiad,category,table,topic,count,share,group_n
+BdPhO,A,topic,Mechanics,376,0.6225,604
+BdPhO,A,topic,Thermal,78,0.1291,604
+BdPhO,A,topic,ElectricityMagnetism,66,0.1093,604
+BdPhO,A,topic,Optics,42,0.0695,604
+BdPhO,A,topic,UnitsEstimation,36,0.0596,604
+BdPhO,A,topic,WavesSound,18,0.0298,604
+BdPhO,A,topic,ExperimentalData,10,0.0166,604
+BdPhO,A,topic,ModernPhysics,4,0.0066,604
+BdPhO,A,subtopic,Mechanics/kinematics,131,0.2169,604
+BdPhO,A,subtopic,Mechanics/forces,74,0.1225,604
+BdPhO,A,subtopic,Mechanics/fluids,61,0.1010,604
+BdPhO,A,subtopic,Mechanics/energy_momentum,46,0.0762,604
+BdPhO,A,subtopic,Mechanics/circular_gravitation,31,0.0513,604
+BdPhO,A,subtopic,Mechanics/oscillations,22,0.0364,604
+BdPhO,A,subtopic,Mechanics/rotation,14,0.0232,604
+BdPhO,A,round:National,Mechanics,21,,39
+BdPhO,A,round:Regional / Divisional,Mechanics,322,,510
+BdPhO,A,round:Other or unlabelled round,Mechanics,33,,55
+BdPhO,A,round:National,Thermal,7,,39
+BdPhO,A,round:Regional / Divisional,Thermal,63,,510
+BdPhO,A,round:Other or unlabelled round,Thermal,8,,55
+BdPhO,A,round:National,ElectricityMagnetism,4,,39
+BdPhO,A,round:Regional / Divisional,ElectricityMagnetism,57,,510
+BdPhO,A,round:Other or unlabelled round,ElectricityMagnetism,5,,55
+BdPhO,A,round:National,Optics,3,,39
+BdPhO,A,round:Regional / Divisional,Optics,37,,510
+BdPhO,A,round:Other or unlabelled round,Optics,2,,55
+BdPhO,A,round:National,UnitsEstimation,4,,39
+BdPhO,A,round:Regional / Divisional,UnitsEstimation,28,,510
+BdPhO,A,round:Other or unlabelled round,UnitsEstimation,4,,55
+BdPhO,A,round:National,WavesSound,1,,39
+BdPhO,A,round:Regional / Divisional,WavesSound,14,,510
+BdPhO,A,round:Other or unlabelled round,WavesSound,3,,55
+BdPhO,A,round:National,ExperimentalData,1,,39
+BdPhO,A,round:Regional / Divisional,ExperimentalData,8,,510
+BdPhO,A,round:Other or unlabelled round,ExperimentalData,1,,55
+BdPhO,A,round:National,ModernPhysics,1,,39
+BdPhO,A,round:Regional / Divisional,ModernPhysics,2,,510
+BdPhO,A,round:Other or unlabelled round,ModernPhysics,1,,55
+BdPhO,A,period:2012-2017,Mechanics,6,,17
+BdPhO,A,period:2018-2021,Mechanics,117,,200
+BdPhO,A,period:2022-2026,Mechanics,241,,367
+BdPhO,A,period:2012-2017,Thermal,2,,17
+BdPhO,A,period:2018-2021,Thermal,22,,200
+BdPhO,A,period:2022-2026,Thermal,51,,367
+BdPhO,A,period:2012-2017,ElectricityMagnetism,4,,17
+BdPhO,A,period:2018-2021,ElectricityMagnetism,31,,200
+BdPhO,A,period:2022-2026,ElectricityMagnetism,31,,367
+BdPhO,A,period:2012-2017,Optics,3,,17
+BdPhO,A,period:2018-2021,Optics,25,,200
+BdPhO,A,period:2022-2026,Optics,13,,367
+BdPhO,A,period:2012-2017,UnitsEstimation,0,,17
+BdPhO,A,period:2018-2021,UnitsEstimation,1,,200
+BdPhO,A,period:2022-2026,UnitsEstimation,31,,367
+BdPhO,A,period:2012-2017,WavesSound,1,,17
+BdPhO,A,period:2018-2021,WavesSound,12,,200
+BdPhO,A,period:2022-2026,WavesSound,5,,367
+BdPhO,A,period:2012-2017,ExperimentalData,1,,17
+BdPhO,A,period:2018-2021,ExperimentalData,7,,200
+BdPhO,A,period:2022-2026,ExperimentalData,1,,367
+BdPhO,A,period:2012-2017,ModernPhysics,0,,17
+BdPhO,A,period:2018-2021,ModernPhysics,0,,200
+BdPhO,A,period:2022-2026,ModernPhysics,4,,367
+BdPhO,A,combination,ExperimentalData+Mechanics,6,0.0099,604
+BdPhO,A,combination,ElectricityMagnetism+Mechanics,4,0.0066,604
+BdPhO,A,combination,ExperimentalData+UnitsEstimation,3,0.0050,604
+BdPhO,A,combination,Mechanics+Optics,3,0.0050,604
+BdPhO,A,combination,Mechanics+UnitsEstimation,2,0.0033,604
+BdPhO,A,combination,ElectricityMagnetism+UnitsEstimation,2,0.0033,604
+BdPhO,A,combination,ModernPhysics+UnitsEstimation,1,0.0017,604
+BdPhO,A,combination,Mechanics+Thermal,1,0.0017,604
+BdPhO,A,combination,Mechanics+WavesSound,1,0.0017,604
+BdPhO,A,combination,ElectricityMagnetism+Thermal,1,0.0017,604
+BdPhO,A,late_vs_early,Thermal,,0.1892|0.0930,577
+BdPhO,A,late_vs_early,Optics,,0.1126|0.0451,577
+BdPhO,A,late_vs_early,ElectricityMagnetism,,0.1486|0.0845,577
+BdPhO,A,late_vs_early,WavesSound,,0.0495|0.0169,577
+BdPhO,A,late_vs_early,ExperimentalData,,0.0270|0.0113,577
+BdPhO,A,late_vs_early,ModernPhysics,,0.0135|0.0028,577
+BdPhO,A,late_vs_early,UnitsEstimation,,0.0450|0.0704,577
+BdPhO,A,late_vs_early,Mechanics,,0.4775|0.7070,577
+BdPhO,B,topic,Mechanics,289,0.4915,588
+BdPhO,B,topic,ElectricityMagnetism,115,0.1956,588
+BdPhO,B,topic,Thermal,67,0.1139,588
+BdPhO,B,topic,Optics,59,0.1003,588
+BdPhO,B,topic,ExperimentalData,35,0.0595,588
+BdPhO,B,topic,WavesSound,24,0.0408,588
+BdPhO,B,topic,UnitsEstimation,20,0.0340,588
+BdPhO,B,topic,ModernPhysics,12,0.0204,588
+BdPhO,B,subtopic,Mechanics/kinematics,69,0.1173,588
+BdPhO,B,subtopic,Mechanics/forces,55,0.0935,588
+BdPhO,B,subtopic,Mechanics/fluids,50,0.0850,588
+BdPhO,B,subtopic,Mechanics/energy_momentum,41,0.0697,588
+BdPhO,B,subtopic,Mechanics/circular_gravitation,37,0.0629,588
+BdPhO,B,subtopic,Mechanics/oscillations,32,0.0544,588
+BdPhO,B,subtopic,Mechanics/rotation,12,0.0204,588
+BdPhO,B,round:National,Mechanics,29,,71
+BdPhO,B,round:Regional / Divisional,Mechanics,239,,476
+BdPhO,B,round:Other or unlabelled round,Mechanics,21,,41
+BdPhO,B,round:National,ElectricityMagnetism,23,,71
+BdPhO,B,round:Regional / Divisional,ElectricityMagnetism,87,,476
+BdPhO,B,round:Other or unlabelled round,ElectricityMagnetism,5,,41
+BdPhO,B,round:National,Thermal,11,,71
+BdPhO,B,round:Regional / Divisional,Thermal,48,,476
+BdPhO,B,round:Other or unlabelled round,Thermal,8,,41
+BdPhO,B,round:National,Optics,6,,71
+BdPhO,B,round:Regional / Divisional,Optics,50,,476
+BdPhO,B,round:Other or unlabelled round,Optics,3,,41
+BdPhO,B,round:National,ExperimentalData,3,,71
+BdPhO,B,round:Regional / Divisional,ExperimentalData,30,,476
+BdPhO,B,round:Other or unlabelled round,ExperimentalData,2,,41
+BdPhO,B,round:National,WavesSound,0,,71
+BdPhO,B,round:Regional / Divisional,WavesSound,20,,476
+BdPhO,B,round:Other or unlabelled round,WavesSound,4,,41
+BdPhO,B,round:National,UnitsEstimation,1,,71
+BdPhO,B,round:Regional / Divisional,UnitsEstimation,17,,476
+BdPhO,B,round:Other or unlabelled round,UnitsEstimation,2,,41
+BdPhO,B,round:National,ModernPhysics,4,,71
+BdPhO,B,round:Regional / Divisional,ModernPhysics,8,,476
+BdPhO,B,round:Other or unlabelled round,ModernPhysics,0,,41
+BdPhO,B,period:2012-2017,Mechanics,12,,29
+BdPhO,B,period:2018-2021,Mechanics,73,,189
+BdPhO,B,period:2022-2026,Mechanics,195,,350
+BdPhO,B,period:2012-2017,ElectricityMagnetism,5,,29
+BdPhO,B,period:2018-2021,ElectricityMagnetism,52,,189
+BdPhO,B,period:2022-2026,ElectricityMagnetism,55,,350
+BdPhO,B,period:2012-2017,Thermal,3,,29
+BdPhO,B,period:2018-2021,Thermal,30,,189
+BdPhO,B,period:2022-2026,Thermal,30,,350
+BdPhO,B,period:2012-2017,Optics,4,,29
+BdPhO,B,period:2018-2021,Optics,15,,189
+BdPhO,B,period:2022-2026,Optics,38,,350
+BdPhO,B,period:2012-2017,ExperimentalData,1,,29
+BdPhO,B,period:2018-2021,ExperimentalData,13,,189
+BdPhO,B,period:2022-2026,ExperimentalData,19,,350
+BdPhO,B,period:2012-2017,WavesSound,0,,29
+BdPhO,B,period:2018-2021,WavesSound,10,,189
+BdPhO,B,period:2022-2026,WavesSound,12,,350
+BdPhO,B,period:2012-2017,UnitsEstimation,1,,29
+BdPhO,B,period:2018-2021,UnitsEstimation,5,,189
+BdPhO,B,period:2022-2026,UnitsEstimation,14,,350
+BdPhO,B,period:2012-2017,ModernPhysics,4,,29
+BdPhO,B,period:2018-2021,ModernPhysics,4,,189
+BdPhO,B,period:2022-2026,ModernPhysics,4,,350
+BdPhO,B,combination,ExperimentalData+Mechanics,10,0.0170,588
+BdPhO,B,combination,ExperimentalData+UnitsEstimation,4,0.0068,588
+BdPhO,B,combination,Mechanics+Thermal,3,0.0051,588
+BdPhO,B,combination,Mechanics+WavesSound,2,0.0034,588
+BdPhO,B,combination,ModernPhysics+Thermal,2,0.0034,588
+BdPhO,B,combination,Mechanics+UnitsEstimation,2,0.0034,588
+BdPhO,B,combination,Mechanics+ModernPhysics,1,0.0017,588
+BdPhO,B,combination,ExperimentalData+Thermal,1,0.0017,588
+BdPhO,B,combination,ElectricityMagnetism+UnitsEstimation,1,0.0017,588
+BdPhO,B,combination,Thermal+WavesSound,1,0.0017,588
+BdPhO,B,late_vs_early,ElectricityMagnetism,,0.2304|0.1441,550
+BdPhO,B,late_vs_early,Optics,,0.1198|0.0901,550
+BdPhO,B,late_vs_early,Thermal,,0.1106|0.1111,550
+BdPhO,B,late_vs_early,WavesSound,,0.0369|0.0480,550
+BdPhO,B,late_vs_early,ModernPhysics,,0.0092|0.0300,550
+BdPhO,B,late_vs_early,Mechanics,,0.4839|0.5075,550
+BdPhO,B,late_vs_early,UnitsEstimation,,0.0138|0.0511,550
+BdPhO,B,late_vs_early,ExperimentalData,,0.0323|0.0841,550
+BdPhO,C,topic,Mechanics,271,0.4656,582
+BdPhO,C,topic,ElectricityMagnetism,134,0.2302,582
+BdPhO,C,topic,Thermal,65,0.1117,582
+BdPhO,C,topic,ModernPhysics,59,0.1014,582
+BdPhO,C,topic,Optics,43,0.0739,582
+BdPhO,C,topic,WavesSound,24,0.0412,582
+BdPhO,C,topic,UnitsEstimation,15,0.0258,582
+BdPhO,C,topic,ExperimentalData,11,0.0189,582
+BdPhO,C,subtopic,Mechanics/rotation,48,0.0825,582
+BdPhO,C,subtopic,Mechanics/circular_gravitation,47,0.0808,582
+BdPhO,C,subtopic,Mechanics/oscillations,44,0.0756,582
+BdPhO,C,subtopic,Mechanics/forces,38,0.0653,582
+BdPhO,C,subtopic,Mechanics/energy_momentum,36,0.0619,582
+BdPhO,C,subtopic,Mechanics/kinematics,36,0.0619,582
+BdPhO,C,subtopic,Mechanics/fluids,36,0.0619,582
+BdPhO,C,round:National,Mechanics,29,,48
+BdPhO,C,round:Regional / Divisional,Mechanics,217,,484
+BdPhO,C,round:Other or unlabelled round,Mechanics,25,,50
+BdPhO,C,round:National,ElectricityMagnetism,14,,48
+BdPhO,C,round:Regional / Divisional,ElectricityMagnetism,106,,484
+BdPhO,C,round:Other or unlabelled round,ElectricityMagnetism,14,,50
+BdPhO,C,round:National,Thermal,8,,48
+BdPhO,C,round:Regional / Divisional,Thermal,52,,484
+BdPhO,C,round:Other or unlabelled round,Thermal,5,,50
+BdPhO,C,round:National,ModernPhysics,11,,48
+BdPhO,C,round:Regional / Divisional,ModernPhysics,43,,484
+BdPhO,C,round:Other or unlabelled round,ModernPhysics,5,,50
+BdPhO,C,round:National,Optics,3,,48
+BdPhO,C,round:Regional / Divisional,Optics,38,,484
+BdPhO,C,round:Other or unlabelled round,Optics,2,,50
+BdPhO,C,round:National,WavesSound,2,,48
+BdPhO,C,round:Regional / Divisional,WavesSound,22,,484
+BdPhO,C,round:Other or unlabelled round,WavesSound,0,,50
+BdPhO,C,round:National,UnitsEstimation,2,,48
+BdPhO,C,round:Regional / Divisional,UnitsEstimation,11,,484
+BdPhO,C,round:Other or unlabelled round,UnitsEstimation,2,,50
+BdPhO,C,round:National,ExperimentalData,7,,48
+BdPhO,C,round:Regional / Divisional,ExperimentalData,4,,484
+BdPhO,C,round:Other or unlabelled round,ExperimentalData,0,,50
+BdPhO,C,period:2012-2017,Mechanics,17,,29
+BdPhO,C,period:2018-2021,Mechanics,78,,179
+BdPhO,C,period:2022-2026,Mechanics,167,,354
+BdPhO,C,period:2012-2017,ElectricityMagnetism,7,,29
+BdPhO,C,period:2018-2021,ElectricityMagnetism,39,,179
+BdPhO,C,period:2022-2026,ElectricityMagnetism,82,,354
+BdPhO,C,period:2012-2017,Thermal,5,,29
+BdPhO,C,period:2018-2021,Thermal,22,,179
+BdPhO,C,period:2022-2026,Thermal,37,,354
+BdPhO,C,period:2012-2017,ModernPhysics,8,,29
+BdPhO,C,period:2018-2021,ModernPhysics,19,,179
+BdPhO,C,period:2022-2026,ModernPhysics,30,,354
+BdPhO,C,period:2012-2017,Optics,2,,29
+BdPhO,C,period:2018-2021,Optics,18,,179
+BdPhO,C,period:2022-2026,Optics,21,,354
+BdPhO,C,period:2012-2017,WavesSound,1,,29
+BdPhO,C,period:2018-2021,WavesSound,10,,179
+BdPhO,C,period:2022-2026,WavesSound,13,,354
+BdPhO,C,period:2012-2017,UnitsEstimation,1,,29
+BdPhO,C,period:2018-2021,UnitsEstimation,5,,179
+BdPhO,C,period:2022-2026,UnitsEstimation,9,,354
+BdPhO,C,period:2012-2017,ExperimentalData,4,,29
+BdPhO,C,period:2018-2021,ExperimentalData,1,,179
+BdPhO,C,period:2022-2026,ExperimentalData,6,,354
+BdPhO,C,combination,ElectricityMagnetism+Mechanics,8,0.0137,582
+BdPhO,C,combination,Mechanics+ModernPhysics,6,0.0103,582
+BdPhO,C,combination,ElectricityMagnetism+Mechanics+ModernPhysics,4,0.0069,582
+BdPhO,C,combination,ElectricityMagnetism+ModernPhysics,2,0.0034,582
+BdPhO,C,combination,ElectricityMagnetism+UnitsEstimation,1,0.0017,582
+BdPhO,C,combination,Mechanics+UnitsEstimation,1,0.0017,582
+BdPhO,C,combination,ModernPhysics+Optics,1,0.0017,582
+BdPhO,C,combination,Mechanics+ModernPhysics+Thermal,1,0.0017,582
+BdPhO,C,combination,Mechanics+UnitsEstimation+WavesSound,1,0.0017,582
+BdPhO,C,combination,Mechanics+Thermal,1,0.0017,582
+BdPhO,C,late_vs_early,Optics,,0.1031|0.0559,563
+BdPhO,C,late_vs_early,ElectricityMagnetism,,0.2556|0.2147,563
+BdPhO,C,late_vs_early,Thermal,,0.1345|0.1000,563
+BdPhO,C,late_vs_early,ExperimentalData,,0.0359|0.0088,563
+BdPhO,C,late_vs_early,WavesSound,,0.0448|0.0382,563
+BdPhO,C,late_vs_early,ModernPhysics,,0.0987|0.1029,563
+BdPhO,C,late_vs_early,UnitsEstimation,,0.0179|0.0324,563
+BdPhO,C,late_vs_early,Mechanics,,0.3901|0.5029,563
+BdPhO,D,topic,Mechanics,143,0.4400,325
+BdPhO,D,topic,ElectricityMagnetism,72,0.2215,325
+BdPhO,D,topic,ModernPhysics,50,0.1538,325
+BdPhO,D,topic,Thermal,40,0.1231,325
+BdPhO,D,topic,Optics,22,0.0677,325
+BdPhO,D,topic,WavesSound,8,0.0246,325
+BdPhO,D,topic,ExperimentalData,3,0.0092,325
+BdPhO,D,topic,UnitsEstimation,2,0.0062,325
+BdPhO,D,subtopic,Mechanics/energy_momentum,32,0.0985,325
+BdPhO,D,subtopic,Mechanics/kinematics,25,0.0769,325
+BdPhO,D,subtopic,Mechanics/circular_gravitation,23,0.0708,325
+BdPhO,D,subtopic,Mechanics/fluids,17,0.0523,325
+BdPhO,D,subtopic,Mechanics/forces,17,0.0523,325
+BdPhO,D,subtopic,Mechanics/oscillations,17,0.0523,325
+BdPhO,D,subtopic,Mechanics/rotation,14,0.0431,325
+BdPhO,D,round:National,Mechanics,3,,5
+BdPhO,D,round:Regional / Divisional,Mechanics,127,,289
+BdPhO,D,round:Other or unlabelled round,Mechanics,13,,31
+BdPhO,D,round:National,ElectricityMagnetism,2,,5
+BdPhO,D,round:Regional / Divisional,ElectricityMagnetism,66,,289
+BdPhO,D,round:Other or unlabelled round,ElectricityMagnetism,4,,31
+BdPhO,D,round:National,ModernPhysics,0,,5
+BdPhO,D,round:Regional / Divisional,ModernPhysics,43,,289
+BdPhO,D,round:Other or unlabelled round,ModernPhysics,7,,31
+BdPhO,D,round:National,Thermal,0,,5
+BdPhO,D,round:Regional / Divisional,Thermal,35,,289
+BdPhO,D,round:Other or unlabelled round,Thermal,5,,31
+BdPhO,D,round:National,Optics,0,,5
+BdPhO,D,round:Regional / Divisional,Optics,21,,289
+BdPhO,D,round:Other or unlabelled round,Optics,1,,31
+BdPhO,D,round:National,WavesSound,0,,5
+BdPhO,D,round:Regional / Divisional,WavesSound,7,,289
+BdPhO,D,round:Other or unlabelled round,WavesSound,1,,31
+BdPhO,D,round:National,ExperimentalData,1,,5
+BdPhO,D,round:Regional / Divisional,ExperimentalData,2,,289
+BdPhO,D,round:Other or unlabelled round,ExperimentalData,0,,31
+BdPhO,D,round:National,UnitsEstimation,1,,5
+BdPhO,D,round:Regional / Divisional,UnitsEstimation,0,,289
+BdPhO,D,round:Other or unlabelled round,UnitsEstimation,1,,31
+BdPhO,D,period:2012-2017,Mechanics,0,,0
+BdPhO,D,period:2018-2021,Mechanics,0,,0
+BdPhO,D,period:2022-2026,Mechanics,135,,305
+BdPhO,D,period:2012-2017,ElectricityMagnetism,0,,0
+BdPhO,D,period:2018-2021,ElectricityMagnetism,0,,0
+BdPhO,D,period:2022-2026,ElectricityMagnetism,71,,305
+BdPhO,D,period:2012-2017,ModernPhysics,0,,0
+BdPhO,D,period:2018-2021,ModernPhysics,0,,0
+BdPhO,D,period:2022-2026,ModernPhysics,45,,305
+BdPhO,D,period:2012-2017,Thermal,0,,0
+BdPhO,D,period:2018-2021,Thermal,0,,0
+BdPhO,D,period:2022-2026,Thermal,36,,305
+BdPhO,D,period:2012-2017,Optics,0,,0
+BdPhO,D,period:2018-2021,Optics,0,,0
+BdPhO,D,period:2022-2026,Optics,21,,305
+BdPhO,D,period:2012-2017,WavesSound,0,,0
+BdPhO,D,period:2018-2021,WavesSound,0,,0
+BdPhO,D,period:2022-2026,WavesSound,7,,305
+BdPhO,D,period:2012-2017,ExperimentalData,0,,0
+BdPhO,D,period:2018-2021,ExperimentalData,0,,0
+BdPhO,D,period:2022-2026,ExperimentalData,3,,305
+BdPhO,D,period:2012-2017,UnitsEstimation,0,,0
+BdPhO,D,period:2018-2021,UnitsEstimation,0,,0
+BdPhO,D,period:2022-2026,UnitsEstimation,1,,305
+BdPhO,D,combination,ElectricityMagnetism+Mechanics,6,0.0185,325
+BdPhO,D,combination,Mechanics+ModernPhysics,3,0.0092,325
+BdPhO,D,combination,Mechanics+Thermal,2,0.0062,325
+BdPhO,D,combination,Mechanics+UnitsEstimation,1,0.0031,325
+BdPhO,D,combination,ElectricityMagnetism+UnitsEstimation,1,0.0031,325
+BdPhO,D,combination,ExperimentalData+Mechanics,1,0.0031,325
+BdPhO,D,combination,ElectricityMagnetism+ModernPhysics,1,0.0031,325
+BdPhO,D,late_vs_early,WavesSound,,0.0500|0.0101,319
+BdPhO,D,late_vs_early,ElectricityMagnetism,,0.2250|0.2111,319
+BdPhO,D,late_vs_early,UnitsEstimation,,0.0083|0.0050,319
+BdPhO,D,late_vs_early,Optics,,0.0667|0.0653,319
+BdPhO,D,late_vs_early,ExperimentalData,,0.0083|0.0101,319
+BdPhO,D,late_vs_early,Mechanics,,0.4417|0.4472,319
+BdPhO,D,late_vs_early,Thermal,,0.1167|0.1256,319
+BdPhO,D,late_vs_early,ModernPhysics,,0.1333|0.1709,319

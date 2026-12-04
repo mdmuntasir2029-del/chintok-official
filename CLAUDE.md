@@ -69,3 +69,4 @@ The owner said on 2026-12-04 that tagging can wait; check before starting packet
 - **The archive's handover:** `D:\Olympiad\_maintenance\handover_antigravity`. Take only its "clean" crops, through `merge_handover.py`.
 - **Problem texts:** the archive's 1,024 pilot problems (BdMO 2019, BdPhO 2023) have no text in `md_sources`. The scripts fall back to `_maintenance/data/machine_text.jsonl`.
 - **Leftover folder:** a stray empty `D:\Olympiad-Website` (outside the archive) is left over from before the move. The owner deletes it.
+- **The archive's documents in git:** `docs/archive` is a dated copy of the archive's PDFs and `_maintenance` data the README refers to (not deployed: `.vercelignore`). When the archive's documents change, copy them again (read only from the archive) and update the date in README section 1. Never copy `machine_text.jsonl`, `extracted_text/`, the per-problem Topics folders, or anything with keys.

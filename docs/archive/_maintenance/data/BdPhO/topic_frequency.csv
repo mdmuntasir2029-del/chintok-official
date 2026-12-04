@@ -1,0 +1,174 @@
+﻿table,kind,topic,count,share,extra1,extra2,group_n
+BdPhO - all tagged,topic,Mechanics,1079,0.5141,1061,0.4952,2099
+BdPhO - all tagged,topic,ElectricityMagnetism,387,0.1844,378,0.1758,2099
+BdPhO - all tagged,topic,Thermal,250,0.1191,246,0.1151,2099
+BdPhO - all tagged,topic,Optics,166,0.0791,161,0.0758,2099
+BdPhO - all tagged,topic,ModernPhysics,125,0.0596,115,0.0526,2099
+BdPhO - all tagged,topic,WavesSound,74,0.0353,71,0.0329,2099
+BdPhO - all tagged,topic,UnitsEstimation,73,0.0348,70,0.0319,2099
+BdPhO - all tagged,topic,ExperimentalData,59,0.0281,51,0.0207,2099
+BdPhO - all tagged,subtopic,Mechanics/kinematics,261,0.1243,,,2099
+BdPhO - all tagged,subtopic,Mechanics/forces,184,0.0877,,,2099
+BdPhO - all tagged,subtopic,Mechanics/fluids,164,0.0781,,,2099
+BdPhO - all tagged,subtopic,Mechanics/energy_momentum,155,0.0738,,,2099
+BdPhO - all tagged,subtopic,Mechanics/circular_gravitation,138,0.0657,,,2099
+BdPhO - all tagged,subtopic,Mechanics/oscillations,115,0.0548,,,2099
+BdPhO - all tagged,subtopic,Mechanics/rotation,88,0.0419,,,2099
+BdPhO Category C - all rounds,topic,Mechanics,271,0.4656,266,0.4433,582
+BdPhO Category C - all rounds,topic,ElectricityMagnetism,134,0.2302,130,0.2165,582
+BdPhO Category C - all rounds,topic,Thermal,65,0.1117,64,0.1074,582
+BdPhO Category C - all rounds,topic,ModernPhysics,59,0.1014,52,0.0833,582
+BdPhO Category C - all rounds,topic,Optics,43,0.0739,42,0.0713,582
+BdPhO Category C - all rounds,topic,WavesSound,24,0.0412,23,0.0395,582
+BdPhO Category C - all rounds,topic,UnitsEstimation,15,0.0258,13,0.0215,582
+BdPhO Category C - all rounds,topic,ExperimentalData,11,0.0189,10,0.0172,582
+BdPhO Category C - all rounds,subtopic,Mechanics/rotation,48,0.0825,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/circular_gravitation,47,0.0808,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/oscillations,44,0.0756,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/forces,38,0.0653,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/energy_momentum,36,0.0619,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/kinematics,36,0.0619,,,582
+BdPhO Category C - all rounds,subtopic,Mechanics/fluids,36,0.0619,,,582
+BdPhO Category C - National,topic,Mechanics,29,0.6042,27,0.4479,48
+BdPhO Category C - National,topic,ElectricityMagnetism,14,0.2917,11,0.1771,48
+BdPhO Category C - National,topic,ModernPhysics,11,0.2292,6,0.0729,48
+BdPhO Category C - National,topic,Thermal,8,0.1667,7,0.1146,48
+BdPhO Category C - National,topic,ExperimentalData,7,0.1458,6,0.1250,48
+BdPhO Category C - National,topic,Optics,3,0.0625,2,0.0312,48
+BdPhO Category C - National,topic,UnitsEstimation,2,0.0417,1,0.0104,48
+BdPhO Category C - National,topic,WavesSound,2,0.0417,1,0.0208,48
+BdPhO Category C - National,subtopic,Mechanics/circular_gravitation,12,0.2500,,,48
+BdPhO Category C - National,subtopic,Mechanics/oscillations,9,0.1875,,,48
+BdPhO Category C - National,subtopic,Mechanics/energy_momentum,8,0.1667,,,48
+BdPhO Category C - National,subtopic,Mechanics/rotation,5,0.1042,,,48
+BdPhO Category C - National,subtopic,Mechanics/fluids,3,0.0625,,,48
+BdPhO Category C - National,subtopic,Mechanics/forces,1,0.0208,,,48
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,Mechanics,217,0.4483,216,0.4411,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,ElectricityMagnetism,106,0.2190,106,0.2159,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,Thermal,52,0.1074,52,0.1074,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,ModernPhysics,43,0.0888,41,0.0826,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,Optics,38,0.0785,38,0.0785,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,WavesSound,22,0.0455,22,0.0455,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,UnitsEstimation,11,0.0227,10,0.0207,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",topic,ExperimentalData,4,0.0083,4,0.0083,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/forces,36,0.0744,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/rotation,35,0.0723,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/kinematics,33,0.0682,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/circular_gravitation,32,0.0661,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/oscillations,30,0.0620,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/fluids,30,0.0620,,,484
+"BdPhO Category C - Regional (short questions, 2018-2026)",subtopic,Mechanics/energy_momentum,26,0.0537,,,484
+BdPhO Category D - all rounds,topic,Mechanics,143,0.4400,139,0.4169,325
+BdPhO Category D - all rounds,topic,ElectricityMagnetism,72,0.2215,71,0.2108,325
+BdPhO Category D - all rounds,topic,ModernPhysics,50,0.1538,48,0.1446,325
+BdPhO Category D - all rounds,topic,Thermal,40,0.1231,40,0.1231,325
+BdPhO Category D - all rounds,topic,Optics,22,0.0677,22,0.0677,325
+BdPhO Category D - all rounds,topic,WavesSound,8,0.0246,8,0.0246,325
+BdPhO Category D - all rounds,topic,ExperimentalData,3,0.0092,3,0.0092,325
+BdPhO Category D - all rounds,topic,UnitsEstimation,2,0.0062,1,0.0031,325
+BdPhO Category D - all rounds,subtopic,Mechanics/energy_momentum,32,0.0985,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/kinematics,25,0.0769,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/circular_gravitation,23,0.0708,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/fluids,17,0.0523,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/forces,17,0.0523,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/oscillations,17,0.0523,,,325
+BdPhO Category D - all rounds,subtopic,Mechanics/rotation,14,0.0431,,,325
+BdPhO Category D - Regional,topic,Mechanics,127,0.4394,125,0.4204,289
+BdPhO Category D - Regional,topic,ElectricityMagnetism,66,0.2284,65,0.2163,289
+BdPhO Category D - Regional,topic,ModernPhysics,43,0.1488,41,0.1384,289
+BdPhO Category D - Regional,topic,Thermal,35,0.1211,35,0.1211,289
+BdPhO Category D - Regional,topic,Optics,21,0.0727,21,0.0727,289
+BdPhO Category D - Regional,topic,WavesSound,7,0.0242,7,0.0242,289
+BdPhO Category D - Regional,topic,ExperimentalData,2,0.0069,2,0.0069,289
+BdPhO Category D - Regional,subtopic,Mechanics/energy_momentum,29,0.1003,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/kinematics,23,0.0796,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/circular_gravitation,19,0.0657,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/oscillations,15,0.0519,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/forces,15,0.0519,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/fluids,15,0.0519,,,289
+BdPhO Category D - Regional,subtopic,Mechanics/rotation,11,0.0381,,,289
+BdPhO Category B - all rounds,topic,Mechanics,289,0.4915,282,0.4711,588
+BdPhO Category B - all rounds,topic,ElectricityMagnetism,115,0.1956,113,0.1913,588
+BdPhO Category B - all rounds,topic,Thermal,67,0.1139,64,0.1063,588
+BdPhO Category B - all rounds,topic,Optics,59,0.1003,58,0.0969,588
+BdPhO Category B - all rounds,topic,ExperimentalData,35,0.0595,30,0.0442,588
+BdPhO Category B - all rounds,topic,WavesSound,24,0.0408,22,0.0366,588
+BdPhO Category B - all rounds,topic,UnitsEstimation,20,0.0340,20,0.0332,588
+BdPhO Category B - all rounds,topic,ModernPhysics,12,0.0204,12,0.0204,588
+BdPhO Category B - all rounds,subtopic,Mechanics/kinematics,69,0.1173,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/forces,55,0.0935,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/fluids,50,0.0850,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/energy_momentum,41,0.0697,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/circular_gravitation,37,0.0629,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/oscillations,32,0.0544,,,588
+BdPhO Category B - all rounds,subtopic,Mechanics/rotation,12,0.0204,,,588
+BdPhO Category A - all rounds,topic,Mechanics,376,0.6225,374,0.6109,604
+BdPhO Category A - all rounds,topic,Thermal,78,0.1291,78,0.1267,604
+BdPhO Category A - all rounds,topic,ElectricityMagnetism,66,0.1093,64,0.1026,604
+BdPhO Category A - all rounds,topic,Optics,42,0.0695,39,0.0637,604
+BdPhO Category A - all rounds,topic,UnitsEstimation,36,0.0596,36,0.0563,604
+BdPhO Category A - all rounds,topic,WavesSound,18,0.0298,18,0.0273,604
+BdPhO Category A - all rounds,topic,ExperimentalData,10,0.0166,8,0.0075,604
+BdPhO Category A - all rounds,topic,ModernPhysics,4,0.0066,3,0.0050,604
+BdPhO Category A - all rounds,subtopic,Mechanics/kinematics,131,0.2169,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/forces,74,0.1225,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/fluids,61,0.1010,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/energy_momentum,46,0.0762,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/circular_gravitation,31,0.0513,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/oscillations,22,0.0364,,,604
+BdPhO Category A - all rounds,subtopic,Mechanics/rotation,14,0.0232,,,604
+"BdPhO Category C National, 2012-2017",topic,Mechanics,17,0.5862,16,0.4310,29
+"BdPhO Category C National, 2012-2017",topic,ModernPhysics,8,0.2759,6,0.1207,29
+"BdPhO Category C National, 2012-2017",topic,ElectricityMagnetism,7,0.2414,5,0.1379,29
+"BdPhO Category C National, 2012-2017",topic,Thermal,5,0.1724,4,0.1034,29
+"BdPhO Category C National, 2012-2017",topic,ExperimentalData,4,0.1379,4,0.1379,29
+"BdPhO Category C National, 2012-2017",topic,Optics,2,0.0690,1,0.0345,29
+"BdPhO Category C National, 2012-2017",topic,UnitsEstimation,1,0.0345,0,0.0000,29
+"BdPhO Category C National, 2012-2017",topic,WavesSound,1,0.0345,1,0.0345,29
+"BdPhO Category C National, 2012-2017",subtopic,Mechanics/energy_momentum,7,0.2414,,,29
+"BdPhO Category C National, 2012-2017",subtopic,Mechanics/oscillations,6,0.2069,,,29
+"BdPhO Category C National, 2012-2017",subtopic,Mechanics/circular_gravitation,6,0.2069,,,29
+"BdPhO Category C National, 2012-2017",subtopic,Mechanics/rotation,2,0.0690,,,29
+"BdPhO Category C National, 2012-2017",subtopic,Mechanics/fluids,1,0.0345,,,29
+"BdPhO Category C National, 2018-2025",topic,Mechanics,12,0.6316,11,0.4737,19
+"BdPhO Category C National, 2018-2025",topic,ElectricityMagnetism,7,0.3684,6,0.2368,19
+"BdPhO Category C National, 2018-2025",topic,ExperimentalData,3,0.1579,2,0.1053,19
+"BdPhO Category C National, 2018-2025",topic,Thermal,3,0.1579,3,0.1316,19
+"BdPhO Category C National, 2018-2025",topic,ModernPhysics,3,0.1579,0,0.0000,19
+"BdPhO Category C National, 2018-2025",topic,WavesSound,1,0.0526,0,0.0000,19
+"BdPhO Category C National, 2018-2025",topic,UnitsEstimation,1,0.0526,1,0.0263,19
+"BdPhO Category C National, 2018-2025",topic,Optics,1,0.0526,1,0.0263,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/circular_gravitation,6,0.3158,,,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/oscillations,3,0.1579,,,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/rotation,3,0.1579,,,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/fluids,2,0.1053,,,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/energy_momentum,1,0.0526,,,19
+"BdPhO Category C National, 2018-2025",subtopic,Mechanics/forces,1,0.0526,,,19
+BdPhO - most common topic combinations,combination,ElectricityMagnetism+Mechanics,19,0.0091,,,2099
+BdPhO - most common topic combinations,combination,ExperimentalData+Mechanics,18,0.0086,,,2099
+BdPhO - most common topic combinations,combination,Mechanics+ModernPhysics,10,0.0048,,,2099
+BdPhO - most common topic combinations,combination,Mechanics+Thermal,7,0.0033,,,2099
+BdPhO - most common topic combinations,combination,ExperimentalData+UnitsEstimation,7,0.0033,,,2099
+BdPhO - most common topic combinations,combination,Mechanics+UnitsEstimation,6,0.0029,,,2099
+BdPhO - most common topic combinations,combination,ElectricityMagnetism+UnitsEstimation,5,0.0024,,,2099
+BdPhO - most common topic combinations,combination,Mechanics+Optics,4,0.0019,,,2099
+BdPhO - most common topic combinations,combination,ElectricityMagnetism+Mechanics+ModernPhysics,4,0.0019,,,2099
+BdPhO - most common topic combinations,combination,Mechanics+WavesSound,3,0.0014,,,2099
+BdPhO Category C National - topics in late positions,late_vs_early,ExperimentalData,,0.2308,0.0455,+0.1853,48
+BdPhO Category C National - topics in late positions,late_vs_early,Optics,,0.1154,0.0000,+0.1154,48
+BdPhO Category C National - topics in late positions,late_vs_early,ElectricityMagnetism,,0.3077,0.2727,+0.0350,48
+BdPhO Category C National - topics in late positions,late_vs_early,WavesSound,,0.0385,0.0455,-0.0070,48
+BdPhO Category C National - topics in late positions,late_vs_early,Thermal,,0.1538,0.1818,-0.0280,48
+BdPhO Category C National - topics in late positions,late_vs_early,UnitsEstimation,,0.0000,0.0909,-0.0909,48
+BdPhO Category C National - topics in late positions,late_vs_early,Mechanics,,0.5000,0.7273,-0.2273,48
+BdPhO Category C National - topics in late positions,late_vs_early,ModernPhysics,,0.1154,0.3636,-0.2483,48
+BdPhO Category C (all tagged rounds),top10,Mechanics,271,0.4656,1,,582
+BdPhO Category C (all tagged rounds),top10,ElectricityMagnetism,134,0.2302,2,,582
+BdPhO Category C (all tagged rounds),top10,Thermal,65,0.1117,3,,582
+BdPhO Category C (all tagged rounds),top10,ModernPhysics,59,0.1014,4,,582
+BdPhO Category C (all tagged rounds),top10,Mechanics/rotation,48,0.0825,5,,582
+BdPhO Category C (all tagged rounds),top10,Mechanics/circular_gravitation,47,0.0808,6,,582
+BdPhO Category C (all tagged rounds),top10,Mechanics/oscillations,44,0.0756,7,,582
+BdPhO Category C (all tagged rounds),top10,Optics,43,0.0739,8,,582
+BdPhO Category C (all tagged rounds),top10,Mechanics/forces,38,0.0653,9,,582
+BdPhO Category C (all tagged rounds),top10,Mechanics/energy_momentum,36,0.0619,10,,582
