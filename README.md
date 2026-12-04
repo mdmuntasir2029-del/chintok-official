@@ -34,10 +34,24 @@ This README is the single source of truth for the project: the archive, the webs
 
 | Part | Where | What |
 |---|---|---|
-| **The archive** | `D:\Olympiad` (not in this repository) | The papers, topic PDFs, analysis and study material, all as PDFs. Its build scripts and data live in the hidden `D:\Olympiad\_maintenance`. |
+| **The archive** | `D:\Olympiad` (a copy of its documents is in [docs/archive](docs/archive)) | The papers, topic PDFs, analysis and study material, all as PDFs. Its build scripts and data live in the hidden `D:\Olympiad\_maintenance`. |
 | **The website** | `D:\Olympiad\Olympiad-Website` (this repository) | A static site built from the archive. It reads the archive and never writes to it. |
 
 The archive is the authority. The website only presents it and checks that its figures match the archive's own.
+
+**The archive's documents in this repository:** [docs/archive](docs/archive) is a copy of the documents this README refers to, at the same paths as in `D:\Olympiad`, so a visitor can open them. It is not deployed to the website (`.vercelignore`). It holds:
+- the top-level PDFs: [README.pdf](docs/archive/README.pdf), [Study_Plan.pdf](docs/archive/Study_Plan.pdf), [PROJECT_SUMMARY.pdf](docs/archive/PROJECT_SUMMARY.pdf), [Scope_and_Caveats.pdf](docs/archive/Scope_and_Caveats.pdf);
+- per olympiad ([BdMO](docs/archive/BdMO), [BdPhO](docs/archive/BdPhO)): `Coverage.pdf`, `Missing.pdf`, `Sources.pdf`, `Unlabelled_Categories.pdf`, `Year_Gap_List.pdf`, the `Analysis` and `Study` folders, and the `Topics` guides (`README.pdf`, `taxonomy.pdf`, `Tag_Definitions.pdf`, `Tags_Needing_Review.pdf`);
+- from `_maintenance`: [MAINTAINER_NOTES.md](docs/archive/_maintenance/MAINTAINER_NOTES.md), [sources_master.csv](docs/archive/_maintenance/sources_master.csv) and the [data](docs/archive/_maintenance/data) CSVs (tag index, topic frequency, missing papers, year gaps, changed ids).
+
+Left out on purpose:
+- the papers themselves: the website already carries them in [site/papers](site/papers);
+- the one-PDF-per-problem `Topics` folders: about 12,800 files, 720 MB, all made from the papers;
+- `machine_text.jsonl` and `extracted_text/`, which hold garbled machine text;
+- the saved forum pages and the Google Drive mirror, which are third-party copies;
+- the archive's scripts, logs and crops.
+
+The copy is dated 2026-12-05. The archive in `D:\Olympiad` stays the authority.
 
 ## 2. What the archive holds
 
@@ -60,9 +74,9 @@ The archive's own PROJECT_SUMMARY (dated 2026-11-28) gives slightly different fi
 
 | Folder or file | What is inside |
 |---|---|
-| `README.pdf` | Start here: what to open first. |
-| `Study_Plan.pdf` | A 12-week plan using both olympiads (a suggestion, not an official guideline). |
-| `PROJECT_SUMMARY.pdf`, `Scope_and_Caveats.pdf` | Main numbers and findings; what the archive covers and its limits. Their content is merged into this README. |
+| [`README.pdf`](docs/archive/README.pdf) | Start here: what to open first. |
+| [`Study_Plan.pdf`](docs/archive/Study_Plan.pdf) | A 12-week plan using both olympiads (a suggestion, not an official guideline). |
+| [`PROJECT_SUMMARY.pdf`](docs/archive/PROJECT_SUMMARY.pdf), [`Scope_and_Caveats.pdf`](docs/archive/Scope_and_Caveats.pdf) | Main numbers and findings; what the archive covers and its limits. Their content is merged into this README. |
 | `<Olympiad>/Papers` | The question papers by year (BdPhO: edition), round and category, as downloaded, plus split copies, i.e. one category or region cut out of a combined paper (e.g. `BdMO_2015_Regional_Ctg_Secondary.pdf`). Folders starting with `_` hold papers whose round or category is not stated at source. Category folders with split copies have an `INDEX.pdf`. |
 | `<Olympiad>/Topics` | Every tagged problem, one PDF each, by category, then by topic (`by_topic`) and by pairs of topics (`by_combination`). Each links to its original paper. The topic list is `taxonomy.pdf`. |
 | `<Olympiad>/Analysis` | `topic_frequency.pdf` (all categories), one `Topic_Frequency_<category>.pdf` per category, `Category_Comparison.pdf`. |
@@ -286,11 +300,11 @@ Then: tag check ([section 10](#10-tag-check)), commit, push `main`, and bring `s
 
 | Path | What |
 |---|---|
-| `MAINTAINER_NOTES.md` | The archive's own build notes and standing rules. |
+| [`MAINTAINER_NOTES.md`](docs/archive/_maintenance/MAINTAINER_NOTES.md) | The archive's own build notes and standing rules. |
 | `scripts/` | Archive build: `tags/build_tags.py` (tag index and problem files), `analysis/topic_frequency*.py`, `study/make_practice.py`, `make_docs.py`, `make_lists.py`, `make_pdfs.py` (Markdown to PDF via Chrome), `scan_mojibake.py` (must report 0 hits), `check_links.py`, `crops/` (the archive's own crop pipeline). |
-| `data/<olympiad>/tag_index.csv`, `topic_frequency.csv` | The tag index (problem ids, tags, confidence, pages) and topic counts. The website reads both. |
+| [`data/<olympiad>/tag_index.csv`, `topic_frequency.csv`](docs/archive/_maintenance/data) | The tag index (problem ids, tags, confidence, pages) and topic counts. The website reads both. |
 | `data/machine_text.jsonl` | Machine-extracted text of every problem: for search and page finding only, never for display (about 30% has errors). |
-| `data/ids_changed_since_2026-11-28.csv` | 92 renumbered and 53 newly tagged problem ids. |
+| [`data/ids_changed_since_2026-11-28.csv`](docs/archive/_maintenance/data/ids_changed_since_2026-11-28.csv) | 92 renumbered and 53 newly tagged problem ids. |
 | `md_sources/` | Markdown sources of every user-facing PDF. |
 | `extracted_text/`, `posts_html/`, `source_notes/`, `sources_master.csv` | Extracted text per paper, saved forum posts, per-file source notes, and one row per source (1,945). |
 | `source_mirror/` | Exact mirror of the official BdMO Google Drive. |

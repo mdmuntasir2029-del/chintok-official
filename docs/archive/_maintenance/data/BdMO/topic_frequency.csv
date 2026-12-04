@@ -1,0 +1,306 @@
+﻿table,kind,topic,count,share,extra1,extra2,group_n
+BdMO - all tagged (every appearance),topic,NumberTheory,2998,0.3229,2920,0.3067,9286
+BdMO - all tagged (every appearance),topic,Geometry,2326,0.2505,2266,0.2407,9286
+BdMO - all tagged (every appearance),topic,Algebra,1545,0.1664,1477,0.1550,9286
+BdMO - all tagged (every appearance),topic,Combinatorics,1498,0.1613,1452,0.1498,9286
+BdMO - all tagged (every appearance),topic,ArithmeticLogic,1443,0.1554,1374,0.1477,9286
+BdMO - all tagged (every appearance),subtopic,NumberTheory/divisibility,1113,0.1199,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/counting,1045,0.1125,,,9286
+BdMO - all tagged (every appearance),subtopic,Geometry/areas_lengths,1036,0.1116,,,9286
+BdMO - all tagged (every appearance),subtopic,ArithmeticLogic/word_problems,892,0.0961,,,9286
+BdMO - all tagged (every appearance),subtopic,Geometry/triangle,823,0.0886,,,9286
+BdMO - all tagged (every appearance),subtopic,NumberTheory/digits,803,0.0865,,,9286
+BdMO - all tagged (every appearance),subtopic,Geometry/circle,640,0.0689,,,9286
+BdMO - all tagged (every appearance),subtopic,Algebra/sequences_series,600,0.0646,,,9286
+BdMO - all tagged (every appearance),subtopic,ArithmeticLogic/puzzles,551,0.0593,,,9286
+BdMO - all tagged (every appearance),subtopic,NumberTheory/modular,443,0.0477,,,9286
+BdMO - all tagged (every appearance),subtopic,NumberTheory/primes,432,0.0465,,,9286
+BdMO - all tagged (every appearance),subtopic,Algebra/equations,366,0.0394,,,9286
+BdMO - all tagged (every appearance),subtopic,NumberTheory/diophantine,239,0.0257,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/probability,164,0.0177,,,9286
+BdMO - all tagged (every appearance),subtopic,Algebra/polynomials,158,0.0170,,,9286
+BdMO - all tagged (every appearance),subtopic,Algebra/functional_equations,148,0.0159,,,9286
+BdMO - all tagged (every appearance),subtopic,Algebra/inequalities,135,0.0145,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/pigeonhole,117,0.0126,,,9286
+BdMO - all tagged (every appearance),subtopic,Geometry/coordinates,57,0.0061,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/graphs,55,0.0059,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/games,35,0.0038,,,9286
+BdMO - all tagged (every appearance),subtopic,Geometry/transformations,15,0.0016,,,9286
+BdMO - all tagged (every appearance),subtopic,Combinatorics/invariants,14,0.0015,,,9286
+BdMO - unique problems (repeats removed),topic,NumberTheory,2984,0.3232,2906,0.3070,9232
+BdMO - unique problems (repeats removed),topic,Geometry,2305,0.2497,2245,0.2399,9232
+BdMO - unique problems (repeats removed),topic,Algebra,1539,0.1667,1472,0.1554,9232
+BdMO - unique problems (repeats removed),topic,Combinatorics,1484,0.1607,1439,0.1493,9232
+BdMO - unique problems (repeats removed),topic,ArithmeticLogic,1441,0.1561,1372,0.1483,9232
+BdMO - unique problems (repeats removed),subtopic,NumberTheory/divisibility,1109,0.1201,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/counting,1039,0.1125,,,9232
+BdMO - unique problems (repeats removed),subtopic,Geometry/areas_lengths,1026,0.1111,,,9232
+BdMO - unique problems (repeats removed),subtopic,ArithmeticLogic/word_problems,892,0.0966,,,9232
+BdMO - unique problems (repeats removed),subtopic,Geometry/triangle,816,0.0884,,,9232
+BdMO - unique problems (repeats removed),subtopic,NumberTheory/digits,799,0.0865,,,9232
+BdMO - unique problems (repeats removed),subtopic,Geometry/circle,629,0.0681,,,9232
+BdMO - unique problems (repeats removed),subtopic,Algebra/sequences_series,598,0.0648,,,9232
+BdMO - unique problems (repeats removed),subtopic,ArithmeticLogic/puzzles,549,0.0595,,,9232
+BdMO - unique problems (repeats removed),subtopic,NumberTheory/modular,440,0.0477,,,9232
+BdMO - unique problems (repeats removed),subtopic,NumberTheory/primes,429,0.0465,,,9232
+BdMO - unique problems (repeats removed),subtopic,Algebra/equations,365,0.0395,,,9232
+BdMO - unique problems (repeats removed),subtopic,NumberTheory/diophantine,234,0.0253,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/probability,163,0.0177,,,9232
+BdMO - unique problems (repeats removed),subtopic,Algebra/polynomials,158,0.0171,,,9232
+BdMO - unique problems (repeats removed),subtopic,Algebra/functional_equations,147,0.0159,,,9232
+BdMO - unique problems (repeats removed),subtopic,Algebra/inequalities,133,0.0144,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/pigeonhole,114,0.0123,,,9232
+BdMO - unique problems (repeats removed),subtopic,Geometry/coordinates,56,0.0061,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/graphs,52,0.0056,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/games,34,0.0037,,,9232
+BdMO - unique problems (repeats removed),subtopic,Combinatorics/invariants,13,0.0014,,,9232
+BdMO - unique problems (repeats removed),subtopic,Geometry/transformations,12,0.0013,,,9232
+BdMO Secondary - all rounds,topic,NumberTheory,719,0.3091,696,0.2874,2326
+BdMO Secondary - all rounds,topic,Geometry,691,0.2971,681,0.2908,2326
+BdMO Secondary - all rounds,topic,Algebra,445,0.1913,429,0.1812,2326
+BdMO Secondary - all rounds,topic,Combinatorics,424,0.1823,411,0.1666,2326
+BdMO Secondary - all rounds,topic,ArithmeticLogic,183,0.0787,172,0.0739,2326
+BdMO Secondary - all rounds,subtopic,Geometry/areas_lengths,311,0.1337,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/counting,279,0.1199,,,2326
+BdMO Secondary - all rounds,subtopic,Geometry/circle,232,0.0997,,,2326
+BdMO Secondary - all rounds,subtopic,Geometry/triangle,222,0.0954,,,2326
+BdMO Secondary - all rounds,subtopic,NumberTheory/divisibility,220,0.0946,,,2326
+BdMO Secondary - all rounds,subtopic,NumberTheory/digits,198,0.0851,,,2326
+BdMO Secondary - all rounds,subtopic,Algebra/sequences_series,149,0.0641,,,2326
+BdMO Secondary - all rounds,subtopic,NumberTheory/modular,140,0.0602,,,2326
+BdMO Secondary - all rounds,subtopic,Algebra/equations,99,0.0426,,,2326
+BdMO Secondary - all rounds,subtopic,ArithmeticLogic/word_problems,95,0.0408,,,2326
+BdMO Secondary - all rounds,subtopic,NumberTheory/diophantine,94,0.0404,,,2326
+BdMO Secondary - all rounds,subtopic,ArithmeticLogic/puzzles,88,0.0378,,,2326
+BdMO Secondary - all rounds,subtopic,NumberTheory/primes,85,0.0365,,,2326
+BdMO Secondary - all rounds,subtopic,Algebra/functional_equations,59,0.0254,,,2326
+BdMO Secondary - all rounds,subtopic,Algebra/polynomials,51,0.0219,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/probability,39,0.0168,,,2326
+BdMO Secondary - all rounds,subtopic,Algebra/inequalities,34,0.0146,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/pigeonhole,31,0.0133,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/graphs,23,0.0099,,,2326
+BdMO Secondary - all rounds,subtopic,Geometry/coordinates,8,0.0034,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/games,7,0.0030,,,2326
+BdMO Secondary - all rounds,subtopic,Geometry/transformations,7,0.0030,,,2326
+BdMO Secondary - all rounds,subtopic,Combinatorics/invariants,4,0.0017,,,2326
+BdMO Higher Secondary - all rounds,topic,NumberTheory,678,0.2890,652,0.2645,2346
+BdMO Higher Secondary - all rounds,topic,Geometry,659,0.2809,652,0.2722,2346
+BdMO Higher Secondary - all rounds,topic,Algebra,515,0.2195,498,0.2029,2346
+BdMO Higher Secondary - all rounds,topic,Combinatorics,473,0.2016,465,0.1878,2346
+BdMO Higher Secondary - all rounds,topic,ArithmeticLogic,183,0.0780,173,0.0727,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/counting,292,0.1245,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Geometry/circle,252,0.1074,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Geometry/triangle,250,0.1066,,,2346
+BdMO Higher Secondary - all rounds,subtopic,NumberTheory/divisibility,232,0.0989,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Geometry/areas_lengths,230,0.0980,,,2346
+BdMO Higher Secondary - all rounds,subtopic,NumberTheory/digits,178,0.0759,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Algebra/sequences_series,144,0.0614,,,2346
+BdMO Higher Secondary - all rounds,subtopic,NumberTheory/modular,113,0.0482,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/probability,103,0.0439,,,2346
+BdMO Higher Secondary - all rounds,subtopic,ArithmeticLogic/word_problems,100,0.0426,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Algebra/polynomials,96,0.0409,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Algebra/equations,91,0.0388,,,2346
+BdMO Higher Secondary - all rounds,subtopic,NumberTheory/primes,90,0.0384,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Algebra/functional_equations,85,0.0362,,,2346
+BdMO Higher Secondary - all rounds,subtopic,ArithmeticLogic/puzzles,83,0.0354,,,2346
+BdMO Higher Secondary - all rounds,subtopic,NumberTheory/diophantine,78,0.0332,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Algebra/inequalities,67,0.0286,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Geometry/coordinates,37,0.0158,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/pigeonhole,30,0.0128,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/graphs,16,0.0068,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/games,13,0.0055,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Geometry/transformations,5,0.0021,,,2346
+BdMO Higher Secondary - all rounds,subtopic,Combinatorics/invariants,3,0.0013,,,2346
+BdMO Junior - all rounds,topic,NumberTheory,765,0.3305,752,0.3203,2315
+BdMO Junior - all rounds,topic,Geometry,636,0.2747,607,0.2583,2315
+BdMO Junior - all rounds,topic,ArithmeticLogic,410,0.1771,386,0.1667,2315
+BdMO Junior - all rounds,topic,Algebra,342,0.1477,323,0.1374,2315
+BdMO Junior - all rounds,topic,Combinatorics,297,0.1283,282,0.1173,2315
+BdMO Junior - all rounds,subtopic,Geometry/areas_lengths,315,0.1361,,,2315
+BdMO Junior - all rounds,subtopic,NumberTheory/divisibility,292,0.1261,,,2315
+BdMO Junior - all rounds,subtopic,Geometry/triangle,239,0.1032,,,2315
+BdMO Junior - all rounds,subtopic,ArithmeticLogic/word_problems,239,0.1032,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/counting,227,0.0981,,,2315
+BdMO Junior - all rounds,subtopic,NumberTheory/digits,199,0.0860,,,2315
+BdMO Junior - all rounds,subtopic,ArithmeticLogic/puzzles,171,0.0739,,,2315
+BdMO Junior - all rounds,subtopic,Algebra/sequences_series,143,0.0618,,,2315
+BdMO Junior - all rounds,subtopic,Algebra/equations,111,0.0479,,,2315
+BdMO Junior - all rounds,subtopic,Geometry/circle,110,0.0475,,,2315
+BdMO Junior - all rounds,subtopic,NumberTheory/primes,106,0.0458,,,2315
+BdMO Junior - all rounds,subtopic,NumberTheory/modular,102,0.0441,,,2315
+BdMO Junior - all rounds,subtopic,NumberTheory/diophantine,49,0.0212,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/pigeonhole,32,0.0138,,,2315
+BdMO Junior - all rounds,subtopic,Algebra/inequalities,31,0.0134,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/probability,15,0.0065,,,2315
+BdMO Junior - all rounds,subtopic,Algebra/polynomials,11,0.0048,,,2315
+BdMO Junior - all rounds,subtopic,Geometry/coordinates,10,0.0043,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/games,5,0.0022,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/invariants,4,0.0017,,,2315
+BdMO Junior - all rounds,subtopic,Combinatorics/graphs,4,0.0017,,,2315
+BdMO Junior - all rounds,subtopic,Algebra/functional_equations,4,0.0017,,,2315
+BdMO Junior - all rounds,subtopic,Geometry/transformations,3,0.0013,,,2315
+BdMO Primary - all rounds,topic,NumberTheory,836,0.3636,820,0.3556,2299
+BdMO Primary - all rounds,topic,ArithmeticLogic,667,0.2901,643,0.2797,2299
+BdMO Primary - all rounds,topic,Geometry,340,0.1479,326,0.1403,2299
+BdMO Primary - all rounds,topic,Combinatorics,304,0.1322,294,0.1270,2299
+BdMO Primary - all rounds,topic,Algebra,243,0.1057,227,0.0974,2299
+BdMO Primary - all rounds,subtopic,ArithmeticLogic/word_problems,458,0.1992,,,2299
+BdMO Primary - all rounds,subtopic,NumberTheory/divisibility,369,0.1605,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/counting,247,0.1074,,,2299
+BdMO Primary - all rounds,subtopic,NumberTheory/digits,228,0.0992,,,2299
+BdMO Primary - all rounds,subtopic,ArithmeticLogic/puzzles,209,0.0909,,,2299
+BdMO Primary - all rounds,subtopic,Geometry/areas_lengths,180,0.0783,,,2299
+BdMO Primary - all rounds,subtopic,Algebra/sequences_series,164,0.0713,,,2299
+BdMO Primary - all rounds,subtopic,NumberTheory/primes,151,0.0657,,,2299
+BdMO Primary - all rounds,subtopic,Geometry/triangle,112,0.0487,,,2299
+BdMO Primary - all rounds,subtopic,NumberTheory/modular,88,0.0383,,,2299
+BdMO Primary - all rounds,subtopic,Algebra/equations,65,0.0283,,,2299
+BdMO Primary - all rounds,subtopic,Geometry/circle,46,0.0200,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/pigeonhole,24,0.0104,,,2299
+BdMO Primary - all rounds,subtopic,NumberTheory/diophantine,18,0.0078,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/graphs,12,0.0052,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/games,10,0.0043,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/probability,7,0.0030,,,2299
+BdMO Primary - all rounds,subtopic,Algebra/inequalities,3,0.0013,,,2299
+BdMO Primary - all rounds,subtopic,Combinatorics/invariants,3,0.0013,,,2299
+BdMO Primary - all rounds,subtopic,Geometry/coordinates,2,0.0009,,,2299
+BdMO Secondary + Higher Secondary - National,topic,Geometry,122,0.3476,120,0.3348,351
+BdMO Secondary + Higher Secondary - National,topic,NumberTheory,95,0.2707,91,0.2365,351
+BdMO Secondary + Higher Secondary - National,topic,Combinatorics,86,0.2450,79,0.2108,351
+BdMO Secondary + Higher Secondary - National,topic,Algebra,85,0.2422,69,0.1838,351
+BdMO Secondary + Higher Secondary - National,topic,ArithmeticLogic,16,0.0456,12,0.0342,351
+BdMO Secondary + Higher Secondary - National,subtopic,Geometry/circle,55,0.1567,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Geometry/triangle,54,0.1538,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Geometry/areas_lengths,48,0.1368,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/counting,39,0.1111,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,NumberTheory/divisibility,29,0.0826,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,NumberTheory/modular,27,0.0769,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Algebra/inequalities,27,0.0769,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,NumberTheory/primes,25,0.0712,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,NumberTheory/diophantine,24,0.0684,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Algebra/equations,18,0.0513,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,NumberTheory/digits,18,0.0513,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/pigeonhole,18,0.0513,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Algebra/sequences_series,17,0.0484,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Algebra/functional_equations,16,0.0456,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/graphs,13,0.0370,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Geometry/coordinates,11,0.0313,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Algebra/polynomials,10,0.0285,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Geometry/transformations,9,0.0256,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,ArithmeticLogic/word_problems,8,0.0228,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,ArithmeticLogic/puzzles,8,0.0228,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/games,5,0.0142,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/probability,5,0.0142,,,351
+BdMO Secondary + Higher Secondary - National,subtopic,Combinatorics/invariants,3,0.0085,,,351
+BdMO Secondary + Higher Secondary - Regional,topic,NumberTheory,853,0.3202,825,0.2999,2664
+BdMO Secondary + Higher Secondary - Regional,topic,Geometry,741,0.2782,730,0.2708,2664
+BdMO Secondary + Higher Secondary - Regional,topic,Combinatorics,557,0.2091,545,0.1939,2664
+BdMO Secondary + Higher Secondary - Regional,topic,Algebra,403,0.1513,388,0.1438,2664
+BdMO Secondary + Higher Secondary - Regional,topic,ArithmeticLogic,258,0.0968,244,0.0916,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/counting,365,0.1370,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,NumberTheory/divisibility,336,0.1261,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Geometry/areas_lengths,313,0.1175,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Geometry/circle,242,0.0908,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Geometry/triangle,231,0.0867,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,NumberTheory/digits,227,0.0852,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Algebra/sequences_series,154,0.0578,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,ArithmeticLogic/puzzles,140,0.0526,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,NumberTheory/modular,129,0.0484,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,ArithmeticLogic/word_problems,118,0.0443,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/probability,94,0.0353,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Algebra/functional_equations,93,0.0349,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,NumberTheory/diophantine,82,0.0308,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,NumberTheory/primes,76,0.0285,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Algebra/equations,62,0.0233,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Algebra/inequalities,38,0.0143,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/pigeonhole,35,0.0131,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Algebra/polynomials,20,0.0075,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Geometry/coordinates,18,0.0068,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/graphs,18,0.0068,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/games,13,0.0049,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Geometry/transformations,3,0.0011,,,2664
+BdMO Secondary + Higher Secondary - Regional,subtopic,Combinatorics/invariants,2,0.0008,,,2664
+"BdMO Sec + HS National, 2006-2014",topic,Geometry,68,0.3778,66,0.3639,180
+"BdMO Sec + HS National, 2006-2014",topic,NumberTheory,46,0.2556,45,0.2278,180
+"BdMO Sec + HS National, 2006-2014",topic,Algebra,45,0.2500,32,0.1639,180
+"BdMO Sec + HS National, 2006-2014",topic,Combinatorics,37,0.2056,36,0.1889,180
+"BdMO Sec + HS National, 2006-2014",topic,ArithmeticLogic,12,0.0667,10,0.0556,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Geometry/areas_lengths,37,0.2056,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Geometry/triangle,34,0.1889,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Geometry/circle,28,0.1556,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Combinatorics/counting,19,0.1056,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,NumberTheory/primes,15,0.0833,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,NumberTheory/modular,15,0.0833,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Algebra/inequalities,13,0.0722,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Algebra/sequences_series,12,0.0667,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,NumberTheory/divisibility,12,0.0667,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,NumberTheory/diophantine,12,0.0667,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,NumberTheory/digits,11,0.0611,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Algebra/equations,8,0.0444,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,ArithmeticLogic/word_problems,7,0.0389,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Combinatorics/pigeonhole,7,0.0389,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Algebra/functional_equations,5,0.0278,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,ArithmeticLogic/puzzles,5,0.0278,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Combinatorics/graphs,5,0.0278,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Geometry/coordinates,4,0.0222,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Algebra/polynomials,4,0.0222,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Geometry/transformations,1,0.0056,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Combinatorics/games,1,0.0056,,,180
+"BdMO Sec + HS National, 2006-2014",subtopic,Combinatorics/probability,1,0.0056,,,180
+"BdMO Sec + HS National, 2015-2024",topic,Geometry,48,0.3117,48,0.2987,154
+"BdMO Sec + HS National, 2015-2024",topic,Combinatorics,47,0.3052,41,0.2468,154
+"BdMO Sec + HS National, 2015-2024",topic,NumberTheory,45,0.2922,42,0.2468,154
+"BdMO Sec + HS National, 2015-2024",topic,Algebra,36,0.2338,33,0.2013,154
+"BdMO Sec + HS National, 2015-2024",topic,ArithmeticLogic,3,0.0195,1,0.0065,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Geometry/circle,25,0.1623,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/counting,20,0.1299,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Geometry/triangle,18,0.1169,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,NumberTheory/divisibility,17,0.1104,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Algebra/inequalities,13,0.0844,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,NumberTheory/diophantine,12,0.0779,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Geometry/areas_lengths,11,0.0714,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/pigeonhole,11,0.0714,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,NumberTheory/primes,10,0.0649,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Algebra/functional_equations,9,0.0584,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/graphs,8,0.0519,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Algebra/equations,8,0.0519,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Geometry/transformations,8,0.0519,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,NumberTheory/modular,8,0.0519,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,NumberTheory/digits,7,0.0455,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Algebra/polynomials,6,0.0390,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/probability,4,0.0260,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Algebra/sequences_series,4,0.0260,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Geometry/coordinates,4,0.0260,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/games,4,0.0260,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,ArithmeticLogic/puzzles,3,0.0195,,,154
+"BdMO Sec + HS National, 2015-2024",subtopic,Combinatorics/invariants,3,0.0195,,,154
+BdMO - most common topic combinations,combination,Combinatorics+NumberTheory,120,0.0129,,,9286
+BdMO - most common topic combinations,combination,Algebra+NumberTheory,67,0.0072,,,9286
+BdMO - most common topic combinations,combination,ArithmeticLogic+NumberTheory,64,0.0069,,,9286
+BdMO - most common topic combinations,combination,ArithmeticLogic+Combinatorics,63,0.0068,,,9286
+BdMO - most common topic combinations,combination,Algebra+Geometry,50,0.0054,,,9286
+BdMO - most common topic combinations,combination,Combinatorics+Geometry,48,0.0052,,,9286
+BdMO - most common topic combinations,combination,Algebra+ArithmeticLogic,38,0.0041,,,9286
+BdMO - most common topic combinations,combination,ArithmeticLogic+Geometry,38,0.0041,,,9286
+BdMO - most common topic combinations,combination,Geometry+NumberTheory,26,0.0028,,,9286
+BdMO - most common topic combinations,combination,Algebra+Combinatorics,6,0.0006,,,9286
+BdMO Sec + HS National - topics in late (harder) positions,late_vs_early,Combinatorics,,0.3185,0.1950,+0.1235,335
+BdMO Sec + HS National - topics in late (harder) positions,late_vs_early,Geometry,,0.3630,0.3350,+0.0280,335
+BdMO Sec + HS National - topics in late (harder) positions,late_vs_early,NumberTheory,,0.2889,0.2650,+0.0239,335
+BdMO Sec + HS National - topics in late (harder) positions,late_vs_early,ArithmeticLogic,,0.0370,0.0450,-0.0080,335
+BdMO Sec + HS National - topics in late (harder) positions,late_vs_early,Algebra,,0.1630,0.3050,-0.1420,335
+BdMO Secondary National - topics in late positions,late_vs_early,Combinatorics,,0.3433,0.1735,+0.1698,165
+BdMO Secondary National - topics in late positions,late_vs_early,NumberTheory,,0.2985,0.2653,+0.0332,165
+BdMO Secondary National - topics in late positions,late_vs_early,Geometry,,0.3433,0.3367,+0.0065,165
+BdMO Secondary National - topics in late positions,late_vs_early,ArithmeticLogic,,0.0149,0.0612,-0.0463,165
+BdMO Secondary National - topics in late positions,late_vs_early,Algebra,,0.1343,0.2551,-0.1208,165
+BdMO Secondary (all tagged rounds),top10,NumberTheory,719,0.3091,1,,2326
+BdMO Secondary (all tagged rounds),top10,Geometry,691,0.2971,2,,2326
+BdMO Secondary (all tagged rounds),top10,Algebra,445,0.1913,3,,2326
+BdMO Secondary (all tagged rounds),top10,Combinatorics,424,0.1823,4,,2326
+BdMO Secondary (all tagged rounds),top10,Geometry/areas_lengths,311,0.1337,5,,2326
+BdMO Secondary (all tagged rounds),top10,Combinatorics/counting,279,0.1199,6,,2326
+BdMO Secondary (all tagged rounds),top10,Geometry/circle,232,0.0997,7,,2326
+BdMO Secondary (all tagged rounds),top10,Geometry/triangle,222,0.0954,8,,2326
+BdMO Secondary (all tagged rounds),top10,NumberTheory/divisibility,220,0.0946,9,,2326
+BdMO Secondary (all tagged rounds),top10,NumberTheory/digits,198,0.0851,10,,2326
