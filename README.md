@@ -177,7 +177,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 - **Class ranges:** it states them only where the archive does (all four BdMO categories, and BdPhO Category C).
 - **Contact address:** the About page has a clearly marked placeholder. Fill it in before publishing.
 
-**Paper links:** every "Open" link opens the PDF itself from `site/papers/`, at the problem's page where known, and each paper row also links to where it was first published. Without `site/papers/`, links fall back to the original source (on Google Drive that's a viewer page, not the PDF). **Ask the organisers before putting the copies online.** To keep them off Vercel, add `site/papers` to `.vercelignore`.
+**Paper links:** every "Open" link opens the PDF itself from `site/papers/`, at the problem's page where known, and each paper row also links to where it was first published. Without `site/papers/`, links fall back to the original source (on Google Drive that's a viewer page, not the PDF). The organisers allowed the copies to be published (2026-12-05). To keep them off Vercel anyway, add `site/papers` to `.vercelignore`.
 
 **Pages:** `find_pages.py` finds each problem's page from English phrases in its machine text. It keeps a page only when the match is unique, and it agreed with the archive's recorded page 345 times out of 348. The archive's own page always wins where one exists.
 
@@ -351,7 +351,6 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 
 ## 15. Open items
 
-- **Paper PDFs online:** ask the BdMO/BdPhO organisers before the copies go online. They currently deploy with the site.
 - **Contact address:** fill in the placeholder on the About page.
 - **Tag check:** review packet 01's disagreements (`tag_checks/01/review.html`), and tag packets 02 and 03.
 - **API tagging script:** decide whether to use it.
