@@ -141,6 +141,62 @@ def is_footer(l, H):
     if l[1] < H * 0.86: return False
     return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'20[0-2][0-9]|২০[০-২][০-৯]', l[4]) and l[1] > H * 0.88)
 
+head_cache = {}
+def top_repeats(pdf):
+    """Texts of lines in the top 35% of a page that recur in the top 35% of another page: the paper's title, logos'
+    captions, instructions and table header, repeated on every page or every category's first page."""
+    if pdf not in head_cache:
+        seen = Counter()
+        for q in range(1, len(doc(pdf)) + 1):
+            ls, (w, h) = lines_of(pdf, q)
+            seen.update({re.sub(r'\s+', '', l[4]) for l in ls if l[1] < h * 0.35 and l[4].strip()})
+        head_cache[pdf] = {t for t, c in seen.items() if c >= 2}
+    return head_cache[pdf]
+
+LEAD_SKIP = re.compile(r'^\s*(Answer|ANSWER|উত্তর)\s*[:ঃ]?\s*$|^\s*(নং|নং\.|ক্রম)\s+(সমস্যা|প্রশ্ন)')
+NEW_PART = re.compile(r'Category|ক্যাটাগরি|শ্রেণি|Class\s*[:(]', re.I)
+SUBPART = re.compile(r'^\s*\(?([b-h]|ii|iii|iv|v|vi)\)\s')
+def lead_lines(pdf, page, H2, nl, until=None):
+    """Lines at the top of a page that come before its first problem number (at y `until`) and belong to no new
+    section: a problem carried over from the page before. Boilerplate is skipped; a section heading ends the search,
+    unless a sub-part ("b) ...") follows it (BdPhO prints "Part B" for part (b) of one problem).
+    A drawing below the page header and above the first number counts too: a figure carried over."""
+    reps = top_repeats(pdf); out = []; hdr = H2 * 0.04; stop = H2 * 0.93 if until is None else until
+    ls = [l for l in sorted(nl, key=lambda l: l[1]) if hdr < l[1] < min(H2 * 0.93, stop - 4) and not re.fullmatch(r'[\d\s\-/.|০-৯]+', l[4])]
+    for i, l in enumerate(ls):
+        if l[1] < H2 * 0.35 and re.sub(r'\s+', '', l[4]) in reps: hdr = max(hdr, l[3]); continue
+        if LEAD_SKIP.search(l[4]): continue
+        if HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35):
+            if i + 1 < len(ls) and SUBPART.match(ls[i + 1][4]): out.append(l); continue
+            stop = min(stop, l[1]); break
+        out.append(l)
+    if not out and stop - hdr > 30:
+        for bx in drawings(pdf, page):
+            if bx not in repeated_drawings(pdf) and bx[1] >= max(hdr, H2 * 0.13) and bx[3] <= stop: out.append((0, bx[1], 0, bx[1], '[figure]')); break
+    return out
+
+draw_cache = {}
+def drawings(pdf, page):
+    """Boxes (left, top, right, bottom in pt, top-origin, rounded) of the drawings and images on a page."""
+    k = (pdf, page)
+    if k not in draw_cache:
+        pg = doc(pdf)[page - 1]; H = pg.get_size()[1]; out = set()
+        for ob in pg.get_objects(max_depth=4):
+            if ob.type not in (2, 3): continue
+            try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+            except Exception: continue
+            if (r - l) > 25 and (t - b) > 18: out.add((round(l / 4) * 4, round((H - t) / 4) * 4, round(r / 4) * 4, round((H - b) / 4) * 4))
+        draw_cache[k] = out
+    return draw_cache[k]
+
+rep_draw_cache = {}
+def repeated_drawings(pdf):
+    """Drawings found in the same place on two or more pages: logos, frames, page borders."""
+    if pdf not in rep_draw_cache:
+        c = Counter(bx for q in range(1, len(doc(pdf)) + 1) for bx in drawings(pdf, q))
+        rep_draw_cache[pdf] = {bx for bx, n in c.items() if n >= 2}
+    return rep_draw_cache[pdf]
+
 def rule_cols(g, frac=0.85):
     """Columns dark (<170) in at least `frac` of a strip's rows: a table's vertical rules, widened by 2 px each side."""
     w, h = g.size; px = g.tobytes(); cols = set()
@@ -300,8 +356,9 @@ for pid, pdf, page, no in jobs:
             nl, (W2, H2) = lines_of(pdf, page + 1)
             if nl:
                 nm = markers(nl, H2)
-                first_marker = min((m[0] for m in nm if m[1] in (no + 1, None) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
-                body = [l for l in nl if l[1] > H2 * 0.08 and l[1] < H2 * 0.93 and not re.fullmatch(r'[\d\s\-/.|]+', l[4])]
+                # the next problem, or a new section's problem 1
+                first_marker = min((m[0] for m in nm if m[1] in (no + 1, None, 1) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
+                body = lead_lines(pdf, page + 1, H2, nl, first_marker)
                 if body and (first_marker is None or body[0][1] < first_marker - 4):
                     tally['continues on next page'] += 1; continue
             if content_end(lines, H, start) is None: tally['no content'] += 1; continue
