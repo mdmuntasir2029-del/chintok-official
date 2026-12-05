@@ -183,7 +183,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-05):** 5,269 pictures, 45.7% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, and table-row matching added 540, mostly from the 2012 regional papers.
+**Current state (2026-12-05):** 5,348 pictures, 46.4% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, and the sharper next-page test (below) added 79.
 
 **How `crop_problems.py` cuts a picture:**
 - It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style.
@@ -197,7 +197,9 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 **When it makes no picture** (the problem keeps its "Open paper" link):
 - the paper is scanned (no text layer), or a number can't be found;
-- the problem starts on the page before or runs onto the next page;
+- the problem starts on the page before or runs onto the next page. Since 2026-12-05 the next page counts as carrying it on only if, before its first problem number (the next one, or a new section's problem 1), it holds:
+  - text that isn't boilerplate. Boilerplate is the paper's title, instructions and table header (lines that recur at the top of other pages) or an empty "Answer:" line, and a section heading ("Part B", "Category …") ends the search, unless a sub-part such as "b)" follows it (BdPhO prints "Part B" for part (b) of one problem);
+  - or a drawing below the header that isn't a logo (not in the top 13% of the page, not repeated in place on other pages): a figure carried over;
 - there's no blank row to cut along;
 - the problem's own English text isn't inside the cut;
 - a figure is mentioned but none is inside;
