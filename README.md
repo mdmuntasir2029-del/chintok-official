@@ -183,10 +183,10 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-05):** 5,348 pictures, 46.4% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, and the sharper next-page test (below) added 79.
+**Current state (2026-12-05):** 5,632 pictures, 48.8% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, the sharper next-page test (below) added 79, and ignoring page footers when looking for problem numbers added 284.
 
 **How `crop_problems.py` cuts a picture:**
-- It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style.
+- It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style. Since 2026-12-05 footer lines are never taken for numbers: many regional papers print the date and venue at the foot, starting with the day ("12 January 2017, ..." in Bangla), which used to read as problem 12 and block the problem above it.
 - Both cuts land on fully blank rows. Since 2026-12-05, a row counts as blank when the only ink in it belongs to a table's vertical rules (columns inked from top to bottom of the strip), so problems inside table rows can be cut too. It renders at 144 dpi with pypdfium2, saves WebP with Pillow, and trims blank sides.
 - **Table-row matching** (since 2026-12-05), when the number can't be read as text (the 2012 papers print it in a font that extracts as control characters):
   - the table's rows are found from its drawn rules (one unbroken stroke; a Bangla headline breaks between words);
