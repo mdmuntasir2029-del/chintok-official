@@ -159,7 +159,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 **Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about.
 
-**Look:** the site follows the visitor's system setting for light or dark. There is no toggle on the page yet; the home page always opens on the dark stage.
+**Look:** the site follows the visitor's system setting for light or dark until they press the moon/sun button at the right of the navigation bar. That button switches the theme and remembers the choice in the browser (`localStorage`, key `theme`); a small script in the page head applies it before the page draws. The home page's top stage stays dark either way.
 
 | Path | What |
 |---|---|
@@ -356,4 +356,3 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 - **Tag check:** review packet 01's disagreements (`tag_checks/01/review.html`), and tag packets 02 and 03.
 - **API tagging script:** decide whether to use it.
 - **Crops:** problems in scanned papers, and those that run across pages, have no picture yet.
-- **Light/dark toggle:** none on the page; the site follows the system setting.
