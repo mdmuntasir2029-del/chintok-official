@@ -13,8 +13,9 @@ Read [README.md](README.md) first. It is the single source of truth for what the
 4. **No garbled text anywhere.** "Mostly clean is not good enough." `check_site.py` must pass.
 5. **Never show machine-extracted problem text** on the site. Problems are pictures cut from the papers, plus links.
 6. **No logos, nothing official-looking.** The footer says the site is independent and not affiliated.
-7. **Ask the organisers before the paper PDFs go online.** Flag it whenever a deploy would publish them.
+7. **Paper PDFs:** the organisers allowed them to be published (owner, 2026-12-05). They deploy with the site.
 8. **Report honestly.** Never call a crop "complete" or a sample "clean" without having looked at it on its full page.
+9. **Commit email:** commits must use the GitHub noreply address set in this repo's git config, or Vercel blocks the deploy ("couldn't find a Git account for the commit author").
 
 ## The routine for every run (owner's instruction, 2026-12-04)
 
