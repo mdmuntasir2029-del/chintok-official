@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pypdfium2 as pdfium
-from PIL import ImageOps
+from PIL import Image, ImageDraw, ImageOps
 from pdf_lines import page_lines
 csv.field_size_limit(10**9)
 
@@ -29,7 +29,7 @@ SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
 OUT = os.path.join(SITE, 'crops')
 SCALE = 2.0                      # 144 dpi: sharp on phones, small files
 BN = str.maketrans('\u09e6\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee\u09ef', '0123456789')
-MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09cd\u09af\u09be|\u09b8\u09ae\u09b8\u09be|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8)\s*)?([0-9\u09e6-\u09ef]{1,2})(\s*[.):\u0964]|\s+(?=\S))')
+MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09cd\u09af\u09be|\u09b8\u09ae\u09b8\u09be|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8)\s*)?([0-9\u09e6-\u09ef]{1,2})(\s*(?:[):\u0964]|\.(?!\d))|\s+(?=\S)|\s*$)')   # "Problem 5" may stand alone on its line; "1.3m/s" is no number
 
 scope = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'national'
 limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
@@ -155,7 +155,8 @@ def top_repeats(pdf):
     return head_cache[pdf]
 
 LEAD_SKIP = re.compile(r'^\s*(Answer|ANSWER|উত্তর)\s*[:ঃ]?\s*$|^\s*(নং|নং\.|ক্রম)\s+(সমস্যা|প্রশ্ন)')
-NEW_PART = re.compile(r'Category|ক্যাটাগরি|শ্রেণি|Class\s*[:(]', re.I)
+NEW_PART = re.compile(r'Category|ক্যাটাগরি|শ্রেণি|Class\s*[:(]|^\s*সম(য়|য়)\s*[:ঃ]|^\s*Time\s*:', re.I)   # a new paper's heading block
+MARKS_END = re.compile(r'\(\s*[\d০-৯]+\s*(marks?|মার্ক|নম্বর)\s*\)\s*$', re.I)
 SUBPART = re.compile(r'^\s*\(?([b-h]|ii|iii|iv|v|vi)\)\s')
 def lead_lines(pdf, page, H2, nl, until=None):
     """Lines at the top of a page that come before its first problem number (at y `until`) and belong to no new
@@ -164,8 +165,11 @@ def lead_lines(pdf, page, H2, nl, until=None):
     A drawing below the page header and above the first number counts too: a figure carried over."""
     reps = top_repeats(pdf); out = []; hdr = H2 * 0.04; stop = H2 * 0.93 if until is None else until
     ls = [l for l in sorted(nl, key=lambda l: l[1]) if hdr < l[1] < min(H2 * 0.93, stop - 4) and not re.fullmatch(r'[\d\s\-/.|০-৯]+', l[4])]
+    # a table header repeated from the page before (it may sit lower there, under the title block)
+    prevt = {re.sub(r'\s+', '', q[4]) for q in lines_of(pdf, page - 1)[0]} if page > 1 else set()
     for i, l in enumerate(ls):
-        if l[1] < H2 * 0.35 and re.sub(r'\s+', '', l[4]) in reps: hdr = max(hdr, l[3]); continue
+        nt = re.sub(r'\s+', '', l[4])
+        if l[1] < H2 * 0.35 and (nt in reps or (len(nt) >= 4 and nt in prevt)): hdr = max(hdr, l[3]); continue
         if LEAD_SKIP.search(l[4]): continue
         if HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35):
             if i + 1 < len(ls) and SUBPART.match(ls[i + 1][4]): out.append(l); continue
@@ -254,7 +258,7 @@ def table_rows(pdf, page):
             if len(xs) >= 3 and (xs[1] - xs[0]) / SCALE < 60:
                 rows = [(a / SCALE, b / SCALE) for a, b in zip(rules, rules[1:]) if (b - a) / SCALE > 10]
                 cell = lambda r: sum(g.crop((int(xs[0] + 4), int(r[0] * SCALE + 4), int(xs[1] - 4), int(r[1] * SCALE - 4))).histogram()[:150])
-                out = {'rows': rows, 'numbered': [cell(r) > 12 for r in rows]}
+                out = {'rows': rows, 'numbered': [cell(r) > 12 for r in rows], 'numcol': (xs[0] / SCALE, xs[1] / SCALE)}
     table_cache[k] = out
     return out
 
@@ -313,7 +317,7 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    trow = None
+    trow = None; cont = None
     if not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
@@ -360,8 +364,32 @@ for pid, pdf, page, no in jobs:
                 # the next problem, or a new section's problem 1
                 first_marker = min((m[0] for m in nm if m[1] in (no + 1, None, 1) and (style(nl[m[2]][4]) == style(lines[mine[0][2]][4]) or style(nl[m[2]][4]) in 'PB')), default=None)
                 body = lead_lines(pdf, page + 1, H2, nl, first_marker)
+                # not carried over: the next page opens with problem 1 (a new paper), or this problem ends with its marks
+                fm_no = next((m[1] for m in nm if m[0] == first_marker), None)
+                own_last = max((l for l in lines if l[1] >= start - 1 and l[1] < H * 0.93 and not is_footer(l, H)), key=lambda l: l[1], default=None)
+                if (fm_no == 1 and no != 1) or (own_last and MARKS_END.search(own_last[4])): body = []
                 if body and (first_marker is None or body[0][1] < first_marker - 4):
-                    tally['continues on next page'] += 1; continue
+                    # the rest is joined below this page's part; it must end on that page, before the next problem.
+                    # in a ruled table, the carried-over part is the unnumbered rows above the first number
+                    # (a header row extracts as unreadable glyphs, so the rows decide, not the text)
+                    tb2 = table_rows(pdf, page + 1); rows2 = None
+                    if tb2:
+                        cr = []
+                        for r, n in zip(tb2['rows'], tb2['numbered']):
+                            if r[0] >= (first_marker if first_marker is not None else H2) - 2: break
+                            # a carried-over row's number cell is empty to its edges (a header's "নং" can sit near them)
+                            if not n:
+                                c0, c1 = tb2['numcol']
+                                cg = doc(pdf)[page].render(scale=SCALE, crop=(c0 + 2.5, H2 - (r[1] - 1.5), W2 - (c1 - 2.5), r[0] + 1.5)).to_pil().convert('L')
+                                n = sum(cg.histogram()[:150]) > 6
+                            if n:
+                                if cr: break
+                                continue
+                            cr.append(r)
+                        if cr: rows2 = (cr[0][0] - 1.0, cr[-1][1] + 1.0)
+                if body and (first_marker is None or body[0][1] < first_marker - 4) and not (tb2 and not rows2):
+                    if first_marker is None and body[-1][3] > H2 * 0.8: tally['continues over two pages'] += 1; continue
+                    cont = {'nl': nl, 'W2': W2, 'H2': H2, 'body': body, 'fm': first_marker, 'rows2': rows2}
             if content_end(lines, H, start) is None: tally['no content'] += 1; continue
             end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
             # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
@@ -397,6 +425,14 @@ for pid, pdf, page, no in jobs:
     ink = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
     if not ink: tally['blank'] += 1; continue
     img = img.crop((0, 0, img.width, min(img.height, ink[3] + 14)))
+    # a footer's rule (one full-width line, far below the text) is not part of the problem
+    _g = img.convert('L'); _w, _h = _g.size; _px = _g.tobytes()
+    _rows = [y for y in range(_h) if any(v < 200 for v in _px[y * _w:(y + 1) * _w])]
+    if len(_rows) > 4:
+        _band = [y for y in _rows if y >= _rows[-1] - 3]
+        _above = [y for y in _rows if y < _band[0]]
+        if _above and _band[0] - _above[-1] > 30 and all(sum(1 for v in _px[y * _w:(y + 1) * _w] if v < 200) > 0.6 * _w for y in _band):
+            img = img.crop((0, 0, _w, min(_h, _above[-1] + 14)))
     # a table whose last column is narrow is an answer column (headed "উত্তর"/"Answer", sometimes in an old font
     # that can't be read): the picture stops at that column's left rule. A readable heading with no rule = no picture.
     if pdf not in anscol_cache:
@@ -431,6 +467,42 @@ for pid, pdf, page, no in jobs:
         elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
     if coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE)) or yellow > 60 or red > 25 or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)):
         tally['answer may be visible'] += 1; continue
+    h1 = img.height                      # this page's part, in pixels (the next page's part may be joined below)
+    if cont:
+        p2 = page + 1; nl2, W2, H2, body, fm = cont['nl'], cont['W2'], cont['H2'], cont['body'], cont['fm']
+        if anscol_cache[pdf] is not None: tally['continues on next page: answer column'] += 1; continue
+        b0 = body[0][1]
+        if cont['rows2']: t2, e2 = cont['rows2']
+        else:
+            t2 = max(b0 - 6, max((l[3] + 0.5 for l in nl2 if l[3] <= b0 + 1 and l[1] < b0 - 2), default=0))
+            stops = [l[1] for l in nl2 if l[1] > body[-1][1] + 1 and (is_footer(l, H2) or LEAD_SKIP.search(l[4]) or HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35))]
+            e2 = min([H2 * 0.93] + stops + ([fm] if fm is not None else [])) - 1
+        tally.ctx.update(p2=p2, top2=round(t2, 1), end2=round(e2, 1))
+        if not 10 <= e2 - t2 <= 700: tally['continuation: implausible size'] += 1; continue
+        if any(m[1] not in (no, None) and t2 - 1 <= m[0] <= e2 - 1 for m in markers(nl2, H2)): tally['continuation: another number inside'] += 1; continue
+        img2 = doc(pdf)[p2 - 1].render(scale=SCALE, crop=(0, H2 - e2, 0, t2)).to_pil().convert('RGB')
+        g2 = img2.convert('L').tobytes(); w2 = img2.width
+        edge = lambda y: sum(1 for v in g2[y * w2:(y + 1) * w2] if v < 130)
+        if img2.height < 8: tally['continuation: blank'] += 1; continue
+        if not cont['rows2'] and edge(0) + edge(1) > 16: tally['continuation: ink at top edge'] += 1; continue
+        if not cont['rows2'] and edge(img2.height - 1) + edge(img2.height - 2) > 16: tally['continuation: ink at bottom edge'] += 1; continue
+        ink2 = ImageOps.invert(img2.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
+        if not ink2: tally['continuation: blank'] += 1; continue
+        img2 = img2.crop((0, 0, img2.width, min(img2.height, ink2[3] + 14)))
+        sm = img2.resize((max(1, img2.width // 2), max(1, img2.height // 2))); pxs = sm.tobytes(); yellow = red = 0
+        for i in range(0, len(pxs), 3):
+            r_, g_, b_ = pxs[i], pxs[i + 1], pxs[i + 2]
+            if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
+            elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
+        txt2 = ' '.join(l[4] for l in nl2 if l[1] >= t2 - 1 and l[3] <= e2 + 1)
+        if coloured_text(doc(pdf)[p2 - 1], H2, t2, e2) or yellow > 60 or red > 25 or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', txt2): tally['answer may be visible'] += 1; continue
+        if MARKUP.search(txt2): tally['forum markup inside'] += 1; continue
+        # join: the next page's part under this one, with a faint line where the page turns
+        gap = int(10 * SCALE); jw = max(img.width, img2.width)
+        joined = Image.new('RGB', (jw, img.height + gap + img2.height), 'white')
+        joined.paste(img, (0, 0)); joined.paste(img2, (0, img.height + gap))
+        ImageDraw.Draw(joined).line((0, img.height + gap // 2, jw, img.height + gap // 2), fill=(228, 228, 228), width=1)
+        img = joined
     # trim blank sides by ink
     bb = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
     lx, rx = max(0, bb[0] - 24), min(img.width, bb[2] + 24)
@@ -441,27 +513,28 @@ for pid, pdf, page, no in jobs:
     if not trow and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
     limit_y = nxt[0][0] if nxt else (end if trow else H)
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
-    if mine_lines and top + img.height / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
+    if mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
-    if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end): tally['figure mentioned, none inside'] += 1; continue
+    if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
     # and a picture that ends at the page foot must not stop mid-sentence (a table row carried onto the next page)
-    pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + img.height / SCALE + 1), key=lambda l: l[1])
+    pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + h1 / SCALE + 1), key=lambda l: l[1])
     rest = [l[4].strip() for l in pic[1:] if l[1] > own + 2]
     if any(HEAD.search(t) for t in rest): tally['section heading inside'] += 1; continue
     if any(MARKUP.search(l[4]) for l in pic): tally['forum markup inside'] += 1; continue
     if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
-    _bot = top + img.height / SCALE
+    _bot = top + h1 / SCALE
     if any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
-    if not nxt:
+    if not nxt and not cont:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''
         if pic and pic[-1][3] > H * 0.85 and not re.match(r'\(?[A-Ea-e]\)', last_t) and len(re.findall(r'[A-Za-z]{2,}', last_t)) >= 6 and not re.search(r'[.?!:;)\]]\s*$', last_t): tally['ends mid-sentence'] += 1; continue
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
     if dry: img.save(os.path.join(DRY_OUT, name), 'WEBP', quality=72, method=6)
     else: img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
-    result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + img.height / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
+    result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
+    if cont: result[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
     tally['cropped'] += 1
 
 for d in docs.values(): d.close()

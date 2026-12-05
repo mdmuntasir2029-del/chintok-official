@@ -58,3 +58,4 @@ BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P06	starts with the end of
 BdMO_2023_Regional-RegionUnlabelled04_Primary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
 BdMO_2023_Regional-RegionUnlabelled05_Primary_P02	starts with the end of problem 1 (merged text lines, 2026-12-04)
 BdMO_2023_Regional-RegionUnlabelled19_Junior_P01	last lines cut off (merged text lines, 2026-12-04)
+BdPhO_2018_Regional-Set2_C_P08	holds the next problem's title and opening ("Efficiency of a Fan")

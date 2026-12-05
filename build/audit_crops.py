@@ -20,14 +20,16 @@ for k, v in c.items():
         if k not in reviewed and coloured('../site/crops/' + v['f']): bad.append((k, 'coloured marks in picture'))
         continue
     method['page text and colour inside the cut'] += 1
-    d = docs.setdefault(v['pdf'], pdfium.PdfDocument(v['pdf'])); pg = d[v['p'] - 1]; W, H = pg.get_size(); tp = pg.get_textpage()
-    x0, y0, x1, y1 = v['box']; t = tp.get_text_bounded(left=0, right=W, top=H - y0, bottom=H - y1)
-    if re.search(r'(?i)\bans\w*\s*[:.=\-]+\s*\(?[a-e1-5]\b', t): bad.append((k, 'answer text'))
-    R, G, B, A = (ctypes.c_uint() for _ in range(4))
-    for i in range(tp.count_chars()):
-        l, b, r, tt = tp.get_charbox(i)
-        if r > l and y0 <= H - tt and H - b <= y1 and pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: bad.append((k, 'coloured text')); break
-    tp.close()
+    d = docs.setdefault(v['pdf'], pdfium.PdfDocument(v['pdf']))
+    for p, box in [(v['p'], v['box'])] + ([(v['p2'], v['box2'])] if 'p2' in v else []):   # a joined picture's part on the next page too
+        pg = d[p - 1]; W, H = pg.get_size(); tp = pg.get_textpage()
+        x0, y0, x1, y1 = box; t = tp.get_text_bounded(left=0, right=W, top=H - y0, bottom=H - y1)
+        if re.search(r'(?i)\bans\w*\s*[:.=\-]+\s*\(?[a-e1-5]\b', t): bad.append((k, 'answer text'))
+        R, G, B, A = (ctypes.c_uint() for _ in range(4))
+        for i in range(tp.count_chars()):
+            l, b, r, tt = tp.get_charbox(i)
+            if r > l and y0 <= H - tt and H - b <= y1 and pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: bad.append((k, 'coloured text')); break
+        tp.close()
 print(dict(method)); print('audited', len(c), 'problems:', len(bad), bad[:8])
 print(Counter(k.split('_')[0] + (' national' if '_National' in k else ' other') for k in c))
 sys.exit(1 if bad else 0)

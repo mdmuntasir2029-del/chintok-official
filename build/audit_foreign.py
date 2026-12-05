@@ -61,13 +61,17 @@ for pid, c in sorted(crops.items()):
     lines = [l for l in page_lines(doc(c['pdf'])[c['p'] - 1])[0] if l[1] >= top - 1 and l[3] <= bot + 1]
     lines.sort(key=lambda l: l[1])
     if not lines: continue
+    lines1 = list(lines)
+    if 'p2' in c:   # a joined picture: its part on the next page is checked line by line too
+        _, t2, _, b2 = c['box2']
+        lines += sorted((l for l in page_lines(doc(c['pdf'])[c['p2'] - 1])[0] if l[1] >= t2 - 1 and l[3] <= b2 + 1), key=lambda l: l[1])
     first_y = lines[0][3]
     own = {w.lower() for w in WORD.findall(texts.get(pid, ''))}
     hit = None
     for l in lines:
         t = l[4].strip()
         if MARKUP.search(t): hit = ('markup', t); break
-        if l is lines[0] or l[1] < first_y - 1: continue
+        if l is lines[0] or (l in lines1 and l[1] < first_y - 1): continue
         nn = NEXT.match(t)
         if nn and no is not None and int(nn.group(1).translate(BN)) == no + 1: hit = ('next number', t); break
         if HEAD.search(t): hit = ('heading', t); break
