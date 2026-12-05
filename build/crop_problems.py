@@ -149,6 +149,18 @@ def number_glyph_top(pg, H, line):
         if ch and (ch.isdigit() or '০' <= ch <= '৯') and (best is None or H - t < best[0]): best = (H - t, H - b)
     tp.close(); return best
 
+def rule_above(pg, H, y, reach=14):
+    """y of the lowest table rule (one unbroken stroke over a third of the page width) within `reach` pt above y, or None."""
+    y0 = max(0, y - reach)
+    im = pg.render(scale=SCALE, crop=(0, H - (y + 1), 0, y0)).to_pil().convert('L')
+    w, h = im.size; px = im.tobytes(); hit = None
+    for r in range(h):
+        best = run = 0
+        for v in px[r * w:(r + 1) * w]:
+            run = run + 1 if v < 200 else 0; best = max(best, run)
+        if best > 0.35 * w: hit = r
+    return None if hit is None else y0 + hit / SCALE
+
 def letters_below(pg, H, start, limit, bottom):
     """Letter glyphs of a problem (from its start down to the next number at `limit`) that lie below the cut."""
     tp = pg.get_textpage(); n = 0
@@ -435,7 +447,7 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    trow = None; cont = None; ruled_top = False; _merged_pg = False
+    trow = None; cont = None; ruled_top = False; _merged_pg = False; _ruled_end = None
     if not mine:
         # numbers not readable as text, outside tables: the unreadable number whose text holds this problem's own English
         # words, and no other problem's, is its number
@@ -500,6 +512,10 @@ for pid, pdf, page, no in jobs:
                 ny0 = _g2[0] - 4; nmid = ny0 + 6
             above = [l[3] for l in lines if l[1] >= start - 1 and l[1] < ny0 - 1]
             end = max(ny0 - 1, min(max(above, default=ny0) + 4, nmid))
+            # a table: the next row's top rule, just above its number, is where this problem ends (the next row's text
+            # can start a little above its number, so the number's line is no border there)
+            _rb = rule_above(doc(pdf)[page - 1], H, ny0 + 2)
+            if _rb is not None and _rb > start + 10: end = _rb - 0.5; _ruled_end = _rb
         else:
             later = [m for m in ms if m[0] > own + 4 and m[1] != no and same_kind(lines, mine[0], m)]
             if later: tally['another number follows'] += 1; continue
@@ -541,6 +557,9 @@ for pid, pdf, page, no in jobs:
                     cont = {'nl': nl, 'W2': W2, 'H2': H2, 'body': body, 'fm': first_marker, 'rows2': rows2}
             if content_end(lines, H, start) is None: tally['no content'] += 1; continue
             end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
+            # text printed lower than that (options near the page foot) still belongs to the problem, footers excepted
+            _low = [l[3] for l in lines if l[1] > start + 4 and l[1] < H - 12 and not is_footer(l, H)]
+            if _low and max(_low) + 2 > end: end = min(H - 6, max(_low) + 2)
             # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
             foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
             if foot: end = min(end, min(foot) - 2)
@@ -584,9 +603,12 @@ for pid, pdf, page, no in jobs:
         img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - hi, W - x1, top)).to_pil().convert('RGB')
         g = img.convert('L'); gw, gh = g.size
         blank = blank_rows(g, max(1, int((lo - top) * SCALE)))
+        if _ruled_end is not None and (_ruled_end - top) * SCALE < gh:
+            # a table row: its bottom border is the next row's rule (text can run right down to it, leaving no blank row)
+            blank = [int((_ruled_end - top) * SCALE)]
         if not blank: tally['no blank row to cut along'] += 1; continue
         # prefer a row with no ink at all beside the table's rules: the tip of the next number ("9") must not show
-        strict = blank_rows(g, max(1, int((lo - top) * SCALE)), rules=True, limit=0)
+        strict = blank_rows(g, max(1, int((lo - top) * SCALE)), rules=True, limit=0) if _ruled_end is None else blank
         img = img.crop((0, 0, gw, min(strict or blank, key=lambda y: abs(y - (ny0 - top) * SCALE)) + 1))
     # trim blank space at the bottom (keeps figures, which are not text)
     ink = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
@@ -686,11 +708,15 @@ for pid, pdf, page, no in jobs:
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
     if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
     limit_y = (ny0 if nxt else (end if trow else H)) if _merged_pg else (nxt[0][0] if nxt else (end if trow else H))
+    if _ruled_end is not None: limit_y = min(limit_y, _ruled_end)   # nothing below the next row's rule is this problem's
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
-    if _merged_pg and mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
+    if mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
         # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
         if letters_below(doc(pdf)[page - 1], H, start, limit_y, top + h1 / SCALE): tally['own line cut off'] += 1; continue
-    elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
+    elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4:
+        _lo = max(mine_lines, key=lambda l: l[3])
+        tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1), lost_line=[round(_lo[1], 1), round(_lo[3], 1), _lo[4][:60]], limit=round(limit_y, 1))
+        tally['own line cut off'] += 1; continue
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
     if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
