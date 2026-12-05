@@ -214,13 +214,13 @@ def dark_in_row(g, y, skip=()):
     w = g.size[0]; row = g.tobytes()[y * w:(y + 1) * w]
     return sum(1 for x, v in enumerate(row) if v < 170 and x not in skip)
 
-def blank_rows(g, a=0, b=None, rules=False):
+def blank_rows(g, a=0, b=None, rules=False, limit=8):
     """Rows of a greyscale image with at most 8 dark pixels: blank apart from thin vertical rules (boxed papers).
     rules=True ignores the columns of a table's vertical rules altogether (they run through every row of a table)."""
     w, h = g.size; b = h if b is None else min(b, h); out = []
     skip = rule_cols(g) if rules else ()
     for y in range(max(0, a), b):
-        if (dark_in_row(g, y, skip) if rules else sum(g.crop((0, y, w, y + 1)).histogram()[:170])) <= 8: out.append(y)
+        if (dark_in_row(g, y, skip) if rules else sum(g.crop((0, y, w, y + 1)).histogram()[:170])) <= limit: out.append(y)
     return out
 
 
@@ -317,7 +317,7 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    trow = None; cont = None
+    trow = None; cont = None; ruled_top = False
     if not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
@@ -398,9 +398,21 @@ for pid, pdf, page, no in jobs:
         prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
         top = max(start - 6, (max(prev) + 0.5) if prev else 0)
         tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1))
+        # a table row: its top rule lies just above the number. The picture then starts at that rule, as a border
+        _y0 = max(0, start - 14)
+        _rs = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (start + 1), 0, _y0)).to_pil().convert('L')
+        _rw, _rh = _rs.size; _rp = _rs.tobytes()
+        def _run(y):
+            best = run = 0
+            for v in _rp[y * _rw:(y + 1) * _rw]:
+                run = run + 1 if v < 200 else 0; best = max(best, run)
+            return best
+        _rules = [y for y in range(_rh) if _run(y) > 0.35 * _rw]
+        if _rules:
+            top = _y0 + _rules[-1] / SCALE - 0.6; ruled_top = True; tally.ctx['ruled'] = round(top, 1)
         # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
         _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
-        _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 else False
+        _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 and not ruled_top else False
         if _top_ink:
             floor_y = (max(prev) + 0.5) if prev else 0
             cand = [y for y in blank_rows(_t, rules=True) if (max(0, top - 12) + y / SCALE) >= floor_y]
@@ -420,7 +432,9 @@ for pid, pdf, page, no in jobs:
         g = img.convert('L'); gw, gh = g.size
         blank = blank_rows(g, max(1, int((lo - top) * SCALE)))
         if not blank: tally['no blank row to cut along'] += 1; continue
-        img = img.crop((0, 0, gw, min(blank, key=lambda y: abs(y - (ny0 - top) * SCALE)) + 1))
+        # prefer a row with no ink at all beside the table's rules: the tip of the next number ("9") must not show
+        strict = blank_rows(g, max(1, int((lo - top) * SCALE)), rules=True, limit=0)
+        img = img.crop((0, 0, gw, min(strict or blank, key=lambda y: abs(y - (ny0 - top) * SCALE)) + 1))
     # trim blank space at the bottom (keeps figures, which are not text)
     ink = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
     if not ink: tally['blank'] += 1; continue
@@ -431,7 +445,7 @@ for pid, pdf, page, no in jobs:
     if len(_rows) > 4:
         _band = [y for y in _rows if y >= _rows[-1] - 3]
         _above = [y for y in _rows if y < _band[0]]
-        if _above and _band[0] - _above[-1] > 30 and all(sum(1 for v in _px[y * _w:(y + 1) * _w] if v < 200) > 0.6 * _w for y in _band):
+        if _above and _band[0] - _above[-1] > 16 and all(sum(1 for v in _px[y * _w:(y + 1) * _w] if v < 200) > 0.6 * _w for y in _band):
             img = img.crop((0, 0, _w, min(_h, _above[-1] + 14)))
     # a table whose last column is narrow is an answer column (headed "উত্তর"/"Answer", sometimes in an old font
     # that can't be read): the picture stops at that column's left rule. A readable heading with no rule = no picture.
@@ -510,7 +524,7 @@ for pid, pdf, page, no in jobs:
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
-    if not trow and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
+    if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
     limit_y = nxt[0][0] if nxt else (end if trow else H)
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
     if mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue

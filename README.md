@@ -183,7 +183,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-05):** 5,920 pictures, 51.3% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, the sharper next-page test (below) added 79, ignoring page footers when looking for problem numbers added 284, and joining problems that run onto the next page, plus reading a "Problem 5" heading that stands alone on its line (the BdMO 2026 regional papers), added 288.
+**Current state (2026-12-05):** 6,357 pictures, 55.1% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, the sharper next-page test (below) added 79, ignoring page footers when looking for problem numbers added 284, and joining problems that run onto the next page, plus reading a "Problem 5" heading that stands alone on its line (the BdMO 2026 regional papers), added 288, and starting table-row problems at their row's top rule added 437.
 
 **How `crop_problems.py` cuts a picture:**
 - It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style. Since 2026-12-05 footer lines are never taken for numbers: many regional papers print the date and venue at the foot, starting with the day ("12 January 2017, ..." in Bangla), which used to read as problem 12 and block the problem above it. A labelled number may stand alone on its line ("Problem 5"), and a decimal such as "1.3m/s" is never a number.
@@ -198,6 +198,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
   - the problem's row is the only one holding its own English phrases;
   - the cut takes the row with both its rules;
   - the row is skipped if its number cell is empty (it carries on from an earlier row or page), if another problem's phrases are inside, or if it is the page's last row and the next page starts with an unnumbered row.
+- **A problem in a table row** (since 2026-12-05): when a rule (one unbroken stroke over a third of the page width) lies within 14 pt above the number, the picture starts at that rule, as the row's top border, instead of looking for a blank row above (there is none between rows). The bottom cut prefers a row with no ink at all apart from the table's vertical rules, so the tip of the next row's number never shows.
 - A narrow last table column is treated as an answer column and cut off, unless it holds a figure.
 
 **When it makes no picture** (the problem keeps its "Open paper" link):
