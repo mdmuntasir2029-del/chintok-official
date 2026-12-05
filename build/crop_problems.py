@@ -65,19 +65,22 @@ jobs = []; tally0 = Counter(); siblings = {}
 _rj = os.path.join(HERE, 'crops_rejected.txt')
 rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else set()
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
+rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
+cand_rows = []
 for o in ['BdMO', 'BdPhO']:
     for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
-        siblings.setdefault(f'{ROOT}/{o}/{r["source_file"]}', []).append(r['problem_id'])
+        _pdf = f'{ROOT}/{o}/{r["source_file"]}'
+        siblings.setdefault(_pdf, []).append(r['problem_id'])
+        _pg = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
+        rows_by_file.setdefault(_pdf, []).append([r['problem_id'], int(r['problem_no']) if r['problem_no'].isdigit() else None, _pg])
         if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
         if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): tally0['answers in file'] += 1; continue
         if scope == 'national' and not r['round'].startswith('National'): continue
         if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: continue   # forum transcriptions show raw markup
         if scope == 'new' and r['problem_id'] in existing: continue
         if r['problem_id'] in rejected: tally0['rejected by a person'] += 1; continue
-        page = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
-        if not page: continue
-        jobs.append((r['problem_id'], f'{ROOT}/{o}/{r["source_file"]}', page, int(r['problem_no'])))
-if limit: jobs = jobs[:limit]
+        cand_rows.append((r['problem_id'], _pdf, _pg, int(r['problem_no'])))
+
 
 docs, lines_cache = {}, {}
 def doc(pdf):
@@ -278,6 +281,7 @@ HEAD = re.compile(r'^\s*(Part|Section|Group)\s*[-:]?\s*([A-H]|[0-9]{1,2}|I{1,3}|
 MARKUP = re.compile(r'\\[A-Za-z]{2,}|\$\$|\[(?:math|tex)\]', re.I)      # forum transcriptions (\BAD, $$); not the cent sign, old fonts use it
 ROWNO = re.compile(r'^\s*([\u09e6-\u09ef]{1,2})(?:\s|[.)\u0964]|$)')   # a table row's bare Bangla number (a bare ASCII digit is usually a denominator)
 # solution copies that print a marking key such as "(Ans) (MEDIUM, EM)" (BdPhO 2018 regional sets; found by tag check 01)
+BNCH = re.compile('(?:[ঀ-৿][^ঀ-৿]{0,2}){3}')   # Unicode Bangla text (some files put marks between letters)
 SOLN = re.compile(r'\(Ans\)|\((?:EASY|MEDIUM|HARD)\s*[,)]')
 ans_cache = {}
 def has_answers(pdf):
@@ -300,6 +304,74 @@ def coloured_text(page, H, top, end):
         if pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A_) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: n += 1
     tp.close(); return n
 
+# page finder (since 2026-12-05): a problem whose page is unknown is looked for by its printed number. The page must lie
+# between the pages of the problems listed before and after it in the same file (the archive keeps the paper's order),
+# and inside that window the number must stand on exactly one page; otherwise the problem keeps no page.
+guessed = {}
+def _marker_pages(pdf):
+    out = {}
+    try: n = len(doc(pdf))
+    except Exception: return out, 0
+    for q in range(1, n + 1):
+        ls, (w, h) = lines_of(pdf, q)
+        for m in markers(ls, h):
+            if m[1] is not None: out.setdefault(m[1], set()).add(q)
+    return out, n
+_need = {pdf for pid, pdf, pg, no in cand_rows if not pg}
+for pdf in _need:
+    mp, npages = _marker_pages(pdf)
+    if not npages: continue
+    # pages must not go down along the archive's order of the file. Of all such page choices, the best ones place the
+    # most problems (a known page weighs far more than a found one). A problem gets a page only when every best choice
+    # gives it that same page; a page that would push its neighbours out of order is never taken.
+    rows = rows_by_file[pdf]; n = len(rows); P = npages + 1
+    cands = [({r[2]} if r[2] else (set(mp.get(r[1], ())) if r[1] is not None else set())) for r in rows]
+    w = [1000 if r[2] else 1 for r in rows]
+    NEG = -10 ** 9
+    f = [[NEG] * P for _ in range(n)]; M = [0] * P
+    for i in range(n):
+        pm = 0; pref = [0] * P
+        for q in range(P): pm = max(pm, M[q]); pref[q] = pm
+        for q in cands[i]:
+            if 1 <= q < P: f[i][q] = w[i] + pref[q]
+        for q in cands[i]:
+            if 1 <= q < P: M[q] = max(M[q], f[i][q])
+    b = [[NEG] * P for _ in range(n)]; M = [0] * P
+    for i in range(n - 1, -1, -1):
+        sm = 0; suf = [0] * P
+        for q in range(P - 1, -1, -1): sm = max(sm, M[q]); suf[q] = sm
+        for q in cands[i]:
+            if 1 <= q < P: b[i][q] = w[i] + suf[q]
+        for q in cands[i]:
+            if 1 <= q < P: M[q] = max(M[q], b[i][q])
+    T = max((max(r) for r in f), default=0)
+    # PF[i][q]: best chain over rows before i ending on a page <= q; SB[i][q]: best over rows after i starting on a page >= q
+    PF = [[0] * P for _ in range(n + 1)]
+    for i in range(n):
+        PF[i + 1] = PF[i][:]
+        for q in cands[i]:
+            if 1 <= q < P:
+                for q2 in range(q, P): PF[i + 1][q2] = max(PF[i + 1][q2], f[i][q])
+    SB = [[0] * (P + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        SB[i] = SB[i + 1][:]
+        for q in cands[i]:
+            if 1 <= q < P:
+                for q2 in range(1, q + 1): SB[i][q2] = max(SB[i][q2], b[i][q])
+    for i, (pid, no, pg) in enumerate(rows):
+        if pg or no is None: continue
+        best = [q for q in cands[i] if 1 <= q < P and f[i][q] + b[i][q] - w[i] == T]
+        if len(best) != 1: continue
+        # placed in some best choice; it must be placed in every one: leaving it out has to cost the best total
+        without = max(PF[i][q] + SB[i + 1][q] for q in range(1, P)) if P > 1 else 0
+        if without < T:
+            rows[i][2] = best[0]; guessed[pid] = best[0]
+for pid, pdf, pg, no in cand_rows:
+    page = pg or guessed.get(pid)
+    if not page: tally0['page unknown'] += 1; continue
+    if pid in guessed: tally0['page found by number'] += 1
+    jobs.append((pid, pdf, page, no))
+if limit: jobs = jobs[:limit]
 os.makedirs(OUT, exist_ok=True)
 class Tally(Counter):
     """A Counter that also remembers, per problem, the last reason it was counted for."""
@@ -341,6 +413,11 @@ for pid, pdf, page, no in jobs:
         _ol = lines[mine[0][2]]
         if _ol[3] - _ol[1] > 40: tally['own line merged with others'] += 1; continue   # extraction ran several rows into one line: the start can't be trusted
         start = own
+        # bilingual rows (BdMO 2021): the Bangla version sits above the number's line, the English beside it.
+        # The problem then starts above its number, which this cutter does not handle: fail rather than cut half of it
+        _abv = [l for l in lines if l[3] <= own + 1 and l[1] < own - 2 and own - l[3] < 14]
+        if _abv and not BNCH.search(_ol[4]) and BNCH.search(max(_abv, key=lambda l: l[3])[4]) and not any(m[0] < own - 2 and m[0] >= max(_abv, key=lambda l: l[3])[1] - 1 for m in ms):
+            tally['Bangla version above the number'] += 1; continue
         # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
         before = [m for m in ms if m[0] < own - 1]
         if before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
@@ -410,6 +487,9 @@ for pid, pdf, page, no in jobs:
         _rules = [y for y in range(_rh) if _run(y) > 0.35 * _rw]
         if _rules:
             top = _y0 + _rules[-1] / SCALE - 0.6; ruled_top = True; tally.ctx['ruled'] = round(top, 1)
+        # a bare number alone on its line, text just above and no rule between: the number is centred in a row
+        # that begins above it (BdMO 2021 bilingual rows). Under a rule, the text above is the previous row's
+        elif _abv and re.fullmatch(r'\s*[0-9০-৯]{1,2}\s*', _ol[4]): tally['number centred in its row'] += 1; continue
         # if ink touches the top, step up to the nearest blank row, staying below the previous problem's text
         _t = doc(pdf)[page - 1].render(scale=SCALE, crop=(0, H - (top + 3), 0, max(0, top - 12))).to_pil().convert('L')
         _top_ink = sum(_t.crop((0, _t.height - int(3 * SCALE), _t.width, _t.height - int(3 * SCALE) + 2)).histogram()[:170]) > 8 if _t.height > 8 and not ruled_top else False
@@ -490,6 +570,8 @@ for pid, pdf, page, no in jobs:
         else:
             t2 = max(b0 - 6, max((l[3] + 0.5 for l in nl2 if l[3] <= b0 + 1 and l[1] < b0 - 2), default=0))
             stops = [l[1] for l in nl2 if l[1] > body[-1][1] + 1 and (is_footer(l, H2) or LEAD_SKIP.search(l[4]) or HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35))]
+            # an answer line or the rough-sheet label ends the problem, even where the skipped boilerplate ran past it
+            stops += [l[1] for l in nl2 if l[1] > body[0][1] + 1 and (LEAD_SKIP.search(l[4]) or re.match(r'\s*Rough\s+Sheet\s*$', l[4], re.I))]
             e2 = min([H2 * 0.93] + stops + ([fm] if fm is not None else [])) - 1
         tally.ctx.update(p2=p2, top2=round(t2, 1), end2=round(e2, 1))
         if not 10 <= e2 - t2 <= 700: tally['continuation: implausible size'] += 1; continue
@@ -537,6 +619,8 @@ for pid, pdf, page, no in jobs:
     if any(HEAD.search(t) for t in rest): tally['section heading inside'] += 1; continue
     if any(MARKUP.search(l[4]) for l in pic): tally['forum markup inside'] += 1; continue
     if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
+    # a bare margin number before a capitalised word ("4 The distance ...", scanned BdPhO 2023 papers) is the next problem
+    if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
     _bot = top + h1 / SCALE
     if any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue

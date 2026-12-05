@@ -183,7 +183,7 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 
 ## 9. Problem pictures (crops)
 
-**Current state (2026-12-05):** 6,357 pictures, 55.1% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, the sharper next-page test (below) added 79, ignoring page footers when looking for problem numbers added 284, and joining problems that run onto the next page, plus reading a "Problem 5" heading that stands alone on its line (the BdMO 2026 regional papers), added 288, and starting table-row problems at their row's top rule added 437.
+**Current state (2026-12-05):** 7,205 pictures, 62.5% of the 11,535 problems. Earlier runs added the BdMO and BdPhO nationals, most BdPhO papers and the BdMO regionals, plus 843 clean crops handed over from the archive's own pipeline. On 2026-12-05 the table-rule fix (below) added 182 problems that sit in table rows, table-row matching added 540, mostly from the 2012 regional papers, the sharper next-page test (below) added 79, ignoring page footers when looking for problem numbers added 284, and joining problems that run onto the next page, plus reading a "Problem 5" heading that stands alone on its line (the BdMO 2026 regional papers), added 288, and starting table-row problems at their row's top rule added 437. The page finder (below) then added 849 problems whose page the archive doesn't record.
 
 **How `crop_problems.py` cuts a picture:**
 - It finds the line that starts with the problem's printed number and the next number below it, at the left margin, in the same numbering style. Since 2026-12-05 footer lines are never taken for numbers: many regional papers print the date and venue at the foot, starting with the day ("12 January 2017, ..." in Bangla), which used to read as problem 12 and block the problem above it. A labelled number may stand alone on its line ("Problem 5"), and a decimal such as "1.3m/s" is never a number.
@@ -200,6 +200,8 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
   - the row is skipped if its number cell is empty (it carries on from an earlier row or page), if another problem's phrases are inside, or if it is the page's last row and the next page starts with an unnumbered row.
 - **A problem in a table row** (since 2026-12-05): when a rule (one unbroken stroke over a third of the page width) lies within 14 pt above the number, the picture starts at that rule, as the row's top border, instead of looking for a blank row above (there is none between rows). The bottom cut prefers a row with no ink at all apart from the table's vertical rules, so the tip of the next row's number never shows.
 - A narrow last table column is treated as an answer column and cut off, unless it holds a figure.
+- **The page finder** (since 2026-12-05), for problems whose page the archive doesn't record: in each file the archive lists problems in paper order, so their pages can only go up. The finder lists the pages where each missing problem's number is printed as a problem number. It then picks the order-keeping chain of pages that agrees with every recorded page and places as many problems as possible. A page is taken only if it is the single best one for that problem and the best chain gets worse without it; otherwise the problem stays without a page. The cut itself then runs as usual. In a sample of the new pictures, the archive's own text matched what the pictures show, including the 2006 divisional files that hold all categories.
+- **A second part that ends at an answer line** (since 2026-12-05): a joined problem's next-page part stops at an "Answer:" line or a "Rough Sheet" label, so it never takes the empty answer space.
 
 **When it makes no picture** (the problem keeps its "Open paper" link):
 - the paper is scanned (no text layer), or a number can't be found;
@@ -213,6 +215,8 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 - since 2026-12-04, any of these is inside: a section heading ("Part B", "Long Questions"), forum markup, the next table row's Bangla number;
 - since 2026-12-04, a picture at the page foot ends mid-sentence;
 - since 2026-12-05, another problem's number is anywhere inside, or the problem's own number line is over 40 pt tall (the PDF's text runs several rows into one line, as in many 2022-23 regional papers, so the start can't be trusted);
+- since 2026-12-05, the problem's start is above its number: Bangla lines sit just above the number's line with nothing between, or a bare number stands alone with text just above and no rule between (the BdMO 2021 bilingual papers print the Bangla first and centre the number in the row);
+- since 2026-12-05, a line inside starts with the next problem's bare number and a word ("4 The distance …", the scanned BdPhO 2023 regional papers);
 - the problem is listed in `build/crops_rejected.txt`.
 
 **Checks after each run:**
@@ -230,6 +234,10 @@ A static site: plain HTML, CSS and JavaScript, no server code, no build tools. V
 - problems that need a setup printed before them.
 
 **Taken down on 2026-12-05:** 14 more pictures from the 2022-23 regional papers, where merged text lines had pulled in the end of the previous problem or cut off a last line. All 22 site pictures with that pattern were looked at on their pages; the other 8 were fine.
+
+**Taken down on 2026-12-05 (second run):** BdMO 2021 Regional Higher Secondary problem 6, an earlier picture that also held the next problem's Bangla; the other 11 pictures from those 2021 files were looked at line by line and are fine (two show only the English version). Four new cuts were rejected by hand: three from the 2021 bilingual papers whose number sits beside a figure, and BdPhO 2023 Regional Set 1 Cat-A problem 7, which also held problem 8.
+
+**Where the 11,535 problems stand (2026-12-05):** 7,205 with a picture; 1,861 the cutter tried and failed (largest groups: answer may be visible 310, number line merged with other lines 305, number not found 200, own line cut off 160, figure mentioned but none inside 125, file prints answers 123); 1,623 whose page is still unknown (the number is on several pages with no clear order, not found, or the paper is scanned); 80 in files with printed answers; 64 rejected by hand; 702 not attempted: 482 without a plain problem number, 150 the archive marks unreadable, 70 forum transcriptions (they show raw markup).
 
 **Why problems still have no picture:** `crop_problems.py` writes `build/crop_fails.json` (not in git): the reason for each problem it couldn't cut, with the file, page and cut position. `python crop_problems.py new --dry` is a trial run: pictures go to `dry_crops/` (not in git) and nothing on the site changes.
 
