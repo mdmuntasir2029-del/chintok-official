@@ -132,6 +132,17 @@ def same_kind(lines, a, b):
     return sa == sb and abs(la[0] - lb[0]) <= 8
 
 FIG = re.compile(r'figure|diagram|picture|graph|shown|drawing|sketch|image|circuit|চিত্র|িচত|ছবি|ছিব|wPÎ|Qwe', re.I)
+def number_glyph_top(pg, H, line):
+    """Top and bottom of the first digit at the start of an extracted line, from the glyph boxes (None if not found).
+    A line the PDF ran together with the rows below it is tall; its first digit still shows where the problem starts."""
+    tp = pg.get_textpage(); x0, y0, y1 = line[0], line[1], line[3]; best = None
+    for i in range(tp.count_chars()):
+        l, b, r, t = tp.get_charbox(i)
+        if r <= l or abs(l - x0) > 4 or not (y0 - 1 <= H - t <= y1): continue
+        ch = tp.get_text_range(i, 1)
+        if ch and (ch.isdigit() or '০' <= ch <= '৯') and (best is None or H - t < best[0]): best = (H - t, H - b)
+    tp.close(); return best
+
 def has_drawing(pg, H, top, end):
     for ob in pg.get_objects(max_depth=4):
         if ob.type not in (2, 3): continue
@@ -304,6 +315,24 @@ def coloured_text(page, H, top, end):
         if pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A_) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: n += 1
     tp.close(); return n
 
+OPTION = re.compile(r'(^|\s)\(?[A-Ea-e]\)|\([A-E]\)')
+def blue_stem_only(page, H, top, end, lines):
+    """True if every coloured character inside the cut is blue and none is on an option line. The 2006 divisional
+    papers print numbers and maths in blue throughout the question; a marked answer is a coloured option
+    (red, green or highlighted), so any colour on an option line, or any colour but blue, still counts."""
+    import ctypes
+    tp = page.get_textpage(); R, G, B, A_ = (ctypes.c_uint() for _ in range(4)); ok = True; seen = 0
+    opt = [(l[1], l[3]) for l in lines if top - 1 <= l[1] and l[3] <= end + 1 and OPTION.search(l[4])]
+    for i in range(tp.count_chars()):
+        l, b, r, t = tp.get_charbox(i)
+        if r <= l or not (top - 2 <= H - t and H - b <= end + 2): continue
+        if not pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A_): continue
+        rv, gv, bv = R.value, G.value, B.value
+        if max(rv, gv, bv) - min(rv, gv, bv) <= 70: continue
+        seen += 1; ym = H - (t + b) / 2
+        if not (bv - max(rv, gv) > 60) or any(y0 - 1 <= ym <= y1 + 1 for y0, y1 in opt): ok = False; break
+    tp.close(); return ok and seen > 0
+
 # page finder (since 2026-12-05): a problem whose page is unknown is looked for by its printed number. The page must lie
 # between the pages of the problems listed before and after it in the same file (the archive keeps the paper's order),
 # and inside that window the number must stand on exactly one page; otherwise the problem keeps no page.
@@ -411,7 +440,13 @@ for pid, pdf, page, no in jobs:
     else:
         own = mine[0][0]
         _ol = lines[mine[0][2]]
-        if _ol[3] - _ol[1] > 40: tally['own line merged with others'] += 1; continue   # extraction ran several rows into one line: the start can't be trusted
+        if _ol[3] - _ol[1] > 40:
+            # extraction ran several rows into one line (2022-23 papers), and its top can sit above the number, on the
+            # previous problem's last line. The number's own glyph box shows where the problem starts
+            _ng = number_glyph_top(doc(pdf)[page - 1], H, _ol)
+            tally.ctx['glyph'] = _ng and round(_ng[0], 1)
+            if not _ng: tally['own line merged with others'] += 1; continue
+            own = _ng[0] - 4          # the glyph box is tight; a text line's top sits a few points above it
         start = own
         # bilingual rows (BdMO 2021): the Bangla version sits above the number's line, the English beside it.
         # The problem then starts above its number, which this cutter does not handle: fail rather than cut half of it
@@ -429,6 +464,10 @@ for pid, pdf, page, no in jobs:
         if nxt:
             # up to the next number's line (figures included); text that dips lower may go to its middle, no further
             ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
+            if nl_[3] - nl_[1] > 40:      # the next number's line is merged too: its own glyph marks where this problem ends
+                _g2 = number_glyph_top(doc(pdf)[page - 1], H, nl_)
+                if not _g2: tally['own line merged with others'] += 1; continue
+                ny0 = _g2[0] - 4; nmid = ny0 + 6
             above = [l[3] for l in lines if l[1] >= start - 1 and l[1] < ny0 - 1]
             end = max(ny0 - 1, min(max(above, default=ny0) + 4, nmid))
         else:
@@ -559,7 +598,12 @@ for pid, pdf, page, no in jobs:
         r_, g_, b_ = pxs[i], pxs[i + 1], pxs[i + 2]
         if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
         elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
-    if coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE)) or yellow > 60 or red > 25 or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)):
+    _ct = coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE))
+    _ans = bool(re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
+    if _ct and not (yellow > 60 or red > 25 or _ans) and blue_stem_only(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE), lines):
+        _ct = 0; tally.ctx['blue_stem'] = True   # blue numbers and maths in the question, not a marked option
+    if _ct or yellow > 60 or red > 25 or _ans:
+        tally.ctx.update(coloured_chars=_ct, yellow=yellow, red=red, ans_text=_ans)
         tally['answer may be visible'] += 1; continue
     h1 = img.height                      # this page's part, in pixels (the next page's part may be joined below)
     if cont:

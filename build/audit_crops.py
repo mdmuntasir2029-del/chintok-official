@@ -28,7 +28,12 @@ for k, v in c.items():
         R, G, B, A = (ctypes.c_uint() for _ in range(4))
         for i in range(tp.count_chars()):
             l, b, r, tt = tp.get_charbox(i)
-            if r > l and y0 <= H - tt and H - b <= y1 and pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70: bad.append((k, 'coloured text')); break
+            if r > l and y0 <= H - tt and H - b <= y1 and pdfium.raw.FPDFText_GetFillColor(tp.raw, i, R, G, B, A) and max(R.value, G.value, B.value) - min(R.value, G.value, B.value) > 70:
+                # blue numbers and maths in the question (the 2006 divisional papers) are allowed; any other colour,
+                # or blue on an option line ("(A)", "b)"), may mark the answer
+                row = tp.get_text_bounded(left=x0, right=x1, top=tt + 1, bottom=b - 1)
+                if B.value - max(R.value, G.value) > 60 and not re.search(r'(^|\s)\(?[A-Ea-e]\)|\([A-E]\)', row): continue
+                bad.append((k, 'coloured text')); break
         tp.close()
 print(dict(method)); print('audited', len(c), 'problems:', len(bad), bad[:8])
 print(Counter(k.split('_')[0] + (' national' if '_National' in k else ' other') for k in c))
