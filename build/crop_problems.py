@@ -103,6 +103,12 @@ def markers(lines, H):
     for i, (x0, y0, x1, y1, s) in enumerate(lines):
         if is_footer(lines[i], H): continue        # the footer's date ("১২ জানুয়ারি ২০১৭, venue") starts with a number too
         m = MARK.match(s)
+        if not m and x0 <= left + 6:
+            # "(3) ..." at the left margin (the 2014 national papers)
+            mp = re.match(r'^\(([0-9]{1,2})\)', s)
+            if mp: out.append((y0, int(mp.group(1)), i)); continue
+            # a number in a font that extracts as control characters ("\x01. ...", the 2012 national papers): number unknown
+            if re.match(r"^[\x01-\x1f]{1,3}\s*\.\s", s): out.append((y0, None, i)); continue
         if not m:
             # a Bangla label spelt another way: up to 10 characters, then a Bangla number and ":" or "."
             mb = re.match(r'^\S{1,10}\s*([০-৯]{1,2})\s*[:.।]', s)
@@ -164,6 +170,7 @@ def has_drawing(pg, H, top, end):
 def is_footer(l, H):
     """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
     if l[1] < H * 0.86: return False
+    if l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]): return True   # date and venue in an unreadable font, then the page number
     return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'20[0-2][0-9]|২০[০-২][০-৯]', l[4]) and l[1] > H * 0.88)
 
 head_cache = {}
@@ -430,6 +437,17 @@ for pid, pdf, page, no in jobs:
     mine = [m for m in ms if m[1] == no]
     trow = None; cont = None; ruled_top = False; _merged_pg = False
     if not mine:
+        # numbers not readable as text, outside tables: the unreadable number whose text holds this problem's own English
+        # words, and no other problem's, is its number
+        _ph = phrases(texts.get(pid, '')); _unk = [m for m in ms if m[1] is None]
+        if _ph and _unk:
+            def _seg(m):
+                ny = min([x[0] for x in ms if x[0] > m[0] + 4], default=H)
+                return letters(' '.join(l[4] for l in lines if m[0] - 1 <= l[1] < ny - 1))
+            _oth = {q for s_ in siblings.get(pdf, []) if s_ != pid for q in phrases(texts.get(s_, ''))} - set(_ph)
+            _hit = [m for m in _unk if any(q in _seg(m) for q in _ph)]
+            if len(_hit) == 1 and not any(q in _seg(_hit[0]) for q in _oth): mine = _hit; tally.ctx['by_words'] = True
+    if not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
         if not tb or not ph0: tally['number not found on page'] += 1; continue
@@ -466,7 +484,7 @@ for pid, pdf, page, no in jobs:
             tally['Bangla version above the number'] += 1; continue
         # a Bangla label with an unreadable number just above "Problem N" (nothing numbered between) is this problem's start
         before = [m for m in ms if m[0] < own - 1]
-        if before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
+        if mine[0][1] is not None and before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
         if page > 1 and start == own:                       # does the problem already begin on the page before?
             pl, (pw, pH) = lines_of(pdf, page - 1)
             if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 for m in markers(pl, pH)):
@@ -515,6 +533,9 @@ for pid, pdf, page, no in jobs:
                                 continue
                             cr.append(r)
                         if cr: rows2 = (cr[0][0] - 1.0, cr[-1][1] + 1.0)
+                if body and (first_marker is None or body[0][1] < first_marker - 4) and tb2 and not rows2:
+                    # the next page carries text over, but its table row could not be found: no join, so no picture
+                    tally['continues on next page'] += 1; continue
                 if body and (first_marker is None or body[0][1] < first_marker - 4) and not (tb2 and not rows2):
                     if first_marker is None and body[-1][3] > H2 * 0.8: tally['continues over two pages'] += 1; continue
                     cont = {'nl': nl, 'W2': W2, 'H2': H2, 'body': body, 'fm': first_marker, 'rows2': rows2}
@@ -523,7 +544,8 @@ for pid, pdf, page, no in jobs:
             # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
             foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
             if foot: end = min(end, min(foot) - 2)
-        prev = [l[3] for l in lines if l[3] <= start + 1 and l[1] < start - 2]
+        # lines above the start, including one that overlaps a tall number line by a few points (the previous problem's last line)
+        prev = [l[3] for l in lines if l[3] <= start + 8 and l[1] < start - 2]
         top = max(start - 6, (max(prev) + 0.5) if prev else 0)
         tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1))
         # a table row: its top rule lies just above the number. The picture then starts at that rule, as a border
@@ -689,6 +711,8 @@ for pid, pdf, page, no in jobs:
             g = number_glyph_top(doc(pdf)[page - 1], H, l); return g[0] - 4 if g else l[1]
         if any(m[1] not in (no, None) and top - 1 <= _ny(lines[m[2]]) <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and _ny(l) < own - 2 for l in pic): tally['another number inside'] += 1; continue
     elif any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
+    # a problem found by its words: no other unreadable number may sit inside its picture
+    if tally.ctx.get('by_words') and any(m[1] is None and m[0] > own + 2 and m[0] <= _bot - 2 for m in ms): tally['another number inside'] += 1; continue
     if not nxt and not cont:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''

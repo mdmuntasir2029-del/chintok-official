@@ -10578,6 +10578,27 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Bogra_HigherSecondary.pdf",
 "w": 759
 },
+"BdMO_2008_Divisional-Bogra_HigherSecondary_P05": {
+"box": [
+36,
+713,
+562,
+779
+],
+"box2": [
+36,
+190,
+562,
+206
+],
+"f": "BdMO_2008_Divisional-Bogra_HigherSecondary_P05.webp",
+"h": 185,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Bogra_HigherSecondary.pdf",
+"w": 1050
+},
 "BdMO_2008_Divisional-Bogra_HigherSecondary_P06": {
 "box": [
 36,
@@ -10630,6 +10651,20 @@
 "f": "BdMO_2008_Divisional-Bogra_HigherSecondary_P10.webp",
 "h": 128,
 "last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Bogra_HigherSecondary.pdf",
+"w": 836
+},
+"BdMO_2008_Divisional-Bogra_HigherSecondary_P11": {
+"box": [
+36,
+649,
+454,
+756
+],
+"f": "BdMO_2008_Divisional-Bogra_HigherSecondary_P11.webp",
+"h": 215,
+"last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Bogra_HigherSecondary.pdf",
 "w": 836
@@ -10704,6 +10739,27 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Bogra_Junior.pdf",
 "w": 773
 },
+"BdMO_2008_Divisional-Bogra_Junior_P07": {
+"box": [
+36,
+748,
+560,
+774
+],
+"box2": [
+36,
+173,
+560,
+190
+],
+"f": "BdMO_2008_Divisional-Bogra_Junior_P07.webp",
+"h": 105,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Bogra_Junior.pdf",
+"w": 1046
+},
 "BdMO_2008_Divisional-Bogra_Junior_P08": {
 "box": [
 36,
@@ -10742,6 +10798,20 @@
 "f": "BdMO_2008_Divisional-Bogra_Junior_P10.webp",
 "h": 220,
 "last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Bogra_Junior.pdf",
+"w": 773
+},
+"BdMO_2008_Divisional-Bogra_Junior_P12": {
+"box": [
+36,
+594,
+423,
+712
+],
+"f": "BdMO_2008_Divisional-Bogra_Junior_P12.webp",
+"h": 236,
+"last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Bogra_Junior.pdf",
 "w": 773
@@ -10854,6 +10924,20 @@
 "f": "BdMO_2008_Divisional-Bogra_Primary_P10.webp",
 "h": 94,
 "last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Bogra_Primary.pdf",
+"w": 825
+},
+"BdMO_2008_Divisional-Bogra_Primary_P11": {
+"box": [
+33,
+519,
+446,
+591
+],
+"f": "BdMO_2008_Divisional-Bogra_Primary_P11.webp",
+"h": 143,
+"last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Bogra_Primary.pdf",
 "w": 825
@@ -14582,6 +14666,20 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Sylhet_HigherSecondary.pdf",
 "w": 836
 },
+"BdMO_2008_Divisional-Sylhet_HigherSecondary_P10": {
+"box": [
+36,
+538,
+454,
+609
+],
+"f": "BdMO_2008_Divisional-Sylhet_HigherSecondary_P10.webp",
+"h": 142,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Sylhet_HigherSecondary.pdf",
+"w": 836
+},
 "BdMO_2008_Divisional-Sylhet_Junior_P01": {
 "box": [
 36,
@@ -14694,6 +14792,20 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Sylhet_Junior.pdf",
 "w": 773
 },
+"BdMO_2008_Divisional-Sylhet_Junior_P12": {
+"box": [
+36,
+578,
+423,
+698
+],
+"f": "BdMO_2008_Divisional-Sylhet_Junior_P12.webp",
+"h": 239,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Junior/BdMO_2008_Divisional_Sylhet_Junior.pdf",
+"w": 773
+},
 "BdMO_2008_Divisional-Sylhet_Primary_P01": {
 "box": [
 32,
@@ -14764,6 +14876,27 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Sylhet_Primary.pdf",
 "w": 826
 },
+"BdMO_2008_Divisional-Sylhet_Primary_P06": {
+"box": [
+32,
+670,
+572,
+776
+],
+"box2": [
+32,
+173,
+572,
+204
+],
+"f": "BdMO_2008_Divisional-Sylhet_Primary_P06.webp",
+"h": 295,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Sylhet_Primary.pdf",
+"w": 1078
+},
 "BdMO_2008_Divisional-Sylhet_Primary_P07": {
 "box": [
 32,
@@ -14830,6 +14963,20 @@
 "f": "BdMO_2008_Divisional-Sylhet_Primary_P11.webp",
 "h": 128,
 "last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Sylhet_Primary.pdf",
+"w": 826
+},
+"BdMO_2008_Divisional-Sylhet_Primary_P12": {
+"box": [
+32,
+669,
+446,
+724
+],
+"f": "BdMO_2008_Divisional-Sylhet_Primary_P12.webp",
+"h": 110,
+"last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Sylhet_Primary.pdf",
 "w": 826
@@ -15319,6 +15466,20 @@
 ],
 "f": "BdMO_2008_RoundUnlabelled-Bogra_Secondary_P03.webp",
 "h": 223,
+"last": 0,
+"p": 5,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/question_2008_bogra.pdf",
+"w": 836
+},
+"BdMO_2008_RoundUnlabelled-Bogra_Secondary_P04": {
+"box": [
+36,
+608,
+454,
+687
+],
+"f": "BdMO_2008_RoundUnlabelled-Bogra_Secondary_P04.webp",
+"h": 158,
 "last": 0,
 "p": 5,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/question_2008_bogra.pdf",
@@ -16479,6 +16640,20 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/question_2008_sylhet.pdf",
 "w": 836
 },
+"BdMO_2008_RoundUnlabelled-Sylhet_Secondary_P12": {
+"box": [
+36,
+663,
+454,
+733
+],
+"f": "BdMO_2008_RoundUnlabelled-Sylhet_Secondary_P12.webp",
+"h": 141,
+"last": 1,
+"p": 6,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/question_2008_sylhet.pdf",
+"w": 836
+},
 "BdMO_2009_Divisional-Dhaka_HigherSecondary_P06": {
 "box": [
 44,
@@ -17598,6 +17773,34 @@
 "p2": 6,
 "pdf": "D:/Olympiad/BdMO/Papers/2011/Divisional/_CategoryUnlabelledAtSource_or_AllCategories/SECONDARY_mathbustle__2011_bogra.pdf",
 "w": 1054
+},
+"BdMO_2011_National_HigherSecondary_P01": {
+"box": [
+37,
+218,
+559,
+287
+],
+"f": "BdMO_2011_National_HigherSecondary_P01.webp",
+"h": 138,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2011/National/HigherSecondary/SECONDARY_mathbustle__2011_National_higher secondary.pdf",
+"w": 1044
+},
+"BdMO_2011_National_HigherSecondary_P10": {
+"box": [
+36,
+416,
+560,
+572
+],
+"f": "BdMO_2011_National_HigherSecondary_P10.webp",
+"h": 313,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2011/National/HigherSecondary/SECONDARY_mathbustle__2011_National_higher secondary.pdf",
+"w": 1046
 },
 "BdMO_2011_Regional-Barishal_HigherSecondary_P01": {
 "box": [
@@ -19649,6 +19852,244 @@
 "p": 8,
 "pdf": "D:/Olympiad/BdMO/Papers/2011/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/2011_sylhet.pdf",
 "w": 899
+},
+"BdMO_2012_National_HigherSecondary_P01": {
+"box": [
+45,
+145,
+562,
+211
+],
+"f": "BdMO_2012_National_HigherSecondary_P01.webp",
+"h": 132,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/HigherSecondary/2012_national_higher_secondary.pdf",
+"w": 1033
+},
+"BdMO_2012_National_HigherSecondary_P02": {
+"box": [
+45,
+212,
+566,
+301
+],
+"f": "BdMO_2012_National_HigherSecondary_P02.webp",
+"h": 178,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/HigherSecondary/2012_national_higher_secondary.pdf",
+"w": 1042
+},
+"BdMO_2012_National_HigherSecondary_P04": {
+"box": [
+46,
+438,
+564,
+528
+],
+"f": "BdMO_2012_National_HigherSecondary_P04.webp",
+"h": 180,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/HigherSecondary/2012_national_higher_secondary.pdf",
+"w": 1038
+},
+"BdMO_2012_National_HigherSecondary_P05": {
+"box": [
+45,
+527,
+547,
+592
+],
+"f": "BdMO_2012_National_HigherSecondary_P05.webp",
+"h": 130,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/HigherSecondary/2012_national_higher_secondary.pdf",
+"w": 1004
+},
+"BdMO_2012_National_HigherSecondary_P06": {
+"box": [
+45,
+592,
+566,
+656
+],
+"f": "BdMO_2012_National_HigherSecondary_P06.webp",
+"h": 128,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/HigherSecondary/2012_national_higher_secondary.pdf",
+"w": 1042
+},
+"BdMO_2012_National_Junior_P01": {
+"box": [
+60,
+154,
+550,
+238
+],
+"f": "BdMO_2012_National_Junior_P01.webp",
+"h": 168,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Junior/2012_national_junior.pdf",
+"w": 981
+},
+"BdMO_2012_National_Junior_P02": {
+"box": [
+60,
+237,
+549,
+277
+],
+"f": "BdMO_2012_National_Junior_P02.webp",
+"h": 80,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Junior/2012_national_junior.pdf",
+"w": 978
+},
+"BdMO_2012_National_Junior_P03": {
+"box": [
+60,
+277,
+547,
+391
+],
+"f": "BdMO_2012_National_Junior_P03.webp",
+"h": 228,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Junior/2012_national_junior.pdf",
+"w": 975
+},
+"BdMO_2012_National_Junior_P04": {
+"box": [
+60,
+390,
+552,
+548
+],
+"f": "BdMO_2012_National_Junior_P04.webp",
+"h": 316,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Junior/2012_national_junior.pdf",
+"w": 985
+},
+"BdMO_2012_National_Junior_P05": {
+"box": [
+60,
+548,
+552,
+648
+],
+"f": "BdMO_2012_National_Junior_P05.webp",
+"h": 200,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Junior/2012_national_junior.pdf",
+"w": 983
+},
+"BdMO_2012_National_Primary_P01": {
+"box": [
+60,
+154,
+551,
+230
+],
+"f": "BdMO_2012_National_Primary_P01.webp",
+"h": 153,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Primary/2012_national_primary.pdf",
+"w": 982
+},
+"BdMO_2012_National_Primary_P02": {
+"box": [
+60,
+231,
+550,
+315
+],
+"f": "BdMO_2012_National_Primary_P02.webp",
+"h": 168,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Primary/2012_national_primary.pdf",
+"w": 981
+},
+"BdMO_2012_National_Primary_P03": {
+"box": [
+60,
+315,
+549,
+360
+],
+"f": "BdMO_2012_National_Primary_P03.webp",
+"h": 91,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Primary/2012_national_primary.pdf",
+"w": 979
+},
+"BdMO_2012_National_Primary_P04": {
+"box": [
+60,
+354,
+549,
+443
+],
+"f": "BdMO_2012_National_Primary_P04.webp",
+"h": 178,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Primary/2012_national_primary.pdf",
+"w": 979
+},
+"BdMO_2012_National_Secondary_P02": {
+"box": [
+60,
+230,
+547,
+344
+],
+"f": "BdMO_2012_National_Secondary_P02.webp",
+"h": 228,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Secondary/2012_national_secondary.pdf",
+"w": 975
+},
+"BdMO_2012_National_Secondary_P03": {
+"box": [
+60,
+348,
+541,
+418
+],
+"f": "BdMO_2012_National_Secondary_P03.webp",
+"h": 140,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Secondary/2012_national_secondary.pdf",
+"w": 963
+},
+"BdMO_2012_National_Secondary_P04": {
+"box": [
+60,
+422,
+548,
+492
+],
+"f": "BdMO_2012_National_Secondary_P04.webp",
+"h": 139,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2012/National/Secondary/2012_national_secondary.pdf",
+"w": 977
 },
 "BdMO_2012_Regional-Barisal_HigherSecondary_P01": {
 "box": [
@@ -31592,6 +32033,489 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Secondary/2013_rangamati_secondary.pdf",
 "w": 917
 },
+"BdMO_2014_National-OCR_Primary_P01": {
+"box": [
+44,
+186,
+580,
+295
+],
+"f": "BdMO_2014_National-OCR_Primary_P01.webp",
+"h": 217,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1070
+},
+"BdMO_2014_National-OCR_Primary_P02": {
+"box": [
+46,
+292,
+580,
+363
+],
+"f": "BdMO_2014_National-OCR_Primary_P02.webp",
+"h": 142,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1069
+},
+"BdMO_2014_National-OCR_Primary_P03": {
+"box": [
+44,
+360,
+580,
+533
+],
+"f": "BdMO_2014_National-OCR_Primary_P03.webp",
+"h": 346,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1072
+},
+"BdMO_2014_National-OCR_Primary_P04": {
+"box": [
+44,
+531,
+567,
+656
+],
+"f": "BdMO_2014_National-OCR_Primary_P04.webp",
+"h": 250,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1045
+},
+"BdMO_2014_National-OCR_Primary_P05": {
+"box": [
+44,
+132,
+580,
+241
+],
+"f": "BdMO_2014_National-OCR_Primary_P05.webp",
+"h": 218,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1070
+},
+"BdMO_2014_National-OCR_Primary_P06": {
+"box": [
+44,
+238,
+564,
+344
+],
+"f": "BdMO_2014_National-OCR_Primary_P06.webp",
+"h": 211,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1040
+},
+"BdMO_2014_National-OCR_Primary_P07": {
+"box": [
+45,
+341,
+582,
+447
+],
+"f": "BdMO_2014_National-OCR_Primary_P07.webp",
+"h": 212,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1073
+},
+"BdMO_2014_National-OCR_Primary_P08": {
+"box": [
+46,
+443,
+576,
+626
+],
+"f": "BdMO_2014_National-OCR_Primary_P08.webp",
+"h": 366,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Primary/2014 national primary_Complete.pdf",
+"w": 1062
+},
+"BdMO_2014_National_HigherSecondary_P01": {
+"box": [
+46,
+179,
+564,
+304
+],
+"f": "BdMO_2014_National_HigherSecondary_P01.webp",
+"h": 251,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1037
+},
+"BdMO_2014_National_HigherSecondary_P02": {
+"box": [
+45,
+302,
+562,
+394
+],
+"f": "BdMO_2014_National_HigherSecondary_P02.webp",
+"h": 184,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1033
+},
+"BdMO_2014_National_HigherSecondary_P03": {
+"box": [
+44,
+392,
+558,
+453
+],
+"f": "BdMO_2014_National_HigherSecondary_P03.webp",
+"h": 123,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1026
+},
+"BdMO_2014_National_HigherSecondary_P04": {
+"box": [
+46,
+452,
+553,
+516
+],
+"f": "BdMO_2014_National_HigherSecondary_P04.webp",
+"h": 128,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1015
+},
+"BdMO_2014_National_HigherSecondary_P05": {
+"box": [
+46,
+514,
+562,
+605
+],
+"f": "BdMO_2014_National_HigherSecondary_P05.webp",
+"h": 183,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1034
+},
+"BdMO_2014_National_HigherSecondary_P07": {
+"box": [
+46,
+133,
+556,
+286
+],
+"f": "BdMO_2014_National_HigherSecondary_P07.webp",
+"h": 307,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1020
+},
+"BdMO_2014_National_HigherSecondary_P08": {
+"box": [
+45,
+287,
+564,
+446
+],
+"f": "BdMO_2014_National_HigherSecondary_P08.webp",
+"h": 319,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1039
+},
+"BdMO_2014_National_HigherSecondary_P09": {
+"box": [
+45,
+450,
+564,
+595
+],
+"f": "BdMO_2014_National_HigherSecondary_P09.webp",
+"h": 290,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1039
+},
+"BdMO_2014_National_HigherSecondary_P10": {
+"box": [
+46,
+593,
+562,
+671
+],
+"f": "BdMO_2014_National_HigherSecondary_P10.webp",
+"h": 157,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/HigherSecondary/2014 national higher secondary_Complete.pdf",
+"w": 1034
+},
+"BdMO_2014_National_Junior_P01": {
+"box": [
+44,
+180,
+552,
+263
+],
+"f": "BdMO_2014_National_Junior_P01.webp",
+"h": 165,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1015
+},
+"BdMO_2014_National_Junior_P02": {
+"box": [
+44,
+260,
+566,
+382
+],
+"f": "BdMO_2014_National_Junior_P02.webp",
+"h": 243,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1042
+},
+"BdMO_2014_National_Junior_P03": {
+"box": [
+44,
+379,
+557,
+500
+],
+"f": "BdMO_2014_National_Junior_P03.webp",
+"h": 243,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1025
+},
+"BdMO_2014_National_Junior_P04": {
+"box": [
+45,
+497,
+561,
+609
+],
+"f": "BdMO_2014_National_Junior_P04.webp",
+"h": 223,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1032
+},
+"BdMO_2014_National_Junior_P05": {
+"box": [
+46,
+604,
+566,
+699
+],
+"box2": [
+46,
+134,
+566,
+155
+],
+"f": "BdMO_2014_National_Junior_P05.webp",
+"h": 252,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1041
+},
+"BdMO_2014_National_Junior_P06": {
+"box": [
+46,
+151,
+540,
+317
+],
+"f": "BdMO_2014_National_Junior_P06.webp",
+"h": 332,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 990
+},
+"BdMO_2014_National_Junior_P07": {
+"box": [
+46,
+314,
+353,
+497
+],
+"f": "BdMO_2014_National_Junior_P07.webp",
+"h": 366,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 615
+},
+"BdMO_2014_National_Junior_P08": {
+"box": [
+44,
+493,
+558,
+569
+],
+"f": "BdMO_2014_National_Junior_P08.webp",
+"h": 152,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 1027
+},
+"BdMO_2014_National_Junior_P09": {
+"box": [
+46,
+565,
+476,
+609
+],
+"f": "BdMO_2014_National_Junior_P09.webp",
+"h": 88,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 860
+},
+"BdMO_2014_National_Junior_P10": {
+"box": [
+45,
+604,
+544,
+681
+],
+"f": "BdMO_2014_National_Junior_P10.webp",
+"h": 155,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Junior/2014 national junior_Complete.pdf",
+"w": 998
+},
+"BdMO_2014_National_Secondary_P01": {
+"box": [
+44,
+180,
+558,
+254
+],
+"f": "BdMO_2014_National_Secondary_P01.webp",
+"h": 148,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1026
+},
+"BdMO_2014_National_Secondary_P03": {
+"box": [
+44,
+339,
+558,
+422
+],
+"f": "BdMO_2014_National_Secondary_P03.webp",
+"h": 165,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1027
+},
+"BdMO_2014_National_Secondary_P05": {
+"box": [
+45,
+511,
+566,
+587
+],
+"f": "BdMO_2014_National_Secondary_P05.webp",
+"h": 152,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1042
+},
+"BdMO_2014_National_Secondary_P06": {
+"box": [
+44,
+586,
+560,
+686
+],
+"f": "BdMO_2014_National_Secondary_P06.webp",
+"h": 200,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1030
+},
+"BdMO_2014_National_Secondary_P08": {
+"box": [
+46,
+253,
+562,
+331
+],
+"f": "BdMO_2014_National_Secondary_P08.webp",
+"h": 157,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1033
+},
+"BdMO_2014_National_Secondary_P09": {
+"box": [
+44,
+331,
+558,
+429
+],
+"f": "BdMO_2014_National_Secondary_P09.webp",
+"h": 196,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1027
+},
+"BdMO_2014_National_Secondary_P10": {
+"box": [
+44,
+425,
+562,
+695
+],
+"f": "BdMO_2014_National_Secondary_P10.webp",
+"h": 540,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/National/Secondary/2014 national secondary_complete.pdf",
+"w": 1034
+},
 "BdMO_2014_Regional-Chittagong_HigherSecondary_P02": {
 "box": [
 40,
@@ -36373,6 +37297,20 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/HigherSecondary/BdMO_2015_Regional_Bagora_HigherSecondary.pdf",
 "w": 962
 },
+"BdMO_2015_Regional-Bagora_HigherSecondary_P04": {
+"box": [
+40,
+486,
+521,
+547
+],
+"f": "BdMO_2015_Regional-Bagora_HigherSecondary_P04.webp",
+"h": 122,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/HigherSecondary/BdMO_2015_Regional_Bagora_HigherSecondary.pdf",
+"w": 962
+},
 "BdMO_2015_Regional-Bagora_HigherSecondary_P05": {
 "box": [
 40,
@@ -39231,6 +40169,20 @@
 ],
 "f": "BdMO_2015_Regional-Jalkhati_HigherSecondary_P02.webp",
 "h": 295,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/HigherSecondary/BdMO_2015_Regional_Jalkhati_HigherSecondary.pdf",
+"w": 962
+},
+"BdMO_2015_Regional-Jalkhati_HigherSecondary_P04": {
+"box": [
+40,
+486,
+521,
+547
+],
+"f": "BdMO_2015_Regional-Jalkhati_HigherSecondary_P04.webp",
+"h": 122,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/HigherSecondary/BdMO_2015_Regional_Jalkhati_HigherSecondary.pdf",
@@ -43838,6 +44790,20 @@
 "f": "BdMO_2015_Regional-Rajbari_Primary_P09.webp",
 "h": 227,
 "last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/Primary/BdMO_2015_Regional_Rajbari_Primary.pdf",
+"w": 899
+},
+"BdMO_2015_Regional-Rajbari_Primary_P10": {
+"box": [
+40,
+244,
+490,
+311
+],
+"f": "BdMO_2015_Regional-Rajbari_Primary_P10.webp",
+"h": 133,
+"last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/Primary/BdMO_2015_Regional_Rajbari_Primary.pdf",
 "w": 899
