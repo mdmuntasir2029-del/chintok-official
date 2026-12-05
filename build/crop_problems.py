@@ -98,6 +98,7 @@ def markers(lines, H):
     left = sorted(l[0] for l in lines)[len(lines) // 10] if lines else 0   # the page's left margin column
     out = []
     for i, (x0, y0, x1, y1, s) in enumerate(lines):
+        if is_footer(lines[i], H): continue        # the footer's date ("১২ জানুয়ারি ২০১৭, venue") starts with a number too
         m = MARK.match(s)
         if not m:
             # a Bangla label spelt another way: up to 10 characters, then a Bangla number and ":" or "."
