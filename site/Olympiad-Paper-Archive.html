@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <style>
 /* VOICE   everyday study tool, calm and exact: a reading-room catalogue, not a poster
    IDEA    the archive's own card catalogue: every year, round and category as a drawer you can open
@@ -115,6 +116,17 @@ p { margin: 0 0 14px; }
 .navlinks a { color: var(--ink); font-size: 14px; padding: 0 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; flex: none; }
 .navlinks a:hover { text-decoration: none; background: var(--bg2); }
 .navlinks a[aria-current="page"] { font-weight: 600; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+/* light/dark switch: shows the theme it will switch to */
+.theme-btn { flex: none; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-btn:hover { background: var(--bg2); }
+.theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-btn .i-sun { display: none; }
+:root[data-theme="dark"] .theme-btn .i-sun { display: block; }
+:root[data-theme="dark"] .theme-btn .i-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-btn .i-sun { display: block; }
+  :root:not([data-theme="light"]) .theme-btn .i-moon { display: none; }
+}
 @media (max-width: 760px) {
   .nav .wrap { flex-wrap: wrap; padding-bottom: 6px; }
   .navlinks { width: 100%; order: 2; margin: 0 -8px; }
@@ -395,6 +407,10 @@ footer a { color: var(--ink2); text-decoration: underline; text-underline-offset
       <a href="#study-plan" data-nav="study-plan">Study plan</a>
       <a href="#about" data-nav="about">About and coverage</a>
     </nav>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+      <svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
   </div>
 </header>
 
@@ -1425,6 +1441,26 @@ function renderAbout() {
     }).join('') + '</ul></div>').join('');
   $('#built').textContent = 'Data built from the archive on ' + A.built + '. ' + (A.local ? 'Papers are served from this site.' : 'Paper links open the copy where it was published.');
 }
+
+/* ============================================================ theme switch */
+// No saved choice: the device's setting is followed (CSS media query). A click saves the opposite of what is showing.
+(function () {
+  var btn = document.getElementById('theme-btn'); if (!btn) return;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function current() { var t = document.documentElement.getAttribute('data-theme'); return t || (mq && mq.matches ? 'dark' : 'light'); }
+  function label() {
+    var next = current() === 'dark' ? 'light' : 'dark', txt = 'Switch to ' + next + ' theme';
+    btn.setAttribute('aria-label', txt); btn.title = txt;
+  }
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    label();
+  });
+  if (mq && mq.addEventListener) mq.addEventListener('change', label);
+  label();
+})();
 
 /* ============================================================ start */
 renderHome();

@@ -104,6 +104,17 @@ p { margin: 0 0 14px; }
 .navlinks a { color: var(--ink); font-size: 14px; padding: 0 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; flex: none; }
 .navlinks a:hover { text-decoration: none; background: var(--bg2); }
 .navlinks a[aria-current="page"] { font-weight: 600; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+/* light/dark switch: shows the theme it will switch to */
+.theme-btn { flex: none; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-btn:hover { background: var(--bg2); }
+.theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-btn .i-sun { display: none; }
+:root[data-theme="dark"] .theme-btn .i-sun { display: block; }
+:root[data-theme="dark"] .theme-btn .i-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-btn .i-sun { display: block; }
+  :root:not([data-theme="light"]) .theme-btn .i-moon { display: none; }
+}
 @media (max-width: 760px) {
   .nav .wrap { flex-wrap: wrap; padding-bottom: 6px; }
   .navlinks { width: 100%; order: 2; margin: 0 -8px; }

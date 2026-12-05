@@ -773,6 +773,26 @@ function renderAbout() {
   $('#built').textContent = 'Data built from the archive on ' + A.built + '. ' + (A.local ? 'Papers are served from this site.' : 'Paper links open the copy where it was published.');
 }
 
+/* ============================================================ theme switch */
+// No saved choice: the device's setting is followed (CSS media query). A click saves the opposite of what is showing.
+(function () {
+  var btn = document.getElementById('theme-btn'); if (!btn) return;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function current() { var t = document.documentElement.getAttribute('data-theme'); return t || (mq && mq.matches ? 'dark' : 'light'); }
+  function label() {
+    var next = current() === 'dark' ? 'light' : 'dark', txt = 'Switch to ' + next + ' theme';
+    btn.setAttribute('aria-label', txt); btn.title = txt;
+  }
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    label();
+  });
+  if (mq && mq.addEventListener) mq.addEventListener('change', label);
+  label();
+})();
+
 /* ============================================================ start */
 renderHome();
 route();
