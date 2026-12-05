@@ -143,6 +143,16 @@ def number_glyph_top(pg, H, line):
         if ch and (ch.isdigit() or '০' <= ch <= '৯') and (best is None or H - t < best[0]): best = (H - t, H - b)
     tp.close(); return best
 
+def letters_below(pg, H, start, limit, bottom):
+    """Letter glyphs of a problem (from its start down to the next number at `limit`) that lie below the cut."""
+    tp = pg.get_textpage(); n = 0
+    for i in range(tp.count_chars()):
+        l, b, r, t = tp.get_charbox(i)
+        if r <= l or H - t < start - 1 or (2 * H - t - b) / 2 >= limit - 2 or H - b <= bottom + 3: continue
+        ch = tp.get_text_range(i, 1)
+        if ch and ch.isalpha(): n += 1
+    tp.close(); return n
+
 def has_drawing(pg, H, top, end):
     for ob in pg.get_objects(max_depth=4):
         if ob.type not in (2, 3): continue
@@ -418,7 +428,7 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    trow = None; cont = None; ruled_top = False
+    trow = None; cont = None; ruled_top = False; _merged_pg = False
     if not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
@@ -447,6 +457,7 @@ for pid, pdf, page, no in jobs:
             tally.ctx['glyph'] = _ng and round(_ng[0], 1)
             if not _ng: tally['own line merged with others'] += 1; continue
             own = _ng[0] - 4          # the glyph box is tight; a text line's top sits a few points above it
+            _merged_pg = True
         start = own
         # bilingual rows (BdMO 2021): the Bangla version sits above the number's line, the English beside it.
         # The problem then starts above its number, which this cutter does not handle: fail rather than cut half of it
@@ -465,6 +476,7 @@ for pid, pdf, page, no in jobs:
             # up to the next number's line (figures included); text that dips lower may go to its middle, no further
             ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
             if nl_[3] - nl_[1] > 40:      # the next number's line is merged too: its own glyph marks where this problem ends
+                _merged_pg = True
                 _g2 = number_glyph_top(doc(pdf)[page - 1], H, nl_)
                 if not _g2: tally['own line merged with others'] += 1; continue
                 ny0 = _g2[0] - 4; nmid = ny0 + 6
@@ -651,9 +663,12 @@ for pid, pdf, page, no in jobs:
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
     if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
-    limit_y = nxt[0][0] if nxt else (end if trow else H)
+    limit_y = (ny0 if nxt else (end if trow else H)) if _merged_pg else (nxt[0][0] if nxt else (end if trow else H))
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
-    if mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
+    if _merged_pg and mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
+        # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
+        if letters_below(doc(pdf)[page - 1], H, start, limit_y, top + h1 / SCALE): tally['own line cut off'] += 1; continue
+    elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4: tally['own line cut off'] += 1; continue
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
     if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
@@ -667,7 +682,13 @@ for pid, pdf, page, no in jobs:
     if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
     _bot = top + h1 / SCALE
-    if any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
+    if _merged_pg:
+        # merged lines start above their number: place each number by its own glyph
+        def _ny(l):
+            if l[3] - l[1] <= 40: return l[1]
+            g = number_glyph_top(doc(pdf)[page - 1], H, l); return g[0] - 4 if g else l[1]
+        if any(m[1] not in (no, None) and top - 1 <= _ny(lines[m[2]]) <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and _ny(l) < own - 2 for l in pic): tally['another number inside'] += 1; continue
+    elif any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
     if not nxt and not cont:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''
