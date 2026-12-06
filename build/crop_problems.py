@@ -268,6 +268,20 @@ def dark_in_row(g, y, skip=()):
     w = g.size[0]; row = g.tobytes()[y * w:(y + 1) * w]
     return sum(1 for x, v in enumerate(row) if v < 170 and x not in skip)
 
+def cut_at_bottom(im):
+    """Glyphs cut by the picture's bottom edge: four or more short dark runs along one of its last three rows."""
+    g = im.convert('L'); w, h = g.size; px = g.load()
+    for y in (h - 1, h - 2, h - 3):
+        if y < 0: break
+        runs, n = [], 0
+        for x in range(w):
+            if px[x, y] < 130: n += 1
+            elif n: runs.append(n); n = 0
+        if n: runs.append(n)
+        if any(r > 0.6 * w for r in runs): return False
+        if sum(1 for r in runs if 2 <= r <= 8) >= 4: return True
+    return False
+
 def blank_rows(g, a=0, b=None, rules=False, limit=8):
     """Rows of a greyscale image with at most 8 dark pixels: blank apart from thin vertical rules (boxed papers).
     rules=True ignores the columns of a table's vertical rules altogether (they run through every row of a table)."""
@@ -451,7 +465,9 @@ class Tally(Counter):
         if self.cur is not None and key != 'cropped': self.why[self.cur] = [key, dict(self.ctx)]
         super().__setitem__(key, val)
 result, tally = {}, Tally()
-# how many problems' archive texts carry each phrase (boilerplate such as a paper's instructions is shared by many)
+# how many problems' archive texts carry each phrase: a paper's instructions box copied into the archive text
+# ("... have to be written on the specified ...") is in 25 to 87 of them, generic openers in 28-31; a problem reused
+# across regional papers is in at most 19 (2026-12-06). Phrases in 25 or more identify no problem.
 from collections import Counter as _Counter
 common_ph = _Counter(p for t in texts.values() for p in set(phrases(t)))
 for pid, pdf, page, no in jobs:
@@ -611,7 +627,7 @@ for pid, pdf, page, no in jobs:
     if cont:   # a joined problem's next-page part holds its own text too (often the English half)
         inside += letters(' '.join(l[4] for l in cont['body']))
     # phrases shared by many problems (a paper's instructions box copied into the archive text) identify none of them
-    ph = [p for p in phrases(texts.get(pid, '')) if common_ph[p] < 5]
+    ph = [p for p in phrases(texts.get(pid, '')) if common_ph[p] < 25]
     if ph and not any(p in inside for p in ph): tally['own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
     img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
@@ -749,6 +765,10 @@ for pid, pdf, page, no in jobs:
     bb = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
     lx, rx = max(0, bb[0] - 24), min(img.width, bb[2] + 24)
     img = img.crop((lx, 0, rx, img.height)); x0 = lx / SCALE
+    # the bottom edge must not run through text or a figure: several short dark runs along one of the last rows are
+    # glyphs cut in half (a rule or a box edge is one long run); merged lines can hide a cut last line from the text
+    # checks (2026-12-06: 65 published pictures were cut this way)
+    if cut_at_bottom(img.crop((0, 0, img.width, h1))): tally['ink at bottom edge'] += 1; continue
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top

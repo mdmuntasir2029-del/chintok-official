@@ -70,3 +70,5 @@ BdPhO_2018_Regional-Set4_C_P02	figure beside the Bangla text cut off
 BdMO_2008_Divisional-Mymensingh_Primary_P05	joined part ends 1 pt into the next row: top of the highlighted "6." shows
 BdPhO_2024_Regional-Set1_B_P02	ends with a strip of the next answer box
 BdPhO_2025_Regional-Set4_D_P17	labels "2R 2R" of the next problem's figure inside
+BdMO_2024_Regional-Chattogram_Primary_P04	labels at the foot of the triangle cut off at the bottom edge
+BdMO_2024_Regional-Faridpur_Primary_P04	labels at the foot of the triangle cut off at the bottom edge
