@@ -140,7 +140,13 @@ def same_kind(lines, a, b):
 FIG = re.compile(r'figure|diagram|picture|graph|shown|drawing|sketch|image|circuit|চিত্র|িচত|ছবি|ছিব|wPÎ|Qwe', re.I)
 # a figure is needed only where the text points at one; "draw a figure / the circuit diagram / graphs" asks the student
 # to draw, and "circuit", "graph" or "picture" (a photo) alone point at nothing (since 2026-12-06)
-FIGREF = re.compile(r'\b(in|the|this|that|following|given|adjoining|above|below|accompanying|attached|shown)\s+(figure|diagram|picture|graph|circuit|drawing|image|sketch)s?\b|\bas\s+shown|\bshown\s+(in|below|above|here)|\bfig\.|\bfig(ure)?\.?\s*\(?\d|চিত্র|িচত|িচ(ে|\s|$)|ছবিতে|ছিবেত|ছবির|wPÎ|Qwe', re.I)
+# "the image" (optics), "the circuit", "the graph of y", "shown in his watch / in the table" and Bangla words that merely
+# contain চিত (পরিচিত, উচিত, নির্বাচিত) point at nothing (since 2026-12-06)
+FIGREF = re.compile(r'\b(following|given|adjoining|above|below|accompanying|attached|shown)\s+(figure|diagram|picture|graph|circuit|drawing|image|sketch)s?\b'
+                    r'|\b(in|the|this|that)\s+(figure|diagram|picture|drawing|sketch)s?\b|\b(figure|diagram|picture|graph|circuit)s?\s+(below|above)\b'
+                    r'|\bshown\s+(in\s+)?(the\s+)?(figure|diagram|picture|graph)|\bshown\s+(below|above|here)\b'
+                    r'|\bfollowing\s+(are|is)\s+(the\s+|a\s+)?(figure|diagram|picture|graph|circuit|drawing)s?\b'
+                    r'|\bfig\.|\bfig(ure)?\.?\s*\(?\d|চিত্র|(?<![ঀ-৿])িচ(ত|ে|\s|$)|ছবিতে|ছিবেত|ছবির|wPÎ|Qwe', re.I)
 DRAWASK = re.compile(r'\b(draw|sketch|plot)\s+(an?|the|appropriate|its|their|a\s+neat)?\s*(\w+\s+)?(figure|diagram|graph|circuit|picture)s?\b|আঁক|অাঁক', re.I)
 def figure_needed(t): return bool(FIGREF.search(DRAWASK.sub(' ', t)))
 def number_glyph_top(pg, H, line):
@@ -647,7 +653,7 @@ for pid, pdf, page, no in jobs:
         cx0, cx1 = x0 + rx[-2] / SCALE, x0 + rx[-1] / SCALE; pgo = doc(pdf)[page - 1]; fig_there = False
         for ob in pgo.get_objects(max_depth=4):
             if ob.type not in (2, 3): continue
-            try: l, b, r, t = ob.get_pos()
+            try: l, b, r, t = ob.get_pos() if hasattr(ob, "get_pos") else ob.get_bounds()
             except Exception: continue
             if l >= cx0 - 2 and r <= cx1 + 2 and H - t >= top - 4 and H - b <= top + img.height / SCALE + 4 and (r - l) > 12 and (t - b) > 12: fig_there = True; break
         if fig_there: tally['last column holds a figure'] += 1; continue
