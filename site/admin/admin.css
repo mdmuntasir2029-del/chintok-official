@@ -30,7 +30,8 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 .fld .count.over { color: #c4231a; font-weight: 600; }
 .fld input[type="text"], .fld input[type="email"], .fld input[type="password"], .fld input[type="url"], .fld input[type="number"], .fld input[type="datetime-local"], .fld textarea, .fld select {
   width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
-.fld textarea { height: auto; min-height: 120px; padding: 10px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+.fld textarea { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.45; }
+.fld textarea.code { min-height: 140px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
 .fld input:focus-visible, .fld textarea:focus-visible, .fld select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fld .err { color: #c4231a; font-size: 13px; }
 .checkrow { display: flex; align-items: center; gap: 10px; min-height: 44px; }
@@ -46,6 +47,12 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 :root[data-theme="dark"] .status.draft, :root[data-theme="dark"] .status.pending { background: #3a2c08; color: #f2c55c; }
 :root[data-theme="dark"] .status.scheduled { background: #0f2747; color: #8cc0ff; }
 :root[data-theme="dark"] .status.hidden { background: #3d1512; color: #ff9b91; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .status.published { background: #12321f; color: #7fdba0; }
+  :root:not([data-theme="light"]) .status.draft, :root:not([data-theme="light"]) .status.pending { background: #3a2c08; color: #f2c55c; }
+  :root:not([data-theme="light"]) .status.scheduled { background: #0f2747; color: #8cc0ff; }
+  :root:not([data-theme="light"]) .status.hidden { background: #3d1512; color: #ff9b91; }
+}
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); flex-wrap: wrap; }
 .list li:last-child { border-bottom: 0; }

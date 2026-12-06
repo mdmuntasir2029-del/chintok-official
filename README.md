@@ -155,7 +155,7 @@ Topic shares describe past papers, not future exams.
 
 ## 8. The website
 
-A static site: plain HTML, CSS and JavaScript, no server code, no build tools. Visual style follows the apple-design skill.
+A static site: plain HTML, CSS and JavaScript, no build tools. Visual style follows the apple-design skill. An admin panel (section 16) adds a small API next to it; the site works without it and falls back to the page as built.
 
 **Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about.
 
@@ -383,3 +383,44 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 - **Tag check:** review packet 01's disagreements (`tag_checks/01/review.html`), and tag packets 02 and 03.
 - **API tagging script:** decide whether to use it.
 - **Crops:** problems in scanned papers, and those that run across pages, have no picture yet.
+- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3.
+
+## 16. Admin panel (CMS)
+
+Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System"). The static site stays as it is; the admin panel sits beside it.
+
+| Path | What |
+|---|---|
+| `site/admin/` | The admin app at `/admin/` (plain HTML/JS, no inline scripts, strict Content-Security-Policy from `vercel.json`). |
+| `api/admin.js` | Every `/api/admin/...` route in one Vercel function (`vercel.json` rewrites the path to `?r=`). |
+| `api/content.js` | Published content for the public site, edge-cached 5 seconds, so a publish is live within about 5 seconds. `?preview=1` gives staff the drafts. |
+| `api/_lib/` | Cookies and CSRF checks, Supabase clients, sessions, validation. |
+| `api/_data/staff_extras.json` | Written by `build_data.py`: tag confidence and archive ids per problem. Served only to signed-in staff. |
+| `middleware.js` | For search engines and link-preview bots only: writes the admin-set title, description, share image and favicon into `/`. People's requests pass straight through. |
+| `site/assets/cms.js` | Public side: applies published menus, settings and custom scripts, and shows admin-only notes to signed-in staff. Settles within about 1.5 s; the page starts as built if the API is down. |
+| `supabase/migrations/` | The database: roles, row-level security, guard triggers, revisions, audit log. |
+| `tests/cms/` | `npm test`: permission tests against real Postgres (PGlite) plus API checks. `node tests/cms/mock-server.mjs` previews the site and admin with a pretend API. |
+
+**Who may do what** is enforced in Postgres, not only in the API: Super Admin (everything, users, custom scripts; must use MFA), Editor (all content, publish, menus, settings except scripts), Author (own drafts, send for review; no settings, menus or publishing). New sign-ups are inactive until a Super Admin activates them. Every change, publish, role change and sign-in lands in `audit_log` through triggers; it cannot be edited.
+
+**Admin-only notes on the public site:** tag confidence, "Late in the paper", how a problem was read, and archive ids show on problem cards only for signed-in staff (marked "Admin only"). They are not in `archive.js`. Facts useful to visitors sit behind an info sign.
+
+**Archive figures stay computed.** Paper and problem corrections (Milestone 2-3) are stored as overrides in the database and laid over the build data; the archive itself is never changed. They can be exported as a corrections CSV for the archive.
+
+### One-time setup (owner)
+
+1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`.
+2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://oly-maestro.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
+3. **Authentication > Users > Add user** with your email and a password, then in SQL editor:
+   `update public.profiles set role = 'super_admin', active = true where email = 'YOU@EXAMPLE.ORG';`
+4. **Vercel > Project > Settings > Environment Variables** (Production and Preview): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase > Project Settings > API). Redeploy.
+5. Open `/admin/`, sign in, scan the QR code with an authenticator app. Invite others from **Users**.
+
+### Milestones
+
+- **1, done:** sign-in with MFA for Super Admins, httpOnly cookie sessions with idle timeout and sign-out everywhere, rate-limited sign-in, roles, audit trail, dashboard, global settings and SEO, header and footer menus with link checking, revisions with restore, scheduling, visibility toggles (in the database), admin-only notes.
+- **2, next:** page sections with visibility, posts/news (list and detail pages), rich-text editor, media library, paper and problem corrections.
+- **3:** draft preview polish, scheduled publishing UI, end-to-end acceptance with the owner.
+
+Hobby-plan limits: 2 functions (limit 12), middleware runs on `/` only.
+

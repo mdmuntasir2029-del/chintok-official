@@ -94,7 +94,7 @@
   function field(id, label, value, o) {
     o = o || {};
     var max = o.max ? ' maxlength="' + (o.max + 40) + '" data-max="' + o.max + '"' : '';
-    var input = o.textarea ? '<textarea id="' + id + '"' + max + (o.rows ? ' rows="' + o.rows + '"' : '') + '>' + esc(value) + '</textarea>'
+    var input = o.textarea ? '<textarea id="' + id + '"' + (o.code ? ' class="code" spellcheck="false"' : '') + max + (o.rows ? ' rows="' + o.rows + '"' : '') + '>' + esc(value) + '</textarea>'
       : '<input id="' + id + '" type="' + (o.type || 'text') + '" value="' + esc(value) + '"' + max + (o.auto ? ' autocomplete="' + o.auto + '"' : '') + (o.required ? ' required' : '') + '>';
     return '<div class="fld"><label for="' + id + '">' + esc(label) + '</label>' + input +
       (o.hint ? '<span class="hint" id="' + id + '-hint">' + esc(o.hint) + '</span>' : '') + (o.max ? '<span class="count" data-for="' + id + '"></span>' : '') + '</div>';
@@ -286,7 +286,7 @@
             return '<div class="row2">' + field('soc_l' + i, 'Name ' + (i + 1), s.label || '', { max: 40 }) + field('soc_u' + i, 'Address ' + (i + 1), s.url || '', { type: 'url' }) + '</div>';
           }).join('') + '</div>' +
           (isSuper() ? '<h2>Custom scripts (Super Admin only)</h2><p class="callout warn">Code added here runs on every visit to the home page. Only paste code from a source you trust, such as an analytics service.</p>' +
-            field('sc_head', 'Header scripts', (d.scripts && d.scripts.head) || '', { textarea: true, max: 5000 }) + field('sc_body', 'Footer scripts', (d.scripts && d.scripts.body_end) || '', { textarea: true, max: 5000 }) : '') +
+            field('sc_head', 'Header scripts', (d.scripts && d.scripts.head) || '', { textarea: true, code: true, max: 5000 }) + field('sc_body', 'Footer scripts', (d.scripts && d.scripts.body_end) || '', { textarea: true, code: true, max: 5000 }) : '') +
           '<div class="actions"><button class="btn" type="submit">Save draft</button><span class="small muted">Saving does not change the live site. Publish when ready.</span></div></form>' +
         (isSuper() ? '<form class="form panel" id="af"><h2>Admin panel (Super Admin only)</h2>' +
           field('idle', 'Sign out after this many minutes without activity', (admin && admin.draft.idle_minutes) || 30, { type: 'number', hint: 'From 5 to 240. Takes effect when published.' }) +
