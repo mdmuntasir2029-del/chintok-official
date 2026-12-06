@@ -68,3 +68,8 @@ BdMO_2006_Divisional-Rangamati_HigherSecondary_P08	answer 28 printed in the join
 BdMO_2026_Regional-MymensinghBarishal_Junior_P06	Bangla half cut short, its end not in the picture
 BdPhO_2018_Regional-Set4_C_P02	figure beside the Bangla text cut off
 BdMO_2008_Divisional-Mymensingh_Primary_P05	joined part ends 1 pt into the next row: top of the highlighted "6." shows
+BdMO_2018_Regional-Set2_Junior_P08	hexagon drawn in the answer column was cut off
+BdPhO_2026_Regional-Set1_B_P07	graph beside the text cut at the right edge
+BdPhO_2026_Regional-Set1_B_P16	picture beside the text cut at the right edge
+BdPhO_2024_Regional-Set1_B_P02	ends with a strip of the next answer box
+BdPhO_2025_Regional-Set4_D_P17	labels "2R 2R" of the next problem's figure inside
