@@ -301,6 +301,7 @@ def split_tags(s):
     return [t.strip() for t in s.split(';') if t.strip() and t.strip() != '-']
 
 problems = []
+problem_ids = []   # archive id of each row in problems, same order (staff-only, see the write step)
 tagged_per_paper = Counter()
 # pages found by find_pages.py (the problem's own words found on exactly one page of its PDF); the archive's page wins
 _pj = os.path.join(HERE, 'pages.json')
@@ -343,6 +344,7 @@ for olympiad in ['BdMO', 'BdPhO']:
                          status, dp, page,
                          1 if 'same as' in r['notes'].lower() else 0,
                          [crops[r['problem_id']]['f'], crops[r['problem_id']]['w'], crops[r['problem_id']]['h']] if r['problem_id'] in crops else 0])
+        problem_ids.append(r['problem_id'])
         if status != 'u': tagged_per_paper[pi] += 1
 
 for i, p in enumerate(papers):
@@ -473,6 +475,19 @@ data = {
     'problems': problems,
     'gaps': gaps, 'totals': totals, 'facts': facts,
 }
+# Staff-only details stay out of the public data file. The admin API serves them to signed-in staff
+# (api/_data/staff_extras.json, deployed inside the function, never as a public file): the tagger's
+# confidence per problem, and each problem's archive id (the key the admin panel's corrections use).
+# Rows are matched by their index in `problems`, so both files must come from the same build.
+staff = {'built': data['built'], 'problems': len(problems), 'conf': {}, 'ids': problem_ids}
+for i, row in enumerate(problems):
+    if row[6]: staff['conf'][str(i)] = row[6]
+    row[6] = ''
+API_DATA = os.path.normpath(os.path.join(SITE, '..', 'api', '_data'))
+os.makedirs(API_DATA, exist_ok=True)
+with open(os.path.join(API_DATA, 'staff_extras.json'), 'w', encoding='ascii') as f:
+    json.dump(staff, f, ensure_ascii=True, separators=(',', ':'))
+
 os.makedirs(os.path.join(SITE, 'data'), exist_ok=True)
 js = 'window.ARCHIVE=' + json.dumps(data, ensure_ascii=True, separators=(',', ':')) + ';\n'
 open(os.path.join(SITE, 'data', 'archive.js'), 'w', encoding='ascii').write(js)

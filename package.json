@@ -1,0 +1,16 @@
+{
+  "name": "oly-maestro",
+  "private": true,
+  "type": "module",
+  "description": "Olympiad Paper Archive: static site in site/, admin panel API in api/ (Vercel functions, Supabase).",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"tests/cms/*.test.mjs\""
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

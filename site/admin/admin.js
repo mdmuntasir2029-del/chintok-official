@@ -1,0 +1,489 @@
+/* Admin panel (Milestone 1): sign-in with MFA, dashboard, global settings, menus, users, audit log, account.
+   Talks only to /api/admin/...; the session lives in httpOnly cookies the page cannot read.
+   Every check here is for convenience: the server and the database enforce the same rules. */
+(function () {
+  'use strict';
+  try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var view = $('#view');
+  var ME = null;           // { profile, aal, idle_minutes }
+  var dirty = false;       // unsaved changes on the current form
+
+  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic charts'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ']];
+  var GROUPS = [['header', 'Header'], ['footer_primary', 'Footer, primary'], ['footer_legal', 'Footer, legal']];
+  var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };
+
+  /* ------------------------------------------------------------ API */
+  function api(method, route, body) {
+    return fetch('/api/admin/' + route, {
+      method: method, credentials: 'same-origin',
+      headers: Object.assign({ Accept: 'application/json', 'X-OM-Admin': '1' }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && route.indexOf('auth/') !== 0) { ME = null; go(j.reason === 'mfa' ? 'mfa' : 'login', j.error); throw Object.assign(new Error(j.error || 'Please sign in.'), { handled: true }); }
+        if (!r.ok) throw Object.assign(new Error(j.error || 'Request failed (' + r.status + ').'), { status: r.status, data: j });
+        return j;
+      });
+    });
+  }
+  function toast(msg, bad) {
+    var t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3000);
+  }
+  function fail(e) { if (!e.handled) toast(e.message, true); }
+  var when = function (iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
+  var canPublish = function () { return ME && (ME.profile.role === 'editor' || ME.profile.role === 'super_admin'); };
+  var isSuper = function () { return ME && ME.profile.role === 'super_admin'; };
+
+  /* status of an entry as a reader understands it */
+  function statusOf(e) {
+    if (e.status === 'scheduled') return ['scheduled', 'Scheduled for ' + when(e.scheduled_at)];
+    if (e.status === 'in_review') return ['in_review', 'In review'];
+    if (e.status === 'published') return ['published', 'Published'];
+    if (e.published) return ['pending', 'Published, changes not yet live'];
+    return ['draft', 'Draft'];
+  }
+  var badge = function (e) { var s = statusOf(e); return '<span class="status ' + s[0] + '">' + esc(s[1]) + '</span>' + (e.visible === false ? ' <span class="status hidden">Hidden</span>' : ''); };
+
+  /* ------------------------------------------------------------ routing and guards */
+  function go(name, msg) { if (location.hash !== '#' + name) location.hash = name; else route(); if (msg) toast(msg, true); }
+  function setDirty(on) { dirty = on; }
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  var lastHash = location.hash;
+  window.addEventListener('hashchange', function () {
+    if (dirty && !confirm('You have unsaved changes. Leave this page and lose them?')) { history.replaceState(null, '', lastHash); return; }
+    dirty = false; lastHash = location.hash; route();
+  });
+
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  function drawNav(current) {
+    var links = $('#alinks'), right = $('#aright');
+    if (!ME) { links.hidden = right.hidden = true; return; }
+    links.innerHTML = NAV.filter(function (n) { return n[2] === 'all' || (n[2] === 'editor' && canPublish()) || (n[2] === 'super' && isSuper()); })
+      .map(function (n) { return '<a href="#' + n[0] + '"' + (n[0] === current ? ' aria-current="page"' : '') + '>' + n[1] + '</a>'; }).join('');
+    $('#who').textContent = (ME.profile.display_name || ME.profile.email) + ', ' + ROLE[ME.profile.role];
+    links.hidden = right.hidden = false;
+  }
+
+  function route() {
+    var name = location.hash.slice(1) || 'dashboard';
+    // links from invite and password-reset emails carry tokens in the address
+    if (/access_token=/.test(name)) return adoptFromLink(name);
+    var open = { login: viewLogin, forgot: viewForgot };
+    if (open[name]) { drawNav(null); return open[name](); }
+    if (name === 'mfa') return viewMfa();
+    var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
+    ensure.then(function (me) {
+      if (me.mfa_needed) return go('mfa');
+      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, account: viewAccount, 'set-password': viewSetPassword };
+      drawNav(name);
+      (views[name] || viewDashboard)();
+      $('#amain').focus({ preventScroll: true });
+    }).catch(function (e) {
+      if (e.status === 401 || e.status === 403) { ME = null; drawNav(null); viewLogin(e.status === 403 ? e.message : ''); }
+      else if (e.status === 503) { drawNav(null); view.innerHTML = '<div class="panel narrow"><h1>Not connected yet</h1><p>' + esc(e.message) + '</p><p class="muted">See README section "Admin panel" for the one-time Supabase setup.</p></div>'; }
+      else fail(e);
+    });
+  }
+
+  /* ------------------------------------------------------------ small form helpers */
+  function field(id, label, value, o) {
+    o = o || {};
+    var max = o.max ? ' maxlength="' + (o.max + 40) + '" data-max="' + o.max + '"' : '';
+    var input = o.textarea ? '<textarea id="' + id + '"' + max + (o.rows ? ' rows="' + o.rows + '"' : '') + '>' + esc(value) + '</textarea>'
+      : '<input id="' + id + '" type="' + (o.type || 'text') + '" value="' + esc(value) + '"' + max + (o.auto ? ' autocomplete="' + o.auto + '"' : '') + (o.required ? ' required' : '') + '>';
+    return '<div class="fld"><label for="' + id + '">' + esc(label) + '</label>' + input +
+      (o.hint ? '<span class="hint" id="' + id + '-hint">' + esc(o.hint) + '</span>' : '') + (o.max ? '<span class="count" data-for="' + id + '"></span>' : '') + '</div>';
+  }
+  function liveCounts(root) {
+    $$('[data-max]', root).forEach(function (el) {
+      var c = $('.count[data-for="' + el.id + '"]', root), max = +el.dataset.max;
+      var upd = function () { var n = el.value.length; c.textContent = n + ' / ' + max; c.classList.toggle('over', n > max); };
+      el.addEventListener('input', upd); upd();
+    });
+  }
+  function trackDirty(root) { root.addEventListener('input', function () { setDirty(true); }); root.addEventListener('change', function () { setDirty(true); }); }
+  var val = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = on ? 'Working...' : btn.dataset.label; }
+
+  /* ------------------------------------------------------------ sign-in */
+  function viewLogin(msg) {
+    view.innerHTML = '<div class="panel narrow"><h1>Sign in</h1><p class="lede">Staff of the Olympiad Paper Archive only.</p>' +
+      (msg ? '<p class="callout warn">' + esc(msg) + '</p>' : '') +
+      '<form class="form" id="f">' + field('email', 'Email', '', { type: 'email', auto: 'username', required: true }) +
+      field('pw', 'Password', '', { type: 'password', auto: 'current-password', required: true }) +
+      '<div class="actions"><button class="btn" type="submit">Sign in</button><span class="spacer"></span><a href="#forgot">Forgot password?</a></div></form></div>';
+    $('#email').focus();
+    $('#f').addEventListener('submit', function (e) {
+      e.preventDefault(); var b = $('button[type="submit"]', e.target); busy(b, true);
+      api('POST', 'auth/login', { email: val('email'), password: val('pw') }).then(function (r) {
+        if (r.mfa) { sessionStorage.setItem('om_mfa', JSON.stringify({ mode: r.mfa, factorId: r.factorId })); go('mfa'); }
+        else { ME = null; go('dashboard'); }
+      }).catch(function (e) { busy(b, false); fail(e); });
+    });
+  }
+
+  function viewMfa() {
+    drawNav(null);
+    var st = {}; try { st = JSON.parse(sessionStorage.getItem('om_mfa') || '{}'); } catch (e) {}
+    var verifyForm = function (factorId, enrolling, intro) {
+      return intro + '<form class="form" id="mf">' + field('code', '6-digit code', '', { auto: 'one-time-code', hint: 'From your authenticator app.' }) +
+        '<div class="actions"><button class="btn" type="submit">' + (enrolling ? 'Turn on and sign in' : 'Verify') + '</button></div></form>';
+    };
+    var bind = function (factorId, enrolling) {
+      $('#code').setAttribute('inputmode', 'numeric'); $('#code').focus();
+      $('#mf').addEventListener('submit', function (e) {
+        e.preventDefault(); var b = $('button[type="submit"]', e.target); busy(b, true);
+        api('POST', 'auth/mfa/verify', { factorId: factorId, code: val('code'), enrolling: enrolling }).then(function () {
+          sessionStorage.removeItem('om_mfa'); ME = null; go('dashboard');
+        }).catch(function (e) { busy(b, false); fail(e); });
+      });
+    };
+    if (st.mode === 'verify' && st.factorId) {
+      view.innerHTML = '<div class="panel narrow"><h1>Two-step sign-in</h1>' + verifyForm(st.factorId, false, '<p class="lede">Enter the code your authenticator app shows for this site.</p>') + '</div>';
+      return bind(st.factorId, false);
+    }
+    view.innerHTML = '<div class="panel narrow"><h1>Set up two-step sign-in</h1><p class="muted">Loading...</p></div>';
+    api('POST', 'auth/mfa/enroll').then(function (r) {
+      view.innerHTML = '<div class="panel narrow"><h1>Set up two-step sign-in</h1>' +
+        '<p class="lede">Super Admins must use an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and similar). Scan this code with it.</p>' +
+        '<div class="qr"><img alt="QR code for your authenticator app" src="' + esc(r.qr) + '"></div>' +
+        '<p class="small">Cannot scan? Type this key into the app: <code class="secret">' + esc(r.secret) + '</code></p>' +
+        verifyForm(r.factorId, true, '') + '</div>';
+      bind(r.factorId, true);
+    }).catch(function (e) { if (e.status === 401) go('login', e.message); else fail(e); });
+  }
+
+  function viewForgot() {
+    view.innerHTML = '<div class="panel narrow"><h1>Reset your password</h1><p class="lede">We will email you a link to choose a new password.</p>' +
+      '<form class="form" id="f">' + field('email', 'Email', '', { type: 'email', auto: 'username', required: true }) +
+      '<div class="actions"><button class="btn" type="submit">Send link</button><span class="spacer"></span><a href="#login">Back to sign in</a></div></form></div>';
+    $('#f').addEventListener('submit', function (e) {
+      e.preventDefault();
+      api('POST', 'auth/forgot', { email: val('email') }).then(function () {
+        view.innerHTML = '<div class="panel narrow"><h1>Check your email</h1><p>If that address belongs to a staff account, a link is on its way. It works once.</p><p><a href="#login">Back to sign in</a></p></div>';
+      }).catch(fail);
+    });
+  }
+
+  function adoptFromLink(hash) {
+    var p = new URLSearchParams(hash);
+    history.replaceState(null, '', location.pathname);   // the tokens leave the address bar at once
+    api('POST', 'auth/adopt', { access_token: p.get('access_token'), refresh_token: p.get('refresh_token') })
+      .then(function () { ME = null; go('set-password'); })
+      .catch(function (e) { viewLogin(e.message); });
+  }
+
+  function viewSetPassword() {
+    view.innerHTML = '<div class="panel narrow"><h1>Choose a password</h1><p class="lede">At least 12 characters. A short sentence is easy to remember and hard to guess.</p>' +
+      '<form class="form" id="f">' + field('pw1', 'New password', '', { type: 'password', auto: 'new-password' }) + field('pw2', 'Type it again', '', { type: 'password', auto: 'new-password' }) +
+      '<div class="actions"><button class="btn" type="submit">Save password</button></div></form></div>';
+    $('#f').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (val('pw1') !== val('pw2')) return toast('The two passwords are not the same.', true);
+      api('POST', 'auth/password', { password: val('pw1') }).then(function () { toast('Password saved.'); ME = null; go(isSuper() ? 'mfa' : 'dashboard'); }).catch(fail);
+    });
+  }
+
+  /* ------------------------------------------------------------ dashboard */
+  function viewDashboard() {
+    view.innerHTML = '<h1>Dashboard</h1><p class="lede">Welcome back, ' + esc(ME.profile.display_name || ME.profile.email) + '.</p><p class="muted">Loading...</p>';
+    api('GET', 'dashboard').then(function (d) {
+      var c = d.counts;
+      var stat = function (n, l) { return '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>'; };
+      view.innerHTML = '<h1>Dashboard</h1><p class="lede">Welcome back, ' + esc(ME.profile.display_name || ME.profile.email) + '.</p>' +
+        '<div class="stats">' + stat(c.published, 'Published items') + stat(c.drafts, 'Pending drafts') + stat(c.in_review, 'Waiting for review') + stat(c.scheduled, 'Scheduled releases') + '</div>' +
+        '<div class="split2"><div class="panel"><h2>Quick actions</h2><div class="actions">' +
+          (canPublish() ? '<a class="btn sm" href="#menus">Add a menu link</a><a class="btn ghost sm" href="#settings">Edit global settings</a>' : '') +
+          '<a class="btn ghost sm" href="/?preview=1" target="_blank" rel="noopener">Preview the site with drafts</a><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Open the live site</a></div>' +
+          (d.recent.length ? '<h2 style="margin-top:22px">Your unfinished drafts</h2><ul class="list">' + d.recent.map(function (e) {
+            return '<li><span class="grow">' + esc(e.kind.replace('_', ' ')) + ': ' + esc(e.key) + '</span><span class="meta">' + esc(when(e.updated_at)) + '</span><a href="#' + (e.kind === 'menu_item' ? 'menus' : 'settings') + '">Open</a></li>';
+          }).join('') + '</ul>' : '') +
+        '</div><div class="panel"><h2>Recent activity</h2>' + activityList(d.activity) + (canPublish() ? '<p><a href="#audit">Full audit log</a></p>' : '') + '</div></div>';
+    }).catch(fail);
+  }
+  var ACTION = { insert: 'created', update: 'edited', delete: 'deleted', publish: 'published', unpublish: 'unpublished', show: 'showed', hide: 'hid', role_change: 'changed the role of',
+    login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts' };
+  function activityList(rows) {
+    if (!rows.length) return '<p class="muted">Nothing yet.</p>';
+    return '<ul class="list">' + rows.map(function (r) {
+      var act = ACTION[r.action] || r.action.replace('status:', 'set status to ').replace('_', ' ');
+      return '<li><span class="grow"><b>' + esc(r.actor_email || 'Someone') + '</b> ' + esc(act) + (r.summary ? ' <span class="muted">' + esc(r.summary) + '</span>' : '') + '</span><span class="meta">' + esc(when(r.at)) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+
+  /* ------------------------------------------------------------ shared: publish bar and revisions for one entry */
+  function workflowBar(e) {
+    if (!e) return '';
+    var b = '<div class="actions" data-id="' + e.id + '">' + badge(e) + '<span class="spacer"></span>';
+    if (canPublish()) {
+      b += '<button class="btn sm" data-act="publish" type="button">Publish now</button>';
+      b += '<button class="btn ghost sm" data-act="schedule" type="button">Schedule</button>';
+      if (e.status === 'scheduled') b += '<button class="btn ghost sm" data-act="cancel_schedule" type="button">Cancel schedule</button>';
+      if (e.published) b += '<button class="btn ghost sm" data-act="unpublish" type="button">Unpublish</button>';
+    } else if (e.status === 'draft') b += '<button class="btn sm" data-act="submit" type="button">Send for review</button>';
+    return b + '</div>';
+  }
+  function bindWorkflow(root, after) {
+    $$('[data-act]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (dirty) return toast('Save your changes first.', true);
+        var id = btn.closest('[data-id]').dataset.id, act = btn.dataset.act, body = { id: id, action: act };
+        if (act === 'schedule') {
+          var s = prompt('Publish at (your local time), for example ' + new Date(Date.now() + 864e5).toISOString().slice(0, 16).replace('T', ' '));
+          if (!s) return; var d = new Date(s.replace(' ', 'T')); if (isNaN(d)) return toast('That date was not understood.', true);
+          body.scheduled_at = d.toISOString();
+        }
+        if (act === 'unpublish' && !confirm('Take this off the live site? Its content stays here as a draft.')) return;
+        busy(btn, true);
+        api('POST', 'entry/action', body).then(function () { toast({ publish: 'Published. Live within a few seconds.', schedule: 'Scheduled.', unpublish: 'Taken off the live site.', submit: 'Sent for review.' }[act] || 'Done.'); after(); })
+          .catch(function (e) { busy(btn, false); fail(e); });
+      });
+    });
+  }
+  function revisionsPanel(id, after) {
+    var box = document.createElement('div'); box.className = 'panel'; box.innerHTML = '<h2>Saved versions</h2><p class="muted">Loading...</p>';
+    api('GET', 'entry?id=' + encodeURIComponent(id)).then(function (r) {
+      box.innerHTML = '<h2>Saved versions</h2><p class="small muted">The last 20 saves. Restoring one makes it the current draft; nothing goes live until it is published.</p><ul class="list">' +
+        r.revisions.map(function (v, i) {
+          return '<li><span class="grow">' + esc(when(v.created_at)) + (i === 0 ? ' <span class="status">current</span>' : '') + '</span>' +
+            (i ? '<button class="btn ghost sm" type="button" data-rev="' + v.id + '">Restore</button>' : '') + '</li>';
+        }).join('') + '</ul>';
+      $$('[data-rev]', box).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('Replace the current draft with this version?')) return;
+          api('POST', 'entry/action', { id: id, action: 'restore', revision_id: +b.dataset.rev }).then(function () { setDirty(false); toast('Version restored as the draft.'); after(); }).catch(fail);
+        });
+      });
+    }).catch(fail);
+    return box;
+  }
+
+  /* ------------------------------------------------------------ global settings */
+  function viewSettings() {
+    if (!canPublish()) return viewDashboard();
+    view.innerHTML = '<h1>Global settings</h1><p class="muted">Loading...</p>';
+    api('GET', 'entries?kind=setting').then(function (r) {
+      var site = r.entries.find(function (e) { return e.key === 'site'; });
+      var admin = r.entries.find(function (e) { return e.key === 'admin'; });
+      var d = (site && site.draft) || { site_name: 'Olympiad Paper Archive', title_template: '%s - Olympiad Paper Archive',
+        meta_description: 'A free, independent archive of Bangladesh Mathematical Olympiad and Bangladesh Physics Olympiad past papers, with every readable problem tagged by topic.' };
+      var social = (d.social || []).concat([{}, {}]).slice(0, Math.max(2, (d.social || []).length + 1));
+      view.innerHTML = '<h1>Global settings</h1><p class="lede">Site name, search and sharing details, and contact links used across the public site. The independence notice in the footer is fixed and cannot be changed here.</p>' +
+        '<div class="panel">' + workflowBar(site) + '</div>' +
+        '<form class="form panel" id="sf"><h2>Site and search</h2>' +
+          '<div class="row2">' + field('site_name', 'Site name', d.site_name, { max: 60 }) + field('title_template', 'Page title template', d.title_template, { max: 80, hint: '%s is replaced by the page name, e.g. "%s - Olympiad Paper Archive".' }) + '</div>' +
+          field('meta_description', 'Default meta description', d.meta_description, { max: 160, textarea: true, rows: 3, hint: 'Shown under the site name in search results.' }) +
+          '<div class="row2">' + field('og_image', 'Share image address', d.og_image, { hint: 'The picture shown when someone shares a link. 1200 by 630 pixels works best. A web address or a site path like /assets/share.png.' }) +
+            field('og_image_alt', 'Share image description', d.og_image_alt, { max: 200, hint: 'What the picture shows, for screen readers. Required with a share image.' }) + '</div>' +
+          field('favicon', 'Favicon address', d.favicon, { hint: 'The small icon in the browser tab.' }) +
+          '<h2>Contact</h2><div class="row2">' + field('contact_email', 'Contact email', d.contact_email, { type: 'email' }) + '</div>' +
+          '<div class="fld"><span class="lab">Social profiles</span>' + social.map(function (s, i) {
+            return '<div class="row2">' + field('soc_l' + i, 'Name ' + (i + 1), s.label || '', { max: 40 }) + field('soc_u' + i, 'Address ' + (i + 1), s.url || '', { type: 'url' }) + '</div>';
+          }).join('') + '</div>' +
+          (isSuper() ? '<h2>Custom scripts (Super Admin only)</h2><p class="callout warn">Code added here runs on every visit to the home page. Only paste code from a source you trust, such as an analytics service.</p>' +
+            field('sc_head', 'Header scripts', (d.scripts && d.scripts.head) || '', { textarea: true, max: 5000 }) + field('sc_body', 'Footer scripts', (d.scripts && d.scripts.body_end) || '', { textarea: true, max: 5000 }) : '') +
+          '<div class="actions"><button class="btn" type="submit">Save draft</button><span class="small muted">Saving does not change the live site. Publish when ready.</span></div></form>' +
+        (isSuper() ? '<form class="form panel" id="af"><h2>Admin panel (Super Admin only)</h2>' +
+          field('idle', 'Sign out after this many minutes without activity', (admin && admin.draft.idle_minutes) || 30, { type: 'number', hint: 'From 5 to 240. Takes effect when published.' }) +
+          '<div class="actions" data-id="' + (admin ? admin.id : '') + '"><button class="btn" type="submit">Save and publish</button></div></form>' : '');
+      var f = $('#sf'); liveCounts(view); trackDirty(f);
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var socials = $$('[id^="soc_l"]', f).map(function (el, i) { return { label: val('soc_l' + i), url: val('soc_u' + i) }; }).filter(function (s) { return s.label || s.url; });
+        var draft = { site_name: val('site_name'), title_template: val('title_template'), meta_description: val('meta_description'), og_image: val('og_image'), og_image_alt: val('og_image_alt'),
+          favicon: val('favicon'), contact_email: val('contact_email'), social: socials };
+        if (isSuper()) draft.scripts = { head: val('sc_head'), body_end: val('sc_body') };
+        var b = $('button[type="submit"]', f); busy(b, true);
+        api('POST', 'entry/save', { id: site && site.id, kind: 'setting', key: 'site', draft: draft }).then(function () { setDirty(false); toast('Draft saved. Publish to make it live.'); viewSettings(); })
+          .catch(function (e) { busy(b, false); fail(e); });
+      });
+      bindWorkflow(view, viewSettings);
+      var af = $('#af');
+      if (af) af.addEventListener('submit', function (e) {
+        e.preventDefault();
+        api('POST', 'entry/save', { id: admin && admin.id, kind: 'setting', key: 'admin', draft: { idle_minutes: val('idle') } })
+          .then(function (r) { return api('POST', 'entry/action', { id: r.entry.id, action: 'publish' }); })
+          .then(function () { setDirty(false); toast('Saved.'); }).catch(fail);
+      });
+      if (site) view.appendChild(revisionsPanel(site.id, viewSettings));
+    }).catch(fail);
+  }
+
+  /* ------------------------------------------------------------ menus */
+  function viewMenus(editId) {
+    if (!canPublish()) return viewDashboard();
+    view.innerHTML = '<h1>Menus</h1><p class="muted">Loading...</p>';
+    api('GET', 'entries?kind=menu_item').then(function (r) {
+      var items = r.entries;
+      var byGroup = function (g) { var top = items.filter(function (m) { return m.draft.group === g && !m.parent_id; }); return top; };
+      var kids = function (id) { return items.filter(function (m) { return m.parent_id === id; }); };
+      var row = function (m, list, child) {
+        var i = list.indexOf(m), t = m.draft.target || {};
+        return '<li class="' + (child ? 'child' : '') + '"><span class="grow"><b>' + esc(m.draft.label) + '</b> <span class="meta">' +
+          esc(t.type === 'internal' ? 'Page: ' + t.route : t.url) + (m.draft.new_tab ? ', new tab' : '') + '</span><br>' + badge(m) + '</span>' +
+          '<button class="iconbtn" type="button" data-move="' + m.id + '" data-dir="-1" aria-label="Move ' + esc(m.draft.label) + ' up"' + (i === 0 ? ' disabled' : '') + '>&#8593;</button>' +
+          '<button class="iconbtn" type="button" data-move="' + m.id + '" data-dir="1" aria-label="Move ' + esc(m.draft.label) + ' down"' + (i === list.length - 1 ? ' disabled' : '') + '>&#8595;</button>' +
+          '<button class="btn ghost sm" type="button" data-edit="' + m.id + '">Edit</button></li>';
+      };
+      var any = items.length > 0;
+      view.innerHTML = '<h1>Menus</h1><p class="lede">Links in the header and the footer. While no header link is published, the site keeps its built-in navigation. Header links show in one row; sub-items appear in the footer menus.</p>' +
+        '<div class="split2"><div>' + GROUPS.map(function (g) {
+          var top = byGroup(g[0]);
+          return '<div class="panel"><h2>' + g[1] + '</h2>' + (top.length ? '<ul class="list">' + top.map(function (m) {
+            var k = kids(m.id); return row(m, top, false) + k.map(function (c) { return row(c, k, true); }).join('');
+          }).join('') + '</ul>' : '<p class="muted">No links yet.</p>') + '</div>';
+        }).join('') + '<div class="actions"><button class="btn" type="button" id="addlink">Add a link</button>' + (any ? '<button class="btn ghost" type="button" id="pubmenus">Publish all menu changes</button>' : '') + '</div></div>' +
+        '<div id="editor"></div></div>';
+      $$('[data-edit]', view).forEach(function (b) { b.addEventListener('click', function () { menuEditor(items, items.find(function (m) { return m.id === b.dataset.edit; })); }); });
+      $('#addlink').addEventListener('click', function () { menuEditor(items, null); });
+      var pub = $('#pubmenus');
+      if (pub) pub.addEventListener('click', function () {
+        var todo = items.filter(function (m) { return m.status !== 'published'; });
+        if (!todo.length) return toast('Everything is already published.');
+        busy(pub, true);
+        todo.reduce(function (p, m) { return p.then(function () { return api('POST', 'entry/action', { id: m.id, action: 'publish' }); }); }, Promise.resolve())
+          .then(function () { toast('Menus published. Live within a few seconds.'); viewMenus(); }).catch(function (e) { busy(pub, false); fail(e); });
+      });
+      $$('[data-move]', view).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var m = items.find(function (x) { return x.id === b.dataset.move; });
+          var sibs = items.filter(function (x) { return x.draft.group === m.draft.group && (x.parent_id || null) === (m.parent_id || null); });
+          var i = sibs.indexOf(m), j = i + (+b.dataset.dir); if (j < 0 || j >= sibs.length) return;
+          sibs.splice(i, 1); sibs.splice(j, 0, m);
+          // renumber the whole group in steps of 10 so later inserts fit between
+          Promise.all(sibs.map(function (x, k) { return x.sort_index === k * 10 ? null : api('POST', 'entry/action', { id: x.id, action: 'move', sort_index: k * 10 }); }))
+            .then(function () { viewMenus(); }).catch(fail);
+        });
+      });
+      if (editId) { var m = items.find(function (x) { return x.id === editId; }); if (m) menuEditor(items, m); }
+    }).catch(fail);
+  }
+
+  function menuEditor(items, m) {
+    var d = m ? m.draft : { group: 'header', label: '', target: { type: 'internal', route: 'papers' }, new_tab: false };
+    var t = d.target || { type: 'internal', route: 'home' };
+    var base = t.type === 'internal' ? (t.route.indexOf('study-plan') === 0 ? 'study-plan' : t.route.split('-')[0]) : 'home';
+    var extra = t.type === 'internal' ? t.route.slice(base.length).replace(/^-/, '') : '';
+    var parents = items.filter(function (x) { return !x.parent_id && (!m || x.id !== m.id); });
+    var ed = $('#editor');
+    ed.innerHTML = '<form class="form panel" id="mf"><h2>' + (m ? 'Edit link' : 'New link') + '</h2>' + (m ? workflowBar(m) : '') +
+      '<div class="fld"><label for="grp">Menu</label><select id="grp">' + GROUPS.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === d.group ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></div>' +
+      field('label', 'Label', d.label, { max: 40 }) +
+      '<div class="fld"><span class="lab">Goes to</span><label class="checkrow"><input type="radio" name="tt" value="internal"' + (t.type === 'internal' ? ' checked' : '') + '> A page on this site</label>' +
+        '<label class="checkrow"><input type="radio" name="tt" value="external"' + (t.type === 'external' ? ' checked' : '') + '> A web address</label></div>' +
+      '<div id="t-int" class="row2"><div class="fld"><label for="route">Page</label><select id="route">' + ROUTES.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === base ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
+        field('rx', 'Filters (optional)', extra, { hint: 'Copied from the address after #, e.g. "bdmo-secondary" for #problems-bdmo-secondary.' }) + '</div>' +
+      '<div id="t-ext">' + field('url', 'Web address', t.type === 'external' ? t.url : '', { type: 'url' }) + '</div>' +
+      '<label class="checkrow"><input type="checkbox" id="nt"' + (d.new_tab ? ' checked' : '') + '> Open in a new tab</label>' +
+      '<div class="fld"><label for="par">Sub-item of</label><select id="par"><option value="">None (a top-level link)</option>' + parents.map(function (p) {
+        return '<option value="' + p.id + '"' + (m && m.parent_id === p.id ? ' selected' : '') + '>' + esc(p.draft.label) + ' (' + esc(GROUPS.find(function (g) { return g[0] === p.draft.group; })[1]) + ')</option>';
+      }).join('') + '</select><span class="hint">One level only. A sub-item must be in the same menu as its parent.</span></div>' +
+      '<div class="actions"><button class="btn" type="submit">Save draft</button>' + (m ? '<button class="btn ghost" type="button" id="del">Delete</button>' : '') + '<span class="spacer"></span><button class="btn ghost" type="button" id="cancel">Close</button></div></form>';
+    var f = $('#mf'); liveCounts(f); setDirty(false); trackDirty(f);
+    var sync = function () { var ext = $('input[name="tt"]:checked', f).value === 'external'; $('#t-int').hidden = ext; $('#t-ext').hidden = !ext; };
+    $$('input[name="tt"]', f).forEach(function (r) { r.addEventListener('change', sync); }); sync();
+    $('#cancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    var save = function (skip) {
+      var ext = $('input[name="tt"]:checked', f).value === 'external';
+      var route = val('route') + (val('rx').trim() ? '-' + val('rx').trim().replace(/^#?-?/, '') : '');
+      var body = { id: m && m.id, key: m && m.key, kind: 'menu_item', parent_id: val('par') || null, sort_index: m ? m.sort_index : (items.length + 1) * 10, skipLinkCheck: !!skip,
+        draft: { group: val('grp'), label: val('label'), new_tab: $('#nt').checked, target: ext ? { type: 'external', url: val('url') } : { type: 'internal', route: route } } };
+      var b = $('button[type="submit"]', f); busy(b, true);
+      api('POST', 'entry/save', body).then(function (r) { setDirty(false); toast(ext ? 'Saved. The link answered.' : 'Saved.'); viewMenus(r.entry.id); })
+        .catch(function (e) {
+          busy(b, false);
+          if (e.status === 422 && confirm(e.message + '\n\nSave anyway?')) return save(true);
+          fail(e);
+        });
+    };
+    f.addEventListener('submit', function (e) { e.preventDefault(); save(false); });
+    var del = $('#del');
+    if (del) del.addEventListener('click', function () {
+      if (!confirm('Delete "' + d.label + '"' + (m.published ? ' from the live site too' : '') + '? Its sub-items are deleted with it.')) return;
+      api('POST', 'entry/action', { id: m.id, action: 'delete' }).then(function () { setDirty(false); toast('Deleted.'); viewMenus(); }).catch(fail);
+    });
+    if (m) { bindWorkflow(f, function () { viewMenus(m.id); }); ed.appendChild(revisionsPanel(m.id, function () { viewMenus(m.id); })); }
+    $('#label').focus();
+  }
+
+  /* ------------------------------------------------------------ users */
+  function viewUsers() {
+    if (!isSuper()) return viewDashboard();
+    view.innerHTML = '<h1>Users</h1><p class="muted">Loading...</p>';
+    api('GET', 'users').then(function (r) {
+      view.innerHTML = '<h1>Users</h1><p class="lede">Super Admins manage everything, including users. Editors write, review and publish. Authors write drafts and send them for review.</p>' +
+        '<div class="split2"><div class="panel"><h2>Staff</h2><ul class="list">' + r.users.map(function (u) {
+          var me = u.id === ME.profile.id;
+          return '<li data-uid="' + u.id + '"><span class="grow"><b>' + esc(u.display_name || u.email) + '</b>' + (me ? ' <span class="status">you</span>' : '') + '<br><span class="meta">' + esc(u.email) + '</span>' +
+            (u.active ? '' : ' <span class="status hidden">Inactive</span>') + '</span>' +
+            '<label class="sr" for="role-' + u.id + '">Role of ' + esc(u.email) + '</label><select id="role-' + u.id + '" data-role="' + u.id + '">' +
+            Object.keys(ROLE).map(function (k) { return '<option value="' + k + '"' + (k === u.role ? ' selected' : '') + '>' + ROLE[k] + '</option>'; }).join('') + '</select>' +
+            (me ? '' : '<button class="btn ghost sm" type="button" data-active="' + u.id + '" data-on="' + (u.active ? '0' : '1') + '">' + (u.active ? 'Deactivate' : 'Activate') + '</button>') + '</li>';
+        }).join('') + '</ul></div>' +
+        '<form class="form panel" id="inv"><h2>Invite someone</h2>' + field('iemail', 'Email', '', { type: 'email' }) + field('iname', 'Name', '', { max: 80 }) +
+          '<div class="fld"><label for="irole">Role</label><select id="irole"><option value="author">Author</option><option value="editor">Editor</option><option value="super_admin">Super Admin</option></select></div>' +
+          '<p class="small muted">They get an email with a link to choose a password. Super Admins also set up two-step sign-in.</p>' +
+          '<div class="actions"><button class="btn" type="submit">Send invitation</button></div></form></div>';
+      $$('[data-role]', view).forEach(function (s) {
+        var before = s.value;
+        s.addEventListener('change', function () {
+          if (!confirm('Change this person\'s role to ' + ROLE[s.value] + '?')) { s.value = before; return; }
+          api('POST', 'users/update', { id: s.dataset.role, role: s.value }).then(function () { toast('Role changed.'); before = s.value; }).catch(function (e) { s.value = before; fail(e); });
+        });
+      });
+      $$('[data-active]', view).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var on = b.dataset.on === '1';
+          if (!on && !confirm('Deactivate this account? They are signed out everywhere and cannot sign in until activated again.')) return;
+          api('POST', 'users/update', { id: b.dataset.active, active: on }).then(function () { toast(on ? 'Activated.' : 'Deactivated.'); viewUsers(); }).catch(fail);
+        });
+      });
+      $('#inv').addEventListener('submit', function (e) {
+        e.preventDefault(); var b = $('button[type="submit"]', e.target); busy(b, true);
+        api('POST', 'users/invite', { email: val('iemail'), display_name: val('iname'), role: val('irole') }).then(function (r) { toast('Invitation sent to ' + r.invited + '.'); viewUsers(); })
+          .catch(function (e) { busy(b, false); fail(e); });
+      });
+    }).catch(fail);
+  }
+
+  /* ------------------------------------------------------------ audit log */
+  function viewAudit() {
+    if (!canPublish()) return viewDashboard();
+    view.innerHTML = '<h1>Audit log</h1><p class="lede">Every sign-in, change, publish and role change, newest first. Entries cannot be edited or deleted.</p><div class="panel"><table class="audit"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody id="arows"></tbody></table><div class="actions" style="margin-top:14px"><button class="btn ghost sm" type="button" id="amore">Show older</button></div></div>';
+    var last = null;
+    var load = function () {
+      api('GET', 'audit' + (last ? '?before=' + last : '')).then(function (r) {
+        $('#arows').insertAdjacentHTML('beforeend', r.rows.map(function (x) {
+          var diff = x.before || x.after ? '<details><summary>Before and after</summary><pre>' + esc(JSON.stringify({ before: x.before, after: x.after }, null, 2)) + '</pre></details>' : '';
+          return '<tr><td>' + esc(when(x.at)) + '</td><td>' + esc(x.actor_email || '-') + '</td><td>' + esc(ACTION[x.action] || x.action) + ' <span class="muted">' + esc(x.summary || '') + '</span></td><td>' + diff + '</td></tr>';
+        }).join(''));
+        if (r.rows.length) last = r.rows[r.rows.length - 1].id;
+        $('#amore').hidden = r.rows.length < 50;
+      }).catch(fail);
+    };
+    $('#amore').addEventListener('click', load); load();
+  }
+
+  /* ------------------------------------------------------------ account */
+  function viewAccount() {
+    view.innerHTML = '<h1>Account</h1><div class="split2">' +
+      '<form class="form panel" id="nf"><h2>Your name</h2>' + field('dname', 'Name shown to other staff', ME.profile.display_name, { max: 80 }) + '<div class="actions"><button class="btn" type="submit">Save</button></div></form>' +
+      '<form class="form panel" id="pf"><h2>Change password</h2>' + field('pw1', 'New password', '', { type: 'password', auto: 'new-password', hint: 'At least 12 characters.' }) + field('pw2', 'Type it again', '', { type: 'password', auto: 'new-password' }) + '<div class="actions"><button class="btn" type="submit">Change password</button></div></form>' +
+      '<div class="panel"><h2>Sign out</h2><p class="small muted">You are signed out automatically after ' + ME.idle_minutes + ' minutes without activity.</p><div class="actions"><button class="btn ghost" type="button" id="lo">Sign out</button><button class="btn ghost" type="button" id="loa">Sign out on all devices</button></div></div></div>';
+    $('#nf').addEventListener('submit', function (e) { e.preventDefault(); api('POST', 'users/update', { id: ME.profile.id, display_name: val('dname') }).then(function (r) { ME.profile.display_name = r.user.display_name; drawNav('account'); toast('Saved.'); }).catch(fail); });
+    $('#pf').addEventListener('submit', function (e) {
+      e.preventDefault(); if (val('pw1') !== val('pw2')) return toast('The two passwords are not the same.', true);
+      api('POST', 'auth/password', { password: val('pw1') }).then(function () { toast('Password changed.'); e.target.reset(); }).catch(fail);
+    });
+    var out = function (all) { api('POST', 'auth/logout', { everywhere: all }).then(function () { ME = null; go('login'); toast(all ? 'Signed out on every device.' : 'Signed out.'); }).catch(fail); };
+    $('#lo').addEventListener('click', function () { out(false); });
+    $('#loa').addEventListener('click', function () { if (confirm('Sign out on every device, including this one?')) out(true); });
+  }
+
+  route();
+})();

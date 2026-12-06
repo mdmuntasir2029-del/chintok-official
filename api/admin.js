@@ -1,0 +1,358 @@
+// The admin panel's API: one Vercel function for every /api/admin/... route (vercel.json rewrites
+// /api/admin/<route> to /api/admin?r=<route>), which keeps the project well under the Hobby plan's
+// function limit. Every route checks its role here AND runs with the user's own token, so Postgres
+// row-level security and the guard triggers (supabase/migrations) have the final say.
+import { readFileSync } from 'node:fs';
+import { send, readBody, checkCsrf, clientIp, siteOrigin, cookie, addCookies, HttpError } from './_lib/http.js';
+import { anonClient, userClient, serviceClient, dbError } from './_lib/supa.js';
+import { requireSession, setSessionCookies, clearSessionCookies, isSuper, canPublish, requireRole, jwtPayload } from './_lib/session.js';
+import * as V from './_lib/validate.js';
+
+const MINUTE = 60 * 1000;
+const staffHint = (req, on) => {
+  // a marker the public site reads to know it should ask for staff notes; it holds no secret
+  const parts = [`om_staff=${on ? '1' : ''}`, 'Path=/', 'SameSite=Lax', `Max-Age=${on ? 7 * 24 * 3600 : 0}`];
+  if (!/^(localhost|127\.0\.0\.1)/.test(String(req.headers.host))) parts.push('Secure');
+  return parts.join('; ');
+};
+
+/* ------------------------------------------------------------------ sign-in */
+async function rateLimited(email, ip) {
+  const svc = serviceClient(), since = new Date(Date.now() - 15 * MINUTE).toISOString();
+  const [byEmail, byIp] = await Promise.all([
+    svc.from('login_attempts').select('id', { count: 'exact', head: true }).eq('email', email).eq('ok', false).gte('at', since),
+    svc.from('login_attempts').select('id', { count: 'exact', head: true }).eq('ip', ip).eq('ok', false).gte('at', since),
+  ]);
+  return (byEmail.count || 0) >= 5 || (byIp.count || 0) >= 20;
+}
+async function recordAttempt(email, ip, ok) {
+  const svc = serviceClient();
+  await svc.from('login_attempts').insert({ email, ip, ok });
+  if (!ok) await svc.from('audit_log').insert({ action: 'login_failed', entity: 'auth', summary: email });
+}
+
+/** After a password or MFA step: what the user still has to do, or that they are in. */
+async function nextStep(session) {
+  const db = userClient(session.access_token);
+  const claims = jwtPayload(session.access_token) || {};
+  const { data: profile } = await db.from('profiles').select('id, email, display_name, role, active').eq('id', claims.sub).maybeSingle();
+  if (!profile || !profile.active) return { blocked: true };
+  const c = anonClient();
+  await c.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+  const { data: f } = await c.auth.mfa.listFactors();
+  const verified = (f?.totp || []).filter(x => x.status === 'verified');
+  if ((claims.aal || 'aal1') !== 'aal2') {
+    if (verified.length) return { profile, mfa: 'verify', factorId: verified[0].id };
+    if (profile.role === 'super_admin') return { profile, mfa: 'enroll' };
+  }
+  return { profile, mfa: null, hasMfa: verified.length > 0 };
+}
+
+const routes = {
+  'POST auth/login': async (req, res) => {
+    const b = await readBody(req);
+    const email = V.email(b.email, 'Email', { required: true });
+    const password = typeof b.password === 'string' ? b.password : '';
+    if (!password) throw new HttpError(400, 'Password: required.');
+    const ip = clientIp(req);
+    if (await rateLimited(email, ip)) throw new HttpError(429, 'Too many failed sign-ins. Wait 15 minutes and try again.');
+    const { data, error } = await anonClient().auth.signInWithPassword({ email, password });
+    if (error || !data?.session) { await recordAttempt(email, ip, false); throw new HttpError(401, 'Email or password is not right.'); }
+    const step = await nextStep(data.session);
+    if (step.blocked) { await recordAttempt(email, ip, false); throw new HttpError(403, 'This account is not an active staff account. Ask a Super Admin to activate it.'); }
+    await recordAttempt(email, ip, true);
+    setSessionCookies(req, res, data.session);
+    if (!step.mfa) { await userClient(data.session.access_token).rpc('log_event', { p_action: 'login' }); addCookies(res, [staffHint(req, true)]); }
+    send(res, 200, { profile: step.profile, mfa: step.mfa, factorId: step.factorId || null });
+  },
+
+  'POST auth/mfa/enroll': async (req, res) => {
+    const s = await requireSession(req, res, { allowAal1: true });
+    const c = anonClient();
+    await c.auth.setSession({ access_token: s.at, refresh_token: s.rt });
+    // drop half-finished enrolments so a retry starts clean
+    const { data: f } = await c.auth.mfa.listFactors();
+    for (const x of (f?.all || []).filter(x => x.status === 'unverified')) await c.auth.mfa.unenroll({ factorId: x.id });
+    const { data, error } = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator app ' + new Date().toISOString().slice(0, 10) });
+    if (error) throw new HttpError(400, error.message);
+    send(res, 200, { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+  },
+
+  'POST auth/mfa/verify': async (req, res) => {
+    const s = await requireSession(req, res, { allowAal1: true });
+    const b = await readBody(req);
+    const code = String(b.code || '').replace(/\s/g, '');
+    if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'Enter the 6-digit code from your authenticator app.');
+    if (typeof b.factorId !== 'string') throw new HttpError(400, 'Missing factor.');
+    const c = anonClient();
+    await c.auth.setSession({ access_token: s.at, refresh_token: s.rt });
+    const { data, error } = await c.auth.mfa.challengeAndVerify({ factorId: b.factorId, code });
+    if (error || !data) throw new HttpError(401, 'That code is not right, or it has expired. Try the current one.');
+    const { data: sess } = await c.auth.getSession();
+    if (!sess?.session) throw new HttpError(500, 'Could not finish signing in.');
+    setSessionCookies(req, res, sess.session);
+    const db = userClient(sess.session.access_token);
+    await db.rpc('log_event', { p_action: b.enrolling ? 'mfa_enrolled' : 'mfa_verified' });
+    await db.rpc('log_event', { p_action: 'login' });
+    addCookies(res, [staffHint(req, true)]);
+    send(res, 200, { ok: true });
+  },
+
+  'POST auth/logout': async (req, res) => {
+    const b = await readBody(req);
+    try {
+      const s = await requireSession(req, res, { allowAal1: true });
+      await s.db.rpc('log_event', { p_action: b.everywhere ? 'logout_all' : 'logout' });
+      const c = anonClient();
+      await c.auth.setSession({ access_token: s.at, refresh_token: s.rt });
+      // "everywhere" revokes every refresh token of this user, so all devices are signed out
+      await c.auth.signOut({ scope: b.everywhere ? 'global' : 'local' });
+    } catch { /* already signed out */ }
+    clearSessionCookies(req, res);
+    addCookies(res, [staffHint(req, false)]);
+    send(res, 200, { ok: true });
+  },
+
+  // an invite or password-reset email link lands on /admin with tokens in the address; this turns them into cookies
+  'POST auth/adopt': async (req, res) => {
+    const b = await readBody(req);
+    if (typeof b.access_token !== 'string' || typeof b.refresh_token !== 'string') throw new HttpError(400, 'The link is incomplete. Ask for a new one.');
+    const { data, error } = await anonClient().auth.getUser(b.access_token);
+    if (error || !data?.user) throw new HttpError(401, 'This link has expired. Ask for a new one.');
+    setSessionCookies(req, res, { access_token: b.access_token, refresh_token: b.refresh_token });
+    send(res, 200, { ok: true, email: data.user.email });
+  },
+
+  'POST auth/password': async (req, res) => {
+    const s = await requireSession(req, res, { allowAal1: true });
+    const b = await readBody(req);
+    const pw = typeof b.password === 'string' ? b.password : '';
+    if (pw.length < 12) throw new HttpError(400, 'Password: at least 12 characters.');
+    const c = anonClient();
+    await c.auth.setSession({ access_token: s.at, refresh_token: s.rt });
+    const { error } = await c.auth.updateUser({ password: pw });
+    if (error) throw new HttpError(400, error.message);
+    send(res, 200, { ok: true });
+  },
+
+  'POST auth/forgot': async (req, res) => {
+    const b = await readBody(req);
+    const email = V.email(b.email, 'Email', { required: true });
+    await anonClient().auth.resetPasswordForEmail(email, { redirectTo: siteOrigin(req) + '/admin/' });
+    // same answer whether or not the address exists, so the form cannot be used to find staff emails
+    send(res, 200, { ok: true });
+  },
+
+  'GET auth/me': async (req, res) => {
+    const s = await requireSession(req, res, { allowAal1: true });
+    send(res, 200, { profile: s.profile, aal: s.aal, idle_minutes: s.idle, mfa_needed: s.profile.role === 'super_admin' && s.aal !== 'aal2' });
+  },
+
+  /* ---------------------------------------------------------------- dashboard */
+  'GET dashboard': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data: rows, error } = await s.db.from('entries').select('kind, status, published, updated_at, scheduled_at, author_id');
+    if (error) throw dbError(error);
+    const count = f => rows.filter(f).length;
+    const { data: activity } = await s.db.from('audit_log').select('id, at, actor_email, action, entity, summary').order('id', { ascending: false }).limit(15);
+    const { data: mine } = await s.db.from('entries').select('id, kind, key, status, updated_at').eq('author_id', s.profile.id).neq('status', 'published').order('updated_at', { ascending: false }).limit(5);
+    send(res, 200, {
+      counts: { published: count(r => r.published !== null), drafts: count(r => r.status === 'draft' || r.status === 'in_review'),
+        in_review: count(r => r.status === 'in_review'), scheduled: count(r => r.status === 'scheduled') },
+      activity: activity || [], recent: mine || [],
+    });
+  },
+
+  /* ---------------------------------------------------------------- entries */
+  'GET entries': async (req, res) => {
+    const s = await requireSession(req, res);
+    const kind = String(req.query.kind || '');
+    let q = s.db.from('entries').select('id, kind, key, draft, published, scheduled, scheduled_at, status, visible, show_from, show_until, sort_index, parent_id, author_id, updated_at, published_at');
+    if (kind) q = q.eq('kind', kind);
+    const { data, error } = await q.order('sort_index').order('created_at');
+    if (error) throw dbError(error);
+    send(res, 200, { entries: data });
+  },
+
+  'GET entry': async (req, res) => {
+    const s = await requireSession(req, res);
+    const id = String(req.query.id || '');
+    const { data, error } = await s.db.from('entries').select('*').eq('id', id).single();
+    if (error) throw dbError(error);
+    const { data: revs } = await s.db.from('revisions').select('id, draft, status, author_id, created_at').eq('entry_id', id).order('id', { ascending: false });
+    send(res, 200, { entry: data, revisions: revs || [] });
+  },
+
+  // save a draft (create or update); validation depends on the kind
+  'POST entry/save': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const kind = b.kind;
+    let key = b.key, draft;
+    if (kind === 'setting') {
+      if (b.key === 'site') draft = V.siteSettings(b.draft);
+      else if (b.key === 'admin') { if (!isSuper(s)) throw new HttpError(403, 'Only a Super Admin can change admin panel settings.'); draft = V.adminSettings(b.draft); }
+      else throw new HttpError(400, 'Unknown setting.');
+      // editors keep whatever scripts are already saved; only Super Admins send new ones
+      if (b.key === 'site' && !isSuper(s)) {
+        const { data: cur } = await s.db.from('entries').select('draft').eq('kind', 'setting').eq('key', 'site').maybeSingle();
+        if (cur?.draft?.scripts) draft.scripts = cur.draft.scripts; else delete draft.scripts;
+      }
+    } else if (kind === 'menu_item') {
+      draft = V.menuItem(b.draft);
+      if (draft.target.type === 'external' && !b.skipLinkCheck) {
+        const [chk] = await V.checkLinks([draft.target.url]);
+        if (!chk.ok) throw new HttpError(422, `The link does not work: ${chk.note}. Fix the address, or save with "Save anyway".`, { linkCheck: chk });
+      }
+      key = typeof key === 'string' && /^[a-z0-9-]{1,60}$/.test(key) ? key : 'm-' + Math.random().toString(36).slice(2, 10);
+    } else {
+      throw new HttpError(400, 'This kind of content arrives in a later milestone.');
+    }
+    const row = { kind, key, draft, sort_index: V.int(b.sort_index, 'Order', { min: 0, max: 100000 }) };
+    if (kind === 'menu_item') {
+      row.parent_id = b.parent_id || null;
+      if (row.parent_id) {
+        const { data: parent } = await s.db.from('entries').select('id, parent_id, draft').eq('id', row.parent_id).single();
+        if (!parent || parent.parent_id) throw new HttpError(400, 'Sub-items can go only one level deep.');
+        if (parent.draft.group !== draft.group) throw new HttpError(400, 'A sub-item must be in the same menu as its parent.');
+        if (b.id && b.id === row.parent_id) throw new HttpError(400, 'A link cannot be its own parent.');
+      }
+    }
+    let result;
+    if (b.id) {
+      const { data: cur, error: e1 } = await s.db.from('entries').select('status, published').eq('id', b.id).single();
+      if (e1) throw dbError(e1);
+      // a change to something published or scheduled becomes a pending draft; the live version stays until published
+      row.status = cur.status === 'in_review' ? 'in_review' : 'draft';
+      const { data, error } = await s.db.from('entries').update(row).eq('id', b.id).select().single();
+      if (error) throw dbError(error); result = data;
+    } else {
+      const { data, error } = await s.db.from('entries').insert(row).select().single();
+      if (error) throw dbError(error); result = data;
+    }
+    send(res, 200, { entry: result });
+  },
+
+  // workflow actions on one entry
+  'POST entry/action': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const { data: e, error: e1 } = await s.db.from('entries').select('*').eq('id', String(b.id || '')).single();
+    if (e1) throw dbError(e1);
+    const editorOnly = () => { if (!canPublish(s)) throw new HttpError(403, 'Only Editors and Super Admins can do this.'); };
+    let patch;
+    switch (b.action) {
+      case 'submit': patch = { status: 'in_review' }; break;
+      case 'back_to_draft': patch = { status: 'draft' }; break;
+      case 'publish': editorOnly(); patch = { published: e.draft, status: 'published', scheduled: null, scheduled_at: null }; break;
+      case 'unpublish': editorOnly(); patch = { published: null, status: 'draft', scheduled: null, scheduled_at: null }; break;
+      case 'schedule': {
+        editorOnly();
+        const at = V.isoTime(b.scheduled_at, 'Publish at', { required: true });
+        if (new Date(at) <= new Date()) throw new HttpError(400, 'Publish at: choose a time in the future.');
+        patch = { scheduled: e.draft, scheduled_at: at, status: 'scheduled' }; break;
+      }
+      case 'cancel_schedule': editorOnly(); patch = { scheduled: null, scheduled_at: null, status: 'draft' }; break;
+      case 'visibility': {
+        editorOnly();
+        const show_from = V.isoTime(b.show_from, 'Show from'), show_until = V.isoTime(b.show_until, 'Hide after');
+        if (show_from && show_until && new Date(show_until) <= new Date(show_from)) throw new HttpError(400, 'Hide after must be later than Show from.');
+        patch = { visible: V.bool(b.visible), show_from, show_until }; break;
+      }
+      case 'restore': {
+        const { data: rev, error } = await s.db.from('revisions').select('draft').eq('id', V.int(b.revision_id, 'Revision', { min: 1 })).eq('entry_id', e.id).single();
+        if (error) throw dbError(error);
+        patch = { draft: rev.draft, status: 'draft' }; break;
+      }
+      case 'move': patch = { sort_index: V.int(b.sort_index, 'Order', { min: 0, max: 100000 }) }; break;
+      case 'delete': {
+        const { error } = await s.db.from('entries').delete().eq('id', e.id);
+        if (error) throw dbError(error);
+        return send(res, 200, { deleted: true });
+      }
+      default: throw new HttpError(400, 'Unknown action.');
+    }
+    const { data, error } = await s.db.from('entries').update(patch).eq('id', e.id).select().single();
+    if (error) throw dbError(error);
+    send(res, 200, { entry: data });
+  },
+
+  'POST links/check': async (req, res) => {
+    await requireSession(req, res);
+    const b = await readBody(req);
+    const urls = (Array.isArray(b.urls) ? b.urls : []).filter(u => typeof u === 'string').slice(0, 40);
+    send(res, 200, { results: await V.checkLinks(urls) });
+  },
+
+  /* ---------------------------------------------------------------- users (Super Admin) */
+  'GET users': async (req, res) => {
+    const s = await requireSession(req, res); requireRole(s, 'super_admin');
+    const { data, error } = await s.db.from('profiles').select('id, email, display_name, role, active, created_at').order('created_at');
+    if (error) throw dbError(error);
+    send(res, 200, { users: data });
+  },
+
+  'POST users/invite': async (req, res) => {
+    const s = await requireSession(req, res); requireRole(s, 'super_admin');
+    const b = await readBody(req);
+    const email = V.email(b.email, 'Email', { required: true });
+    const role = ['super_admin', 'editor', 'author'].includes(b.role) ? b.role : null;
+    if (!role) throw new HttpError(400, 'Role: choose Super Admin, Editor or Author.');
+    const display_name = V.plainText(b.display_name, 'Name', { max: 80 });
+    const svc = serviceClient();
+    const { data, error } = await svc.auth.admin.inviteUserByEmail(email, { redirectTo: siteOrigin(req) + '/admin/' });
+    if (error) throw new HttpError(400, /already been registered/i.test(error.message) ? 'This email already has an account. Change its role in the list instead.' : error.message);
+    // the role change itself goes through the caller's own token, so the database checks it and logs who did it
+    const { error: e2 } = await s.db.from('profiles').update({ role, active: true, display_name }).eq('id', data.user.id);
+    if (e2) throw dbError(e2);
+    send(res, 200, { invited: email });
+  },
+
+  'POST users/update': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const patch = {};
+    if (b.display_name !== undefined) patch.display_name = V.plainText(b.display_name, 'Name', { max: 80 });
+    if (b.role !== undefined) { if (!['super_admin', 'editor', 'author'].includes(b.role)) throw new HttpError(400, 'Unknown role.'); patch.role = b.role; }
+    if (b.active !== undefined) patch.active = V.bool(b.active);
+    if ((patch.role || patch.active !== undefined) && !isSuper(s)) throw new HttpError(403, 'Only a Super Admin can change roles.');
+    const { data, error } = await s.db.from('profiles').update(patch).eq('id', String(b.id || '')).select().single();
+    if (error) throw dbError(error);
+    // deactivating someone also ends their sessions on every device
+    if (patch.active === false) { try { await serviceClient().auth.admin.signOut(String(b.id), 'global'); } catch { /* best effort */ } }
+    send(res, 200, { user: data });
+  },
+
+  /* ---------------------------------------------------------------- audit */
+  'GET audit': async (req, res) => {
+    const s = await requireSession(req, res);
+    let q = s.db.from('audit_log').select('*').order('id', { ascending: false }).limit(50);
+    if (req.query.before) q = q.lt('id', V.int(req.query.before, 'before', { min: 1 }));
+    const { data, error } = await q;
+    if (error) throw dbError(error);
+    send(res, 200, { rows: data });
+  },
+
+  /* ---------------------------------------------------------------- notes for staff viewing the public site */
+  'GET staff/extras': async (req, res) => {
+    const s = await requireSession(req, res);
+    let extras;
+    try { extras = JSON.parse(readFileSync(new URL('./_data/staff_extras.json', import.meta.url), 'utf8')); }
+    catch { throw new HttpError(503, 'Staff notes are not built yet (run build/build_data.py).'); }
+    send(res, 200, { profile: { role: s.profile.role, display_name: s.profile.display_name }, ...extras }, { 'Cache-Control': 'private, no-store' });
+  },
+};
+
+export default async function handler(req, res) {
+  try {
+    const route = String(req.query.r || '').replace(/^\/+|\/+$/g, '');
+    const fn = routes[`${req.method} ${route}`];
+    if (!fn) throw new HttpError(404, 'No such admin route.');
+    checkCsrf(req);
+    await fn(req, res);
+  } catch (e) {
+    const status = e instanceof HttpError ? e.status : 500;
+    if (status === 500) console.error(e);
+    send(res, status, { error: status === 500 ? 'Something went wrong on the server. Try again; if it keeps happening, tell a Super Admin.' : e.message, ...(e.extra || {}) });
+  }
+}

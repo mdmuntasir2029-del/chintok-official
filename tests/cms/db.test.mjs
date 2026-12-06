@@ -1,0 +1,136 @@
+// Permission and workflow rules of the CMS schema, run against real Postgres.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, addUser, as, user } from './pg.mjs';
+
+let db, SUPER, EDITOR, AUTHOR, AUTHOR2, STRAY;
+before(async () => {
+  db = await freshDb();
+  SUPER = await addUser(db, 'super@example.org', 'super_admin');
+  EDITOR = await addUser(db, 'editor@example.org', 'editor');
+  AUTHOR = await addUser(db, 'author@example.org', 'author');
+  AUTHOR2 = await addUser(db, 'author2@example.org', 'author');
+  STRAY = await addUser(db, 'stray@example.org', null);
+});
+const q = (sql, p) => db.query(sql, p);
+const DENY = /42501|staff|cannot|Only|Super|Authors|permission|row-level/i;
+/** refused: either an error, or (row-level security on UPDATE/DELETE) no rows touched */
+const denied = async (p, re) => {
+  let r;
+  try { r = await p; } catch (e) { assert.match(e.message, re || DENY); return; }
+  assert.ok(r && r.affectedRows === 0 && !re, 'expected a refusal, got ' + JSON.stringify(r && r.affectedRows));
+};
+
+test('a fresh sign-up is inactive and sees nothing', async () => {
+  const r = await as(db, user(STRAY, 'aal2'), () => q('select * from entries'));
+  assert.equal(r.rows.length, 0);
+  await denied(as(db, user(STRAY), () => q("insert into entries (kind, key) values ('post', 'x')")));
+});
+
+test('anonymous visitors cannot read tables but can read published content', async () => {
+  await denied(as(db, null, () => q('select * from entries')), /permission denied/);
+  const r = await as(db, null, () => q('select site_content() as c'));
+  assert.equal(r.rows[0].c.preview, false);
+});
+
+test('a Super Admin without MFA is refused; with MFA is allowed', async () => {
+  await denied(as(db, user(SUPER, 'aal1'), () => q("insert into entries (kind, key, draft) values ('setting', 'site', '{}')")));
+  const r = await as(db, user(SUPER, 'aal1'), () => q('select * from entries'));
+  assert.equal(r.rows.length, 0, 'no reads either without MFA');
+  await as(db, user(SUPER, 'aal2'), () => q(`insert into entries (kind, key, draft) values ('setting', 'site', '{"title_template": "%s - Archive", "scripts": {"head": ""}}')`));
+});
+
+test('editors cannot touch custom scripts or admin settings, but can edit other settings', async () => {
+  await as(db, user(EDITOR), () => q(`update entries set draft = jsonb_set(draft, '{title_template}', '"%s | Archive"') where kind = 'setting' and key = 'site'`));
+  await denied(as(db, user(EDITOR), () => q(`update entries set draft = jsonb_set(draft, '{scripts}', '{"head": "<script>x</script>"}') where kind = 'setting' and key = 'site'`)));
+  await denied(as(db, user(EDITOR), () => q(`update entries set draft = '{"idle_minutes": 999}' where kind = 'setting' and key = 'admin'`)));
+});
+
+test('authors: own drafts only, no settings or menus, no publishing or visibility', async () => {
+  await denied(as(db, user(AUTHOR), () => q(`insert into entries (kind, key) values ('menu_item', 'm1')`)));
+  await denied(as(db, user(AUTHOR), () => q(`update entries set draft = '{}' where kind = 'setting' and key = 'site'`)));
+  await as(db, user(AUTHOR), () => q(`insert into entries (kind, key, draft) values ('post', 'my-post', '{"title": "Mine"}')`));
+  await denied(as(db, user(AUTHOR), () => q(`insert into entries (kind, key, draft, published) values ('post', 'sneaky', '{}', '{}')`)));
+  await denied(as(db, user(AUTHOR), () => q(`update entries set published = draft where key = 'my-post'`)));
+  await denied(as(db, user(AUTHOR), () => q(`update entries set status = 'published' where key = 'my-post'`)));
+  await denied(as(db, user(AUTHOR), () => q(`update entries set visible = false where key = 'my-post'`)));
+  await as(db, user(AUTHOR), () => q(`update entries set status = 'in_review', draft = '{"title": "Mine, edited"}' where key = 'my-post'`));
+  // another author's update silently matches no rows (row-level security)
+  const r = await as(db, user(AUTHOR2), () => q(`update entries set draft = '{}' where key = 'my-post'`));
+  assert.equal(r.affectedRows, 0);
+  const author = await q(`select author_id from entries where key = 'my-post'`);
+  assert.equal(author.rows[0].author_id, AUTHOR);
+});
+
+test('editors publish; publishing, revisions and the audit trail are recorded', async () => {
+  await as(db, user(EDITOR), () => q(`update entries set published = draft, status = 'published' where key = 'my-post'`));
+  const e = (await q(`select * from entries where key = 'my-post'`)).rows[0];
+  assert.equal(e.published.title, 'Mine, edited');
+  assert.equal(e.published_by, EDITOR);
+  const log = (await q(`select action, actor_email from audit_log where entity_id = $1 order by id`, [e.id])).rows.map(r => r.action);
+  assert.deepEqual(log, ['insert', 'status:in_review', 'publish']);
+  const rev = await q(`select count(*)::int as n from revisions where entry_id = $1`, [e.id]);
+  assert.equal(rev.rows[0].n, 2);
+  // authors cannot delete it now it has been published
+  await as(db, user(AUTHOR), () => q(`delete from entries where key = 'my-post'`)).then(
+    r => assert.equal(r.affectedRows, 0), () => {});
+});
+
+test('only the last 20 revisions are kept', async () => {
+  await as(db, user(EDITOR), async () => {
+    await q(`insert into entries (kind, key, draft) values ('section', 'home-hero', '{"headline": "v0"}')`);
+    for (let i = 1; i <= 25; i++) await q(`update entries set draft = $1 where key = 'home-hero'`, [{ headline: 'v' + i }]);
+  });
+  const r = await q(`select count(*)::int as n from revisions r join entries e on e.id = r.entry_id where e.key = 'home-hero'`);
+  assert.equal(r.rows[0].n, 20);
+});
+
+test('hidden sections leave the public content but stay in the database; preview shows them to staff only', async () => {
+  await as(db, user(EDITOR), () => q(`update entries set published = draft, status = 'published', visible = false where key = 'home-hero'`));
+  const pub = (await as(db, null, () => q('select site_content(true) as c'))).rows[0].c;
+  assert.equal(pub.preview, false, 'anonymous preview requests get published content');
+  assert.equal(pub.sections['home-hero'], undefined);
+  assert.deepEqual(pub.hidden_sections, ['home-hero']);
+  const prev = (await as(db, user(EDITOR), () => q('select site_content(true) as c'))).rows[0].c;
+  assert.equal(prev.preview, true);
+  assert.equal(prev.sections['home-hero'].hidden, true);
+  const row = await q(`select draft from entries where key = 'home-hero'`);
+  assert.equal(row.rows[0].draft.headline, 'v25', 'content kept while hidden');
+});
+
+test('scheduled snapshots go live at their time; visibility windows apply', async () => {
+  await as(db, user(EDITOR), async () => {
+    await q(`insert into entries (kind, key, draft, scheduled, scheduled_at, status) values ('post', 'later', '{"title":"L"}', '{"title":"L"}', now() + interval '1 hour', 'scheduled')`);
+    await q(`insert into entries (kind, key, draft, scheduled, scheduled_at, status) values ('post', 'due', '{"title":"D"}', '{"title":"D"}', now() - interval '1 minute', 'scheduled')`);
+    await q(`insert into entries (kind, key, draft, published, status, show_until) values ('post', 'expired', '{"title":"E"}', '{"title":"E"}', 'published', now() - interval '1 minute')`);
+  });
+  const c = (await as(db, null, () => q('select site_content() as c'))).rows[0].c;
+  const slugs = c.posts.map(p => p.slug).sort();
+  assert.deepEqual(slugs, ['due', 'my-post']);
+});
+
+test('roles: only a Super Admin with MFA changes them, and the last Super Admin stays', async () => {
+  await denied(as(db, user(EDITOR), () => q(`update profiles set role = 'super_admin' where id = $1`, [EDITOR])));
+  await denied(as(db, user(SUPER, 'aal1'), () => q(`update profiles set role = 'editor' where id = $1`, [AUTHOR])));
+  await as(db, user(SUPER, 'aal2'), () => q(`update profiles set role = 'editor' where id = $1`, [AUTHOR2]));
+  await assert.rejects(as(db, user(SUPER, 'aal2'), () => q(`update profiles set role = 'editor' where id = $1`, [SUPER])), /last active Super Admin/);
+  const log = await q(`select action from audit_log where entity = 'profiles' and entity_id = $1 order by id desc limit 1`, [AUTHOR2]);
+  assert.equal(log.rows[0].action, 'role_change');
+  await as(db, user(SUPER, 'aal2'), () => q(`update profiles set role = 'author' where id = $1`, [AUTHOR2]));
+  // anyone may rename themselves
+  await as(db, user(AUTHOR), () => q(`update profiles set display_name = 'A. Author' where id = $1`, [AUTHOR]));
+});
+
+test('auth events are logged with the caller as actor; unknown events refused', async () => {
+  await as(db, user(EDITOR), () => q(`select log_event('login', 'from test')`));
+  const r = await q(`select actor_id, action from audit_log where entity = 'auth' order by id desc limit 1`);
+  assert.equal(r.rows[0].actor_id, EDITOR);
+  await assert.rejects(as(db, user(EDITOR), () => q(`select log_event('role_change')`)), /Unknown event/);
+  await denied(as(db, null, () => q(`select log_event('login')`)), /permission denied|Not signed in/);
+});
+
+test('login attempts and audit rows cannot be written or forged by users', async () => {
+  await denied(as(db, user(EDITOR), () => q(`insert into login_attempts (email, ip, ok) values ('a', 'b', true)`)), /permission denied/);
+  await denied(as(db, user(SUPER, 'aal2'), () => q(`insert into audit_log (action, entity) values ('x', 'y')`)), /permission denied/);
+  await denied(as(db, user(SUPER, 'aal2'), () => q(`delete from audit_log`)), /permission denied/);
+});

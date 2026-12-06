@@ -114,6 +114,31 @@ function showTip(html, x, y) {
 function hideTip() { tip.classList.remove('on'); }
 addEventListener('scroll', hideTip, { passive: true });
 
+/* info sign: a small (i) button whose facts show on hover, keyboard focus or tap. The facts are also in its
+   accessible name, so screen readers read them without opening anything. */
+const INFO_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.2v4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+function infoSign(facts, label) {
+  const text = facts.join(' ');
+  return '<button type="button" class="info pressable" data-info="' + esc(text) + '" aria-label="' + esc(label + ': ' + text) + '">' + INFO_ICON + '</button>';
+}
+function showInfo(b) {
+  const r = b.getBoundingClientRect();
+  showTip(esc(b.dataset.info), r.left - 6, r.bottom - 6);
+  b.setAttribute('aria-expanded', 'true');
+}
+function hideInfo(b) { hideTip(); if (b) b.setAttribute('aria-expanded', 'false'); }
+let infoOpen = null;
+document.addEventListener('pointerover', e => { const b = e.target.closest('.info[data-info]'); if (b && e.pointerType === 'mouse') { infoOpen = b; showInfo(b); } });
+document.addEventListener('pointerout', e => { const b = e.target.closest('.info[data-info]'); if (b && e.pointerType === 'mouse' && !b.contains(e.relatedTarget) && document.activeElement !== b) { hideInfo(b); infoOpen = null; } });
+document.addEventListener('focusin', e => { const b = e.target.closest('.info[data-info]'); if (b) { infoOpen = b; showInfo(b); } });
+document.addEventListener('focusout', e => { const b = e.target.closest('.info[data-info]'); if (b) { hideInfo(b); infoOpen = null; } });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.info[data-info]');
+  if (b) { e.preventDefault(); if (infoOpen === b && tip.classList.contains('on')) { hideInfo(b); infoOpen = null; } else { infoOpen = b; showInfo(b); } return; }
+  if (infoOpen) { hideInfo(infoOpen); infoOpen = null; }   // a tap anywhere else closes it
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && infoOpen) { hideInfo(infoOpen); infoOpen = null; } });
+
 /* ------------------------------------------------------------ segmented control */
 function seg(id, options, value, label) {
   return '<div class="seg" role="group" aria-label="' + esc(label) + '" id="' + id + '"><span class="thumb" aria-hidden="true"></span>' +
@@ -172,8 +197,11 @@ function route() {
   if (view === 'faq') renderFaq();
   if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
-  document.title = { home: 'Olympiad Paper Archive', papers: 'Papers - Olympiad Paper Archive', problems: 'Problems by topic - Olympiad Paper Archive',
-    topics: 'Topic charts - Olympiad Paper Archive', 'study-plan': 'Study plan - Olympiad Paper Archive', about: 'About - Olympiad Paper Archive', faq: 'FAQ - Olympiad Paper Archive' }[view];
+  // the title template and site name can be changed in the admin panel (Global settings)
+  const cs = (window.CMS && window.CMS.settings) || {};
+  const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
+  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic charts', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ' }[view];
+  document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
 const navEl = $('#nav');
@@ -599,7 +627,9 @@ function renderProbFilters() {
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (QS.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (QS.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
-      '<label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
+      '<span class="checkinfo"><label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
+        infoSign(['Some problems were set in two categories, for example the same problem in the Secondary and the Higher Secondary paper.',
+          'Tick this to hide the extra copy, so each of those problems is listed only once.'], 'What this means') + '</span>' +
       (DONE.size ? '<button type="button" class="btn ghost sm pressable" id="qf-undone">Clear all ' + plural(DONE.size, 'done mark') + '</button>' : '') +
     '</div></details>';
   $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
@@ -752,21 +782,32 @@ function probCard(r) {
   const p = r.p;
   const tags = r.prim.map(t => '<span class="tag"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')
     .concat(r.sec.map(t => '<span class="tag sec" title="Supporting topic"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')).join('');
-  const flags = [];
-  if (r.dp !== null && r.dp >= 0.67) flags.push('Late in the paper');
-  if (r.page && !A.local) flags.push('Page ' + r.page);   // with local papers the Open button already names the page
-  if (r.conf === 'm') flags.push('Topic tag less certain');
-  if (r.conf === 'l') flags.push('Topic tag uncertain');
-  if (r.rep) flags.push('Also set in another category');
+  // facts a visitor can use sit behind the info sign; internal notes are shown only to signed-in staff
+  const facts = [];
+  if (!r.printed) facts.push('Its printed number could not be read, so it is listed by its place among the readable problems.');
+  if (r.page) facts.push('On page ' + r.page + ' of the paper.');
+  if (p.c !== r.cat) facts.push('From a paper that prints ' + catLabel(p.c).replace(/, one file$/, '').replace(/^All categories$/, 'every category') + ' in one file.');
+  if (r.rep) facts.push('Also set in another category.');
+  const staffNotes = [];
+  const S = window.CMS && window.CMS.staff;
+  if (S) {
+    const conf = S.conf[r.i];
+    if (r.dp !== null && r.dp >= 0.67) staffNotes.push('Late in the paper');
+    if (conf === 'm') staffNotes.push('Topic tag less certain');
+    if (conf === 'l') staffNotes.push('Topic tag uncertain');
+    if (r.st === 'r') staffNotes.push('Read from a page image');
+    if (r.st === 'p') staffNotes.push('Read from the PDF image');
+    if (S.ids[r.i]) staffNotes.push('Id ' + S.ids[r.i]);
+  }
   const done = DONE.has(r.key);
   const head = '<b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p));
-  return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1"><div class="top"><div class="no"><span' + (r.printed ? '' : ' title="Its printed number could not be read; this is its place among the readable problems"') + '>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
+  return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + (facts.length ? infoSign(facts, 'About problem ' + r.num) : '') + '</div>' +
     '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span></div>' +
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
-      '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + (p.c !== r.cat ? '<br><span class="muted small">' + esc(catLabel(p.c)) + '</span>' : '') + '</div>' +
+      '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
     pictureOf(r) +
     '<div class="tags">' + tags + '</div>' +
-    (flags.length ? '<div class="flags">' + flags.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
+    (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
     doneButton(r.key, done, r.num) + '</div></li>';
 }
@@ -991,6 +1032,12 @@ function renderAbout() {
 })();
 
 /* ============================================================ start */
-renderHome();
-route();
+// cms.js fetches published menus and settings, and (for signed-in staff only) the admin-only notes.
+// It always settles quickly; if the admin API is unreachable the page starts exactly as built.
+(window.CMS_READY || Promise.resolve()).then(() => {
+  if (window.CMS && window.CMS.apply) window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
+}).catch(() => {}).then(() => {
+  renderHome();
+  route();
+});
 }
