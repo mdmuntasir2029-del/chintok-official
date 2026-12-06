@@ -731,7 +731,9 @@ for pid, pdf, page, no in jobs:
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
     if mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
         # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
-        if letters_below(doc(pdf)[page - 1], H, start, limit_y, top + h1 / SCALE): tally['own line cut off'] += 1; continue
+        # the last problem on a page: its letters end above the footer (school name, date), which is not its text
+        _lim = limit_y if nxt else min([limit_y] + [l[1] for l in lines if is_footer(l, H) and l[1] > start])
+        if letters_below(doc(pdf)[page - 1], H, start, _lim, top + h1 / SCALE): tally['own line cut off'] += 1; continue
     elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4:
         _lo = max(mine_lines, key=lambda l: l[3])
         tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1), lost_line=[round(_lo[1], 1), round(_lo[3], 1), _lo[4][:60]], limit=round(limit_y, 1))
