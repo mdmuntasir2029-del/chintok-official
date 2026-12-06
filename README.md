@@ -159,7 +159,7 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 
 **Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about.
 
-**Look:** the site follows the visitor's system setting for light or dark until they press the moon/sun button at the right of the navigation bar. That button switches the theme and remembers the choice in the browser (`localStorage`, key `theme`); a small script in the page head applies it before the page draws. The home page's top stage stays dark either way.
+**Look:** the site is drawn as a white ruled exercise book (khata) and opens in the light theme for everyone, whatever the device's dark-mode setting. The moon/sun button at the right of the navigation bar switches to dark and remembers the choice in the browser (`localStorage`, key `theme-v2`); a small script in the page head applies it before the page draws.
 
 | Path | What |
 |---|---|

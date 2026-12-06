@@ -1,0 +1,287 @@
+---
+name: Olympiad Archive (The Khata)
+description: A free BdMO and BdPhO past-paper archive drawn as a Bangladeshi exercise book, white page, ballpoint-navy ink, grey ruled lines like a real khata, no margin line.
+colors:
+  ink-navy: "#1b2f6b"
+  page-white: "#ffffff"
+  ruling-tint: "#f3f6fc"
+  ruling-soft: "#e6ecf8"
+  hairline: "#e1e8f5"
+  ruling-blue: "#c3cfe6"
+  page-rule: "#c9cbd1"
+  text-ink: "#111a3a"
+  text-soft: "#46527a"
+  margin-red: "#c8323c"
+  margin-red-soft: "#fbeaeb"
+  pho-ember: "#9a3412"
+  warn-paper: "#fff4d6"
+  warn-ink: "#6b4a00"
+  topic-sky: "#3aa0c8"
+  topic-orange: "#f08a24"
+  topic-green: "#6aa84f"
+  topic-straw: "#e9c46a"
+  topic-rose: "#e07a9f"
+  topic-other: "#5f6b8a"
+  night-page: "#0d1426"
+  night-card: "#121b33"
+  night-shell: "#142250"
+  night-ink: "#eef2fb"
+  night-text-soft: "#aab6d6"
+  night-ruling: "#34426b"
+  night-page-rule: "#222c45"
+  night-hairline: "#222e50"
+  night-navy: "#c9d6ff"
+  night-red: "#f06a70"
+typography:
+  display:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "clamp(38px, 6vw, 72px)"
+    fontWeight: 700
+    lineHeight: 1.04
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "clamp(32px, 4.6vw, 52px)"
+    fontWeight: 700
+    lineHeight: 1.08
+    letterSpacing: "-0.015em"
+  headline:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "clamp(25px, 3vw, 34px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
+  subtitle:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "21px"
+    fontWeight: 600
+    lineHeight: 1.25
+  body:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1.55
+  label:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.5
+  caption:
+    fontFamily: "Hind Siliguri, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif"
+    fontSize: "13px"
+    fontWeight: 500
+    lineHeight: 1.45
+rounded:
+  hairline: "2px"
+  base: "4px"
+spacing:
+  xs: "6px"
+  sm: "10px"
+  md: "18px"
+  lg: "28px"
+  gutter: "20px"
+  margin-x: "34px"
+  content-x: "68px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink-navy}"
+    textColor: "{colors.page-white}"
+    rounded: "{rounded.base}"
+    padding: "0 20px"
+    height: "44px"
+  button-ghost:
+    backgroundColor: "{colors.page-white}"
+    textColor: "{colors.ink-navy}"
+    rounded: "{rounded.base}"
+    padding: "0 20px"
+    height: "44px"
+  chip:
+    backgroundColor: "{colors.page-white}"
+    textColor: "{colors.text-ink}"
+    rounded: "{rounded.base}"
+    padding: "0 14px"
+    height: "44px"
+  chip-selected:
+    backgroundColor: "{colors.ink-navy}"
+    textColor: "{colors.page-white}"
+    rounded: "{rounded.base}"
+  input:
+    backgroundColor: "{colors.page-white}"
+    textColor: "{colors.text-ink}"
+    rounded: "{rounded.base}"
+    padding: "0 14px"
+    height: "44px"
+  nav-shell:
+    backgroundColor: "{colors.ink-navy}"
+    textColor: "{colors.page-white}"
+    height: "56px"
+  nav-tab-current:
+    backgroundColor: "{colors.page-white}"
+    textColor: "{colors.text-ink}"
+    padding: "0 13px"
+    height: "44px"
+  done-button-marked:
+    backgroundColor: "{colors.margin-red-soft}"
+    textColor: "{colors.margin-red}"
+    rounded: "{rounded.base}"
+    padding: "0 14px"
+    height: "36px"
+  note-warn:
+    backgroundColor: "{colors.warn-paper}"
+    textColor: "{colors.warn-ink}"
+    rounded: "{rounded.base}"
+    padding: "14px 18px"
+---
+
+# Design System: Olympiad Archive (The Khata)
+
+Recorded from the built site (`site/assets/site.css`, `site/assets/app.js`). The build is the source of truth; where the earlier brief described an Apple-style system font, an indigo accent and a dark home stage, that is the look this system replaced and none of it is in the stylesheet.
+
+## Overview
+
+**Creative North Star: "The Khata"**
+
+The site is a Bangladeshi exercise book. The page is white, the ink is ballpoint navy, the guide lines are ruling blue, and the page itself is ruled like a real khata: a 1px grey line every 28px (page-rule, night-page-rule in dark) across the whole screen. There is no drawn margin line (removed by the owner, 2026-12-06); the left gutter stays empty and holds the done ticks. A study tool that is marked the way a teacher marks a student's work: the red tick hangs in the margin beside every problem you have finished. It reads as careful, plain and serious, built for a committee to adopt and for a class 6 student to use on a cheap phone in sunlight.
+
+Density is moderate and ruled: content sits in one column to the right of an empty left gutter, separated by hairlines rather than boxes. Panels are a navy rule on top with no frame. Everything is flat. There are no gradients in the chrome, no glass and (apart from two overlays noted below) no shadows. Depth is made of rules, tints and the navy shell.
+
+The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, dark product-page heroes, soft rounded cards, mascots, badges and streaks, and anything that looks like an official BdMO or BdPhO mark (PRODUCT.md brand commitments).
+
+**Key Characteristics:**
+- Ruled paper under every view, fixed to the screen (a position: fixed body::before layer, 28px pitch): only the content scrolls over it. Sticky bars paint the same --paper with background-attachment: fixed so the lines run on behind them. Inputs, chips and pictures sit on it as solid white. Bands are never tinted, so the ruling runs unbroken.
+- No margin line. Red appears only in ticks, the current tab foot, focus rings and the done state.
+- Navy is the only action colour: shell, buttons, outlines, selected states.
+- 4px corners, 1.5px outlines, hairline ruled rows.
+- Hind Siliguri throughout, self-hosted, Bangla-capable.
+- Light and dark themes with the same red rule; dark is a navy-black page with paper-white text.
+- Topic colours are a fixed five-colour pencil-box legend plus a grey for the rest.
+
+## Colors
+
+A white page with ballpoint navy and ruling-blue tints, and exactly one warm voice, the tick red.
+
+### Primary
+- **Ballpoint Navy** (#1b2f6b): the top bar, footer, buttons, control outlines, selected chips, panel top rules, links. In dark mode this role becomes Night Navy (#c9d6ff) on the navy-black page, with the shell at #142250.
+
+### Secondary
+- **Margin Red** (#c8323c): done ticks, the current-tab foot rule, the focus ring and caret, the done button when marked (on Margin Red Wash #fbeaeb), row chevrons. Dark mode: #f06a70 on #3a1820.
+
+### Tertiary
+- **Pencil-box topic colours:** Sky (#3aa0c8), Orange (#f08a24), Green (#6aa84f), Straw (#e9c46a), Rose (#e07a9f), and Slate (#5f6b8a) for "other". `app.js` maps the first five topics to `var(--s1)` to `var(--s5)` and the remainder to `var(--so)`. They are kept clear of the red and the navy. Dark mode lifts each one slightly. Ink on each is chosen per swatch in `app.js`.
+- **Phys ember** (#9a3412, dark #ffa36e): the BdPhO olympiad marker; BdMO uses navy (`--mo`).
+
+### Neutral
+- **Page White** (#ffffff): page and cards; dark Night Page (#0d1426) with Night Card (#121b33).
+- **Ruling Tint** (#f3f6fc): alternate bands, empty coverage cells; **Ruling Soft** (#e6ecf8) hover and preset chips.
+- **Hairline** (#e1e8f5) and **Ruling Blue** (#c3cfe6): row dividers and control borders. The dark pair is #222e50 and #34426b.
+- **Text Ink** (#111a3a) and **Text Soft** (#46527a): body and secondary text; dark #eef2fb and #aab6d6.
+- **Coverage ramp** (`--q0` to `--q5`, #f3f6fc to #1b2f6b): the home coverage grid, five navy shades; gaps are dashed empty cells, never filled.
+- **Warn Paper** (#fff4d6 on #6b4a00): staff and caution notes.
+
+### Named Rules
+**The Red Pen Rule.** Red is reserved for the tick, the current tab foot and focus. Never use red as a fill, a button, a status or decoration.
+
+**The Navy Acts Rule.** Anything the visitor can press or has selected is navy. Colour that is not navy or red is data (topic colours, coverage shades) and never an action.
+
+**The Honest Gap Rule.** A year or paper that does not exist is a dashed empty cell, not a faint shade.
+
+## Typography
+
+**Display, Body and Label Font:** Hind Siliguri (400, 500, 600, 700, latin subset, self-hosted woff2, OFL) with `system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif` as fallback.
+
+**Character:** a plain humanist workhorse that sets Bangla and Latin together at one weight and colour, so mixed-language problem titles never look stitched. Hierarchy comes from weight and size, not from a second family.
+
+### Hierarchy
+- **Display** (700, clamp(38px, 6vw, 72px), 1.04, -0.02em): home headline only, max 13em.
+- **Title** (700, clamp(32px, 4.6vw, 52px), 1.08): page titles.
+- **Headline** (700, clamp(25px, 3vw, 34px), 1.15): section heads (`.h2`).
+- **Subtitle** (600, 21px, 1.25): panel and reader headings (`.h3`, `.who`).
+- **Body** (400, 17px, 1.55): all running text, prose capped at 42em, notes at 72ch.
+- **Lede** (400, clamp(18px, 2vw, 21px), 1.5, Text Soft): the line under a title, max 40em.
+- **Label** (500 to 600, 15px): nav, chips, buttons (16px), table and filter labels (14px).
+- **Caption** (13px to 14px): counts, flags, year numbers on the grid.
+- **Numerals:** problem numbers 30px 700; counts and years use tabular numerals.
+
+### Named Rules
+**The One Face Rule.** Hind Siliguri carries every role. No second family, no monospace, no all-caps labels.
+
+**The Readable Floor Rule.** Body is 17px and nothing meant to be read goes below 13px.
+
+## Layout
+
+One column to the right of an empty left gutter. `main .wrap` pads content 68px (40px on phones); done ticks hang in that gutter. No margin line is drawn. Content width is a 1180px wrap with 20px side gutters, honouring safe-area insets. Home sets the headline and search on the left with the coverage grid beside or below. Bands alternate page white and Ruling Tint with hairline top and bottom. Section padding is `clamp(36px, 5.5vw, 72px)`. Grids use 24px gaps; the 2-up split divides with a 1px ruling line and collapses at 720px, 3-up at 900px.
+
+Breakpoints as built: 380, 420, 480, 520, 600, 640, 720, 760 and 900px. Under 760px the nav wraps its links to a second scrolling row with edge fades, the toolbar stops being sticky, the coverage grid scrolls sideways (min 900px, sticky row labels) and filter chip rows become one scrolling line. Touch targets are at least 44px (`pointer: coarse`).
+
+Spacing rhythm is loose and ruled: 6, 10, 14, 18, 24, 28px steps, rows 14 to 22px of vertical padding between hairlines.
+
+## Elevation & Depth
+
+Flat. Depth is carried by rules (navy top rule on panels, 1.5px navy under year and result headings), tints (alternate bands) and the dark navy shell. There are no card shadows.
+
+### Shadow Vocabulary
+- **Focus ring on grid cell** (`0 0 0 2px var(--bg), 0 0 0 4px var(--red)`): hover and focus on a coverage cell.
+- **Picture hairline** (`0 0 0 1px var(--line)`): the printed problem image edge.
+
+### Named Rules
+**The Flat Page Rule.** A page does not float. Overlays that must (tooltip, staff bar) are the only places a soft shadow appears; do not extend that to cards or panels.
+
+## Shapes
+
+Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid cells, badges, tags, picture frames, legend swatches. Outlines are 1.5px (navy for actions, Ruling Blue for resting fields); dividers are 1px hairlines. The coverage swatches and tags use small squares, never circles; the only round element is the 32px info button. The tick is a drawn check mark, 24px (16px on phones).
+
+## Components
+
+### Buttons
+- **Shape:** 4px corners, 1.5px navy border, 44px high (36px small).
+- **Primary:** Ballpoint Navy fill, white text, 600 weight, 16px, 20px side padding.
+- **Ghost:** page-white fill, navy text; **Line:** transparent. Hover tints to Ruling Soft.
+- **Press:** moves 1px down in 60ms; hover fades background in 160ms.
+
+### Chips and segmented control
+- **Chip:** white, 1.5px Ruling Blue border, 44px high, 4px corners; hover darkens the border to navy. **Selected:** navy fill, white text, swatch gets a white ring.
+- **Preset chips:** Ruling Soft fill with navy text.
+- **Segmented:** navy outline, a navy thumb slides under the labels (280ms ease-out).
+
+### Cards and rows
+- **No boxes.** Olympiad panels (`.tile`) are a 2px navy top rule and nothing else. Paper lists are rows with 1px hairline dividers under a year heading with a 1.5px navy rule.
+- **Topic chart cards** are the one bordered card: white, 1.5px Ruling Blue border, 4px corners, 22px padding, navy border when selected.
+
+### Inputs
+- 44px, 1.5px Ruling Blue border, 4px corners, white fill; hover navy border; focus shows a 2px red outline offset 1px. The home search is a 54px field joined to a navy button. Caret is red.
+
+### Navigation
+- A sticky navy shell, 56px, white 15px labels, brand left, theme toggle 44px right. The current page is a **pulled tab**: page-white fill, Text Ink 700, with a 3px red inset rule along its foot. Hover is a 10% white wash. On phones the link row scrolls with masked edge fades.
+
+### Problem card (signature)
+- A ruled column up to 860px: problem number (30px 700), category at the right, the source line, topic tags (2px squares of topic colour), then the cut-out picture on a white ground in both themes with a 1px hairline. Tall pictures clamp at 360px with a white fade and a "show more" button. A "Mark done" button sits at the foot; when pressed it turns Margin Red Wash with a red border and text, and a **red tick hangs in the left margin** beside the card, the problem number turns Text Soft.
+
+### Coverage grid
+- Cells 30px tall (34px on phones), 3px gaps, five navy shades by problem count, dashed empty cells for gaps, a red ring on hover and focus, a staggered 480ms reveal.
+
+### Notes
+- Ruling Tint box with hairline border, 4px corners; the warning variant is Warn Paper with Warn Ink text and no border.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** hang the red tick in the left gutter for done problems; draw no margin line.
+- **Do** make every interactive control navy with a 1.5px outline, 44px minimum height and a 4px corner.
+- **Do** separate content with 1px hairlines and navy top rules instead of boxes and shadows.
+- **Do** keep the problem picture on white in dark mode, as the paper is printed.
+- **Do** show missing years and papers as dashed empty cells and say so in words.
+- **Do** keep all text ASCII and every figure drawn from the archive.
+- **Do** respect `prefers-reduced-motion`, `prefers-contrast` and `forced-colors` as the stylesheet does.
+
+### Don't:
+- **Don't** use red for anything other than tick, current-tab foot, focus and the marked-done state.
+- **Don't** add gradients, glow, glass, blur or purple and indigo accents to chrome or panels.
+- **Don't** add a second typeface, all-caps labels or decorative eyebrow lines above headings.
+- **Don't** add logos, crests, seals, mascots, badges or streaks; the site is not affiliated with BdMO or BdPhO.
+- **Don't** round corners beyond 4px or wrap panels in cards.
+- **Don't** invent counts, testimonials or endorsements.
+
+### Not canonized (defects the build carries)
+- The staff bar and tooltip carry soft drop shadows (`0 6px 18px`), against the flat rule; they are overlay exceptions, not a pattern to copy.
+- `.pic.tall::after` and the mobile nav/chip edge fades use linear gradients and masks as scroll and clip affordances; not a licence for gradients elsewhere.
+- `app.js` `inkOn()` still returns `#1d1d1f` as a topic-swatch ink, a leftover from the earlier palette; Text Ink (#111a3a) is the system value.
