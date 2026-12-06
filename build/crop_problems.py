@@ -656,11 +656,23 @@ for pid, pdf, page, no in jobs:
         tally['answer column, rule not found'] += 1; continue
     # the source marks the answer on some files (red or highlighted option, "Ans: C"): no picture for those
     sm = img.resize((max(1, img.width // 2), max(1, img.height // 2))); pxs = sm.tobytes()
-    yellow = red = 0
+    yellow = red = 0; _yx = []; _sw = sm.width
+    # only colour on a text line counts (a marked or highlighted option); red lines, dots or liquid in a drawing do not
+    _tm = Image.new('L', sm.size, 0); _td = ImageDraw.Draw(_tm); _u = SCALE / 2
+    for l in lines:
+        if l[3] >= top and l[1] <= top + img.height / SCALE:
+            _td.rectangle(((l[0] - x0 - 1) * _u, (l[1] - top - 1) * _u, (l[2] - x0 + 1) * _u, (l[3] - top + 1) * _u), fill=255)
+    _tmb = _tm.tobytes()
     for i in range(0, len(pxs), 3):
+        if not _tmb[i // 3]: continue
         r_, g_, b_ = pxs[i], pxs[i + 1], pxs[i + 2]
-        if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
+        if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1; _yx.append(i // 3)
         elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
+    if _yx:
+        # a highlighted problem number (2008 Mymensingh): all yellow in one small patch at the picture's top left
+        _xs = [k % _sw for k in _yx]; _ys = [k // _sw for k in _yx]; _u = SCALE / 2
+        if max(_xs) < _sw * 0.25 and min(_ys) < 12 * _u and max(_ys) - min(_ys) < 20 * _u and max(_xs) - min(_xs) < 30 * _u:
+            yellow = 0; tally.ctx['number_highlight'] = True
     _ct = coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE))
     _ans = bool(re.search(r'\bAns(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]\b', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
     if _ct and not (yellow > 60 or red > 25 or _ans) and blue_stem_only(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE), lines):
