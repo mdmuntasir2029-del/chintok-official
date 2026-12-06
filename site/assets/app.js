@@ -141,10 +141,14 @@ const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
 const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq'];
+// The study plan is shown only on the staging deployment (Vercel's branch URL contains "-git-staging-")
+// and when the site is opened locally; the production site leaves it out.
+const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
+if (!PLAN_ON) $$('[data-nav="study-plan"]').forEach(a => a.remove());
 let current = null;
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-  if (h.startsWith('study-plan')) return { view: 'study-plan', tokens: [] };
+  if (h.startsWith('study-plan')) return { view: PLAN_ON ? 'study-plan' : 'home', tokens: [] };
   const [v, ...tokens] = h.split('-');
   return { view: VIEWS.includes(v) ? v : 'home', tokens };
 }
@@ -216,11 +220,11 @@ function renderHome() {
   const sec = TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Secondary').length, catC = TAGGED.filter(r => r.o === 'BdPhO' && r.cat === 'C').length;
   const chev = '<svg class="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   $('#startlist').innerHTML = [
-    ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],
+    PLAN_ON && ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],
     ['#topics', 'Coaches', 'See how the mix shifts with age: arithmetic and logic is in ' + pct(prim.uses.ArithmeticLogic / prim.n) + ' of Primary problems but ' + pct(hs.uses.ArithmeticLogic / hs.n) + ' of Higher Secondary ones.'],
     ['#about', 'Organisers', 'Check the ' + fmt(gapCount) + ' gaps the archive lists, from national papers never found to files truncated at the source.'],
     ['#papers', 'Anyone', 'Browse all ' + fmt(T.BdMO.papers + T.BdPhO.papers) + ' papers by year, round, category and region.'],
-  ].map(([href, who, text]) => '<li><a class="startrow" href="' + href + '"><span class="who">' + who + '</span><span class="what">' + esc(text) + '</span>' + chev + '</a></li>').join('');
+  ].filter(Boolean).map(([href, who, text]) => '<li><a class="startrow" href="' + href + '"><span class="who">' + who + '</span><span class="what">' + esc(text) + '</span>' + chev + '</a></li>').join('');
 
   // coverage matrix: tagged problems per category and year
   const years = []; for (let y = 2004; y <= 2026; y++) years.push(y);
