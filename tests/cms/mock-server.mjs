@@ -16,7 +16,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const ctx = { window: {} }; vm.runInNewContext(await readFile(join(SITE, 'data', 'archive.js'), 'utf8'), ctx);
 const A = ctx.window.ARCHIVE;
 const conf = {}; A.problems.forEach((_, i) => { if (i % 7 === 0) conf[i] = i % 14 ? 'm' : 'l'; });
-const extras = { profile: { role: 'editor', display_name: 'Test Editor' }, built: A.built, problems: A.problems.length, conf, ids: A.problems.map((_, i) => 'TEST_' + i) };
+const extras = { profile: { role: 'editor', display_name: 'Test Editor' }, built: A.built, rowsig: A.rowsig, problems: A.problems.length, conf, ids: A.problems.map((_, i) => 'TEST_' + i) };
 
 const now = new Date().toISOString();
 const entry = (o) => ({ id: o.key, status: 'published', visible: true, sort_index: 0, parent_id: null, updated_at: now, published_at: now, scheduled: null, scheduled_at: null, ...o });

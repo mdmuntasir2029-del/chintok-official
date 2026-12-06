@@ -479,7 +479,12 @@ data = {
 # (api/_data/staff_extras.json, deployed inside the function, never as a public file): the tagger's
 # confidence per problem, and each problem's archive id (the key the admin panel's corrections use).
 # Rows are matched by their index in `problems`, so both files must come from the same build.
-staff = {'built': data['built'], 'problems': len(problems), 'conf': {}, 'ids': problem_ids}
+# rowsig fingerprints the row order; the site uses the staff notes only when both files carry the same one,
+# so a later archive.js from an unchanged archive keeps working with an older staff file
+import hashlib
+rowsig = hashlib.sha1(chr(10).join(problem_ids).encode('utf-8')).hexdigest()[:16]
+data['rowsig'] = rowsig
+staff = {'built': data['built'], 'rowsig': rowsig, 'problems': len(problems), 'conf': {}, 'ids': problem_ids}
 for i, row in enumerate(problems):
     if row[6]: staff['conf'][str(i)] = row[6]
     row[6] = ''
