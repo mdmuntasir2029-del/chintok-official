@@ -67,3 +67,4 @@ BdPhO_2023_Regional-Set1-OCR_A_P07	also holds problem 8 (its line starts "8 4 ..
 BdMO_2006_Divisional-Rangamati_HigherSecondary_P08	answer 28 printed in the joined row
 BdMO_2026_Regional-MymensinghBarishal_Junior_P06	Bangla half cut short, its end not in the picture
 BdPhO_2018_Regional-Set4_C_P02	figure beside the Bangla text cut off
+BdMO_2008_Divisional-Mymensingh_Primary_P05	joined part ends 1 pt into the next row: top of the highlighted "6." shows
