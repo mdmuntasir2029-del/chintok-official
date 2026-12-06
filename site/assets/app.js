@@ -1,8 +1,10 @@
 /* Olympiad Paper Archive. Every figure on the page is computed here from data/archive.js,
    which build/build_data.py makes from the archive. Data values are always escaped. */
 if (!window.ARCHIVE) {
-  document.getElementById('main').innerHTML = '<div class="wrap viewhead"><h1 class="title">The archive data did not load.</h1>' +
-    '<p class="lede">Reload the page. If you copied index.html on its own, keep the assets and data folders next to it.</p></div>';
+  document.getElementById('main').innerHTML = '<div class="wrap viewhead failbox"><h1 class="title">The archive data did not load.</h1>' +
+    '<p class="lede">The connection may have dropped while the list of papers was downloading. Try again; if it keeps failing, check your connection. ' +
+    'If you copied index.html on its own, keep the assets and data folders next to it.</p>' +
+    '<button type="button" class="btn pressable" onclick="location.reload()">Try again</button></div>';
 } else {
 const A = window.ARCHIVE;
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,6 +29,8 @@ const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : color === 'var(--s1
 const tagLabel = t => (SUB[t] ? SUB[t].label : TOPIC[t].label);
 const top = t => t.split('/')[0];
 const catLabel = c => A.catLabel[c] || c;
+const catClasses = c => A.catClasses[c] ? A.catClasses[c].split(',')[0].replace(/^Classes /, 'classes ') : '';   // as the archive records it; none invented
+const catWithClasses = c => catLabel(c) + (catClasses(c) ? ' (' + catClasses(c) + ')' : '');
 const catSlug = c => c.length === 1 ? 'cat' + c.toLowerCase() : c.toLowerCase();
 const SLUG_CAT = {}; for (const o of OLYS) for (const c of A.cats[o]) SLUG_CAT[catSlug(c)] = c;
 const SLUG_TOPIC = {}; for (const t in TOPIC) SLUG_TOPIC[t.toLowerCase()] = t;
@@ -77,20 +81,11 @@ function paperHead(p) {
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 function paperLine(p) { return roundLabel(p.r) + (p.det ? ', ' + p.det : ''); }
 const KIND = {
-  official: ['Official', 'off'], split: ['Category copy', 'off'], 'split-secondary': ['Category copy, secondary source', 'sec'],
-  secondary: ['Secondary source', 'sec'], wayback: ['Official forum, via the Internet Archive', ''], post: ['Official website post', 'off'],
+  official: ['Official', 'off'], split: ['Category copy', 'off'], 'split-secondary': ['Secondary source', 'sec'],
+  secondary: ['Secondary source', 'sec'], wayback: ['Old official forum', ''], post: ['Official website post', 'off'],
 };
-function provenance(p) {
-  const bits = [];
-  if (p.kind === 'split' || p.kind === 'split-secondary') {
-    const pg = p.pages ? (p.pages.includes('-') ? 'pages ' + p.pages.replace('-', ' to ') : 'page ' + p.pages) + ' of ' : '';
-    bits.push(A.local ? 'Cut from ' + pg + p.from : (pg ? pg.charAt(0).toUpperCase() + pg.slice(1) : 'Cut from ') + p.from + (p.zip ? ', inside ' + p.zip : ''));
-    if (p.printedRound) bits.push('round as printed on these pages');
-  } else if (p.zip && !A.local) bits.push('Inside ' + p.zip + ' on the official Drive');
-  if (p.asat) bits.push('place name as spelled at the source');
-  if (p.sol) bits.push('includes official solutions');
-  return bits;
-}
+/* what a reader needs to know about a file; how it was obtained is in the FAQ */
+function provenance(p) { return p.sol ? ['includes official solutions'] : []; }
 
 /* ------------------------------------------------------------ tooltip */
 const tip = $('#tip');
@@ -131,7 +126,7 @@ addEventListener('resize', () => $$('.seg').forEach(s => placeThumb(s, false)));
 const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
-const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about'];
+const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq'];
 let current = null;
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
@@ -156,14 +151,18 @@ function route() {
   if (view === 'topics') { applyTopicTokens(tokens); renderTopics(); }
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
+  if (view === 'faq') renderFaq();
   if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
   document.title = { home: 'Olympiad Paper Archive', papers: 'Papers - Olympiad Paper Archive', problems: 'Problems by topic - Olympiad Paper Archive',
-    topics: 'Topic charts - Olympiad Paper Archive', 'study-plan': 'Study plan - Olympiad Paper Archive', about: 'About - Olympiad Paper Archive' }[view];
+    topics: 'Topic charts - Olympiad Paper Archive', 'study-plan': 'Study plan - Olympiad Paper Archive', about: 'About - Olympiad Paper Archive', faq: 'FAQ - Olympiad Paper Archive' }[view];
 }
 addEventListener('hashchange', route);
 const navEl = $('#nav');
 addEventListener('scroll', () => navEl.classList.toggle('scrolled', scrollY > 4), { passive: true });
+// sticky bars sit just under the nav, whose height changes when its links wrap onto a second row on phones
+const setNavH = () => document.documentElement.style.setProperty('--navh', navEl.offsetHeight + 'px');
+addEventListener('resize', setNavH); setNavH();
 // on a phone the nav scrolls sideways: fade the edge only while more links are hidden there
 const navLinks = $('.navlinks');
 const navFade = () => {
@@ -200,7 +199,7 @@ function renderHome() {
     ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],
     ['#topics', 'Coaches', 'See how the mix shifts with age: arithmetic and logic is in ' + pct(prim.uses.ArithmeticLogic / prim.n) + ' of Primary problems but ' + pct(hs.uses.ArithmeticLogic / hs.n) + ' of Higher Secondary ones.'],
     ['#about', 'Organisers', 'Check the ' + fmt(gapCount) + ' gaps the archive lists, from national papers never found to files truncated at the source.'],
-    ['#papers', 'Anyone', 'Browse all ' + fmt(T.BdMO.papers + T.BdPhO.papers) + ' papers by year, round, category and region, and open each where it was published.'],
+    ['#papers', 'Anyone', 'Browse all ' + fmt(T.BdMO.papers + T.BdPhO.papers) + ' papers by year, round, category and region.'],
   ].map(([href, who, text]) => '<li><a class="startrow" href="' + href + '"><span class="who">' + who + '</span><span class="what">' + esc(text) + '</span>' + chev + '</a></li>').join('');
 
   // coverage matrix: tagged problems per category and year
@@ -210,9 +209,9 @@ function renderHome() {
   const bin = n => n >= 180 ? 5 : n >= 120 ? 4 : n >= 60 ? 3 : n >= 25 ? 2 : 1;
   const m = $('#matrix');
   m.style.gridTemplateColumns = 'minmax(118px, auto) repeat(' + years.length + ', minmax(20px, 1fr))';
-  let html = '<div aria-hidden="true"></div>' + years.map(y => '<div class="yr" aria-hidden="true" title="' + y + '">' + String(y).slice(2) + '</div>').join('');
+  let html = '<div class="corner" aria-hidden="true">Year</div>' + years.map(y => '<div class="yr" aria-hidden="true" title="' + y + '">\'' + String(y).slice(2) + '</div>').join('');
   for (const o of OLYS) {
-    html += '<div class="grp">' + (o === 'BdMO' ? 'BdMO, mathematics' : 'BdPhO, physics') + '</div>';
+    html += '<div class="grp"><span>' + (o === 'BdMO' ? 'BdMO, mathematics' : 'BdPhO, physics') + '</span></div>';
     for (const c of A.cats[o]) {
       html += '<div class="rowlab">' + esc(catLabel(c)) + '</div>';
       years.forEach((y, yi) => {
@@ -225,6 +224,8 @@ function renderHome() {
     }
   }
   m.innerHTML = html;
+  // on a phone the grid scrolls inside its box: open it at the latest years
+  const ms = $('#matrix-scroll'); requestAnimationFrame(() => { ms.scrollLeft = ms.scrollWidth; });
   // the one authored moment: the years fill in from left to right, as the archive did, once, on first view
   if (!reduceMotion && parseHash().view === 'home') {
     m.classList.add('reveal');
@@ -313,7 +314,7 @@ function renderPaperFilters() {
     seg('pf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], PS.o, 'Olympiad') +
     '<label class="sr" for="pf-y">Year</label><select id="pf-y">' + options([['', 'All years']].concat(years.map(y => [String(y), PS.o === 'BdPhO' ? y + ' (' + ordinal(mine.find(p => p.y === y).ed) + ')' : String(y)])).concat(hasNone ? [['none', 'Year not stated']] : []), PS.y) + '</select>' +
     '<label class="sr" for="pf-r">Round</label><select id="pf-r">' + options([['', 'All rounds']].concat(rounds.map(r => [r, roundLabel(r)])), PS.r) + '</select>' +
-    '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catLabel(c)])), PS.c) + '</select>' +
+    '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catWithClasses(c)])), PS.c) + '</select>' +
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
     (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') +
     '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
@@ -342,10 +343,9 @@ function renderPaperList() {
     (a.det || '').localeCompare(b.det || '', 'en', { numeric: true }) || catOrder(a.c) - catOrder(b.c) || a.name.localeCompare(b.name));
   $('#paper-count').textContent = plural(list.length, 'paper');
   const tagged = list.reduce((s, p) => s + p.n, 0);
-  $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' +
-    (A.local ? '' : ' Links open each paper where it was published. For a category copy that is the full original file, so use the page numbers shown.') : '';
+  $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
   if (!list.length) {
-    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters.</p><button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
+    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters' + (PS.q ? ' and the search "' + esc(PS.q) + '"' : '') + '. Not every year held every round.</p><button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
     $('#pl-reset').addEventListener('click', () => $('#pf-clear').click());
     $('#paper-more').innerHTML = '';
     return;
@@ -373,32 +373,59 @@ function paperRow(p) {
   const [kl, kc] = KIND[p.kind];
   // the badge only appears when it changes how much to trust the file: official is the default
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
-  const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems tagged in its category copies' : 'no tagged problems']);
+  const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   return '<li class="prow"><div><div class="t">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></div>' +
     (badge || bits.length || A.local ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) +
       (A.local ? (bits.length || badge ? '. ' : '') + '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Where it was published</a>' : '') + '</div>' : '') + '</div>' +
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
-    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">Open<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a></div></li>';
+    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a></div></li>';
 }
 
 /* ============================================================ PROBLEMS */
 /* tops: the chosen topics. One topic can narrow to a subtopic. Two or more combine, in one of two ways:
    mode 'all'   = the problem uses every chosen topic, and may use others;
    mode 'exact' = its topics are exactly the chosen ones (the archive's own definition of a topic combination). */
-const QS = { o: 'BdMO', c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new', limit: 48 };
+const QS = { o: 'BdMO', c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new', limit: 48 };
+const QS_CLEAR = { c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new' };
+/* ready-made starting points; "recent" means the last five years the archive holds for that olympiad */
+const LAST_YEAR = {}; for (const o of OLYS) LAST_YEAR[o] = Math.max(...TAGGED.filter(r => r.o === o && r.y).map(r => r.y));
+const PRESETS = {
+  BdMO: [['Recent Junior geometry', { c: 'Junior', tops: ['Geometry'], recent: true }], ['Recent Secondary', { c: 'Secondary', recent: true }],
+         ['Secondary national rounds', { c: 'Secondary', rg: 'National' }], ['Primary warm-ups', { c: 'Primary', recent: true }]],
+  BdPhO: [['Recent Category C mechanics', { c: 'C', tops: ['Mechanics'], recent: true }], ['Recent Category C', { c: 'C', recent: true }],
+          ['Category C national rounds', { c: 'C', rg: 'National' }]],
+};
+const presetState = (o, pr) => Object.assign({}, QS_CLEAR, { c: pr.c || '', tops: (pr.tops || []).filter(t => TOPIC[t]), rg: pr.rg || '',
+  y0: pr.recent ? String(LAST_YEAR[o] - 4) : '', y1: '' });
+const sameState = (a, b) => ['c', 'mode', 'sub', 'y0', 'y1', 'rg', 'region', 'q', 'main', 'hideRep', 'pics', 'sort'].every(k => a[k] === b[k]) && a.paper === b.paper && a.tops.join() === b.tops.join();
+const activeFilters = s => !!(s.c || s.tops.length || s.sub || s.y0 || s.y1 || s.rg || s.region || s.q || s.main || s.hideRep || s.pics || s.paper !== null || s.sort !== 'new');
 const TOP_ORDER = t => TOPIC[t].i;
+/* the round filter: one round as the paper prints it, or regional and divisional together */
+const REGDIV = 'RegionalDivisional';
+const roundOk = (r, rg) => !rg || (rg === REGDIV ? ROUND_GROUP[r.round] === 'Regional' : r.round === rg);
+const roundName = rg => rg === REGDIV ? 'Regional and divisional' : rg === 'Unstated' ? 'Round not stated' : roundLabel(rg);
+const ROUND_SLUG = { regdiv: REGDIV }; for (const r of A.rounds) ROUND_SLUG[r.toLowerCase()] = r;
+const qWords = q => (q || '').toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'problem', 'problems'].includes(w));
+/* a paper opened from the Papers list: its year, round, region and (for a category copy) category become the filters */
+function paperFilters(pi) {
+  const p = P[pi], rows = TAGGED.filter(r => r.pi === pi);
+  return { y0: p.y ? String(p.y) : '', y1: p.y ? String(p.y) : '', rg: p.r || '', region: (p.regions || [])[0] || '',
+    c: A.cats[p.o].includes(p.c) && rows.every(r => r.cat === p.c) ? p.c : '' };
+}
 function applyProbTokens(tokens) {
   if (!tokens.length) return;
-  const st = { o: QS.o, c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: QS.pics, paper: null, sort: 'new', limit: 48 };
+  const st = { o: QS.o, c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: QS.pics, paper: null, sort: 'new', limit: 48 };
   for (const t of tokens) {
     if (t === 'bdmo') st.o = 'BdMO'; else if (t === 'bdpho') st.o = 'BdPhO';
     else if (/^\d{4}$/.test(t)) st.y0 = st.y1 = t;
-    else if (/^p\d+$/.test(t) && P[+t.slice(1)]) { st.paper = +t.slice(1); st.o = P[st.paper].o; }
+    else if (/^from\d{4}$/.test(t)) st.y0 = t.slice(4);
+    else if (/^to\d{4}$/.test(t)) st.y1 = t.slice(2);
+    else if (/^p\d+$/.test(t) && P[+t.slice(1)]) { st.paper = +t.slice(1); st.o = P[st.paper].o; Object.assign(st, paperFilters(st.paper)); QS.moreOpen = true; }
     else if (SLUG_CAT[t]) st.c = SLUG_CAT[t];
     else if (SLUG_TOPIC[t]) { if (!st.tops.includes(SLUG_TOPIC[t])) st.tops.push(SLUG_TOPIC[t]); }
     else if (SLUG_SUB[t]) { st.sub = SLUG_SUB[t]; st.tops = [SUB[st.sub].top]; }
     else if (t === 'only') st.mode = 'exact';
-    else if (t === 'national' || t === 'regional' || t === 'selection' || t === 'other') st.rg = t[0].toUpperCase() + t.slice(1);
+    else if (ROUND_SLUG[t]) st.rg = ROUND_SLUG[t];
   }
   if (st.tops.length > 1) st.sub = '';
   st.tops.sort((a, b) => TOP_ORDER(a) - TOP_ORDER(b));
@@ -414,7 +441,8 @@ function syncProbHash() {
   else QS.tops.forEach(x => t.push(x.toLowerCase()));
   if (QS.tops.length > 1 && QS.mode === 'exact') t.push('only');
   if (QS.y0 && QS.y0 === QS.y1) t.push(QS.y0);
-  if (QS.rg) t.push(QS.rg.toLowerCase());
+  else { if (QS.y0) t.push('from' + QS.y0); if (QS.y1) t.push('to' + QS.y1); }
+  if (QS.rg) t.push(QS.rg === REGDIV ? 'regdiv' : QS.rg.toLowerCase());
   setHash(t.join('-'));
 }
 function selectionLabel(s) {
@@ -432,7 +460,9 @@ function baseRows(s, ignore) {
     (s.paper === null || r.pi === s.paper) &&
     (ignore === 'c' || !s.c || r.cat === s.c) &&
     (!s.y0 || (r.y && r.y >= +s.y0)) && (!s.y1 || (r.y && r.y <= +s.y1)) &&
-    (!s.rg || ROUND_GROUP[r.round] === s.rg) &&
+    roundOk(r, s.rg) &&
+    (!s.region || (r.p.regions || []).includes(s.region)) &&
+    (!s.q || qWords(s.q).every(w => r.p._s.includes(w))) &&
     (!s.hideRep || !r.rep) &&
     (!s.pics || r.pic));
 }
@@ -459,45 +489,55 @@ function renderProbFilters() {
   const subs = one ? (A.subtopics[one] || []) : [];
   const subCount = {}; if (subs.length) inCat.forEach(r => r.tags.forEach(t => { if (SUB[t] && SUB[t].top === one) subCount[t] = (subCount[t] || 0) + 1; }));
   const pairs = commonPairs(inCat, 4);
-  const moreActive = [QS.y0, QS.y1, QS.rg, QS.main, QS.hideRep, QS.pics, QS.sort !== 'new'].filter(Boolean).length;
-  if (QS.moreOpen === undefined) QS.moreOpen = innerWidth > 760 || moreActive > 0;
-  const paperChip = QS.paper !== null ? '<div class="note" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between"><span>Showing one paper: <strong>' +
+  const mineRows = TAGGED.filter(r => r.o === QS.o);
+  const roundOpts = A.rounds.filter(g => mineRows.some(r => r.round === g));
+  if (roundOpts.includes('Regional') && roundOpts.includes('Divisional')) roundOpts.splice(roundOpts.indexOf('Regional'), 0, REGDIV);
+  const regionOpts = Array.from(new Set(mineRows.flatMap(r => r.p.regions || []))).sort();
+  if (QS.region && !regionOpts.includes(QS.region)) regionOpts.push(QS.region);
+  const pairKey0 = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
+  const moreActive = [QS.y0, QS.y1, QS.rg, QS.region, QS.q, QS.main, QS.hideRep, QS.pics, QS.sort !== 'new', pairKey0].filter(Boolean).length;
+  if (QS.moreOpen === undefined) QS.moreOpen = moreActive > 0;
+  const presets = PRESETS[QS.o].map(([l, pr]) => { const st = presetState(QS.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(QS, st) + '">' + esc(l) + '</button>'; }).join('');
+  const catKey = A.cats[QS.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
+  const paperChip = QS.paper !== null ? '<div class="note papernote"><span>Showing one paper: <strong>' +
     esc(paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)) + '</strong></span><button type="button" class="btn ghost sm pressable" id="qf-unpaper">Show all papers</button></div>' : '';
   const pairKey = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
   $('#prob-filters').innerHTML = paperChip +
     '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], QS.o, 'Olympiad') + '</div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Start here</p><div class="chips qpresets" role="group" aria-label="Ready-made selections">' + presets + '</div></div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Category</p><div class="chips" role="group" aria-label="Category">' +
       [['', 'All']].concat(A.cats[QS.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
         '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (QS.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
-    '</div></div>' +
-    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two or more to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
+    '</div>' + (catKey ? '<p class="catkey">' + esc(catKey) + '</p>' : '') + '</div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
       '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!QS.tops.length) + '">All topics</button>' +
       A.topics[QS.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + QS.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
     '</div></div>' +
     (QS.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], QS.mode, 'How to combine topics') +
       '<span class="small muted">' + (QS.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
-    (pairs.length ? '<div><p class="flabel" style="margin:0 0 8px">Common combinations' + (QS.c ? ' in ' + esc(catLabel(QS.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
-      pairs.map(([k, n]) => '<button type="button" class="chip pressable" data-pair="' + k + '" aria-pressed="' + (pairKey === k) + '">' +
-        k.split('+').map(t => '<i class="sw" style="background:' + TOPIC[t].color + '"></i>').join('') + esc(k.split('+').map(t => TOPIC[t].label).join(' + ')) + ' <span class="ct">' + fmt(n) + '</span></button>').join('') +
-    '</div></div>' : '') +
     (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), QS.sub) + '</select></div></div>' : '') +
     '<details class="moref" id="qf-more"' + (QS.moreOpen ? ' open' : '') + '><summary>More filters' +
       (moreActive ? ' <span class="ct">' + moreActive + ' on</span>' : '') + '</summary>' +
+    (pairs.length ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">Common combinations' + (QS.c ? ' in ' + esc(catLabel(QS.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
+      pairs.map(([k, n]) => '<button type="button" class="chip pressable" data-pair="' + k + '" aria-pressed="' + (pairKey === k) + '">' +
+        k.split('+').map(t => '<i class="sw" style="background:' + TOPIC[t].color + '"></i>').join('') + esc(k.split('+').map(t => TOPIC[t].label).join(' + ')) + ' <span class="ct">' + fmt(n) + '</span></button>').join('') +
+    '</div></div>' : '') +
     '<div class="frow">' +
       '<div class="field"><label for="qf-y0">From</label><select id="qf-y0">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y0) + '</select></div>' +
       '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y1) + '</select></div>' +
-      '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(Object.keys(ROUND_GROUP_LABEL).filter(g => TAGGED.some(r => r.o === QS.o && ROUND_GROUP[r.round] === g)).map(g => [g, ROUND_GROUP_LABEL[g]])), QS.rg) + '</select></div>' +
+      '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), QS.rg) + '</select></div>' +
+      (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), QS.region) + '</select></div>' : '') +
+      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Hardest position first']], QS.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (QS.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (QS.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
       '<label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide repeats set in another category</label>' +
-      '<button type="button" class="btn ghost sm pressable" id="qf-clear">Clear filters</button>' +
     '</div></details>';
   $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
   const rerender = () => { QS.limit = 48; syncProbHash(); renderProblems(); };
-  bindSeg($('#qf-o'), v => { QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = ''; rerender(); });
+  bindSeg($('#qf-o'), v => { QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = QS.rg = QS.region = ''; rerender(); });
   $$('#prob-filters [data-c]').forEach(b => b.addEventListener('click', () => { QS.c = b.dataset.c; rerender(); }));
   $$('#prob-filters [data-t]').forEach(b => b.addEventListener('click', () => {
     const t = b.dataset.t;
@@ -512,11 +552,19 @@ function renderProbFilters() {
   }));
   const modeEl = $('#qf-mode'); if (modeEl) { bindSeg(modeEl, v => { QS.mode = v; rerender(); }); placeThumb(modeEl, false); }
   const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { QS[key] = el.value; rerender(); }); };
-  bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-sort', 'sort');
+  bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort');
+  let qt = null;
+  $('#qf-q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => {
+    QS.q = e.target.value; QS.limit = 48; renderProblems();
+    const el = $('#qf-q'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);   // the filters redraw: keep typing in place
+  }, 200); });
   const mainEl = $('#qf-main'); if (mainEl) mainEl.addEventListener('change', e => { QS.main = e.target.checked; rerender(); });
   $('#qf-rep').addEventListener('change', e => { QS.hideRep = e.target.checked; rerender(); });
   $('#qf-pics').addEventListener('change', e => { QS.pics = e.target.checked; rerender(); });
-  $('#qf-clear').addEventListener('click', () => { Object.assign(QS, { c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new' }); rerender(); });
+  $$('#prob-filters [data-preset]').forEach(b => b.addEventListener('click', () => {
+    const pr = PRESETS[QS.o].find(([l]) => l === b.dataset.preset)[1], st = presetState(QS.o, pr);
+    Object.assign(QS, sameState(QS, st) ? QS_CLEAR : st); rerender();
+  }));
   const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { QS.paper = null; rerender(); });
   placeThumb($('#qf-o'), false);
 }
@@ -528,6 +576,15 @@ function renderProblems() {
   if (QS.sort === 'late') list.sort((a, b) => (b.dp ?? -1) - (a.dp ?? -1) || (b.y || 0) - (a.y || 0));
   else list.sort((a, b) => { const ka = key(a), kb = key(b); const d = QS.sort === 'old' ? (ka[0] - kb[0]) : (kb[0] - ka[0]); return d || A.rounds.indexOf(ka[1]) - A.rounds.indexOf(kb[1]) || String(ka[2]).localeCompare(kb[2]) || A.cats[QS.o].indexOf(ka[3]) - A.cats[QS.o].indexOf(kb[3]) || ka[4] - kb[4]; });
   $('#prob-count').textContent = plural(list.length, 'problem');
+  // with one paper chosen, its own year, round, region and category are already in its name
+  const pf = QS.paper !== null ? paperFilters(QS.paper) : {}, own = k => QS.paper !== null && QS[k] === pf[k];
+  const sumBits = (QS.paper !== null ? [paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)] : [QS.o]).concat(
+    QS.c && !own('c') ? [catLabel(QS.c)] : [], QS.sub ? [SUB[QS.sub].label] : QS.tops.map(t => TOPIC[t].label),
+    QS.tops.length > 1 && QS.mode === 'exact' ? ['these topics only'] : [],
+    own('y0') && own('y1') ? [] : QS.y0 && QS.y0 === QS.y1 ? [QS.y0] : (QS.y0 || QS.y1) ? [(QS.y0 || 'first') + ' to ' + (QS.y1 || 'latest')] : [],
+    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : []);
+  $('#prob-summary').textContent = sumBits.join(', ');
+  $('#prob-sumclear').hidden = !activeFilters(QS);
   const what = selectionLabel(QS);
   const picked = QS.tops.length || QS.sub;
   const where = QS.paper !== null ? 'in this paper' : (QS.c ? 'in ' + catLabel(QS.c) : 'in all ' + QS.o + ' categories');
@@ -536,10 +593,26 @@ function renderProblems() {
   const unread = ROWS.filter(r => r.st === 'u' && r.o === QS.o && (QS.paper === null || r.pi === QS.paper) && (!QS.c || r.cat === QS.c)).length;
   $('#prob-hint').textContent = what + ' ' + where + yrs + share + (unread && !picked ? '. ' + plural(unread, 'problem') + ' here could not be read and are not tagged.' : '.');
   const shown = list.slice(0, QS.limit);
-  $('#prob-list').innerHTML = shown.length ? shown.map(probCard).join('') : '<li class="empty-state" style="grid-column:1/-1"><p>No tagged problems match these filters.</p></li>';
+  if (!shown.length) {
+    // say which single filter is in the way, and how many problems dropping it would give
+    const drops = [['c', QS.c && 'Without ' + catLabel(QS.c), { c: '' }], ['t', (QS.tops.length || QS.sub) && 'Any topic', { tops: [], sub: '', mode: 'all' }],
+      ['y', (QS.y0 || QS.y1) && 'Any year', { y0: '', y1: '' }], ['r', QS.rg && 'All rounds', { rg: '' }], ['g', QS.region && 'All regions', { region: '' }], ['q', QS.q && 'Without the search', { q: '' }], ['m', QS.main && 'Supporting topics too', { main: false }],
+      ['p', QS.pics && 'Problems without pictures too', { pics: false }], ['h', QS.hideRep && 'Repeats too', { hideRep: false }]]
+      .filter(d => d[1]).map(([k, l, ch]) => { const st = Object.assign({}, QS, ch); return [k, l, ch, baseRows(st).filter(r => topicMatch(r, st)).length]; }).filter(d => d[3]);
+    $('#prob-list').innerHTML = '<li class="empty-state" style="grid-column:1/-1"><p>No tagged problems match all of these filters.</p>' +
+      (drops.length ? '<div class="tries">' + drops.map(([k, l, , n]) => '<button type="button" class="btn ghost sm pressable" data-drop="' + k + '">' + esc(l) + ': ' + plural(n, 'problem') + '</button>').join('') + '</div>' : '') +
+      '<button type="button" class="btn ghost sm pressable" data-drop="all">Clear all filters</button></li>';
+    $$('#prob-list [data-drop]').forEach(b => b.addEventListener('click', () => {
+      const d = drops.find(x => x[0] === b.dataset.drop); Object.assign(QS, d ? d[2] : QS_CLEAR); QS.limit = 48; syncProbHash(); renderProblems();
+    }));
+  } else $('#prob-list').innerHTML = shown.map(probCard).join('');
   $('#prob-more').innerHTML = list.length > QS.limit ? '<button type="button" class="btn ghost pressable" id="ql-more">Show ' + fmt(Math.min(48, list.length - QS.limit)) + ' more of ' + fmt(list.length - QS.limit) + '</button>' : '';
-  const more = $('#ql-more'); if (more) more.addEventListener('click', () => { QS.limit += 48; const y = scrollY; renderProblems(); scrollTo(0, y); });
+  const more = $('#ql-more'); if (more) more.addEventListener('click', () => {
+    const first = QS.limit; QS.limit += 48; const y = scrollY; renderProblems(); scrollTo(0, y);
+    const card = $$('#prob-list .pcard')[first]; if (card) card.focus({ preventScroll: true });   // keyboard users land on the first new card
+  });
 }
+$('#prob-sumclear').addEventListener('click', () => { Object.assign(QS, QS_CLEAR); QS.limit = 48; syncProbHash(); renderProblems(); });
 $('#prob-list').addEventListener('click', e => {
   const b = e.target.closest('.picmore'); if (!b) return;
   const fig = b.closest('.pic'), open = fig.classList.toggle('open');
@@ -548,7 +621,8 @@ $('#prob-list').addEventListener('click', e => {
 });
 /* the problem as printed, cut from the original paper; tall ones fold, and expand in place */
 function pictureOf(r) {
-  if (!r.pic) return '';
+  if (!r.pic) return '<div class="nopic"><strong>No picture of this problem yet.</strong> ' +
+    (r.page ? 'It is on page ' + r.page + ' of the paper.' : 'Open the paper to read it.') + '</div>';
   const [f, w, h] = r.pic, tall = h / w > 0.62;
   const alt = (r.printed ? 'Problem ' : 'Position ') + r.num + ', ' + paperHead(r.p) + ' ' + paperLine(r.p) + ', ' + catLabel(r.cat) + ', as printed in the original paper';
   return '<figure class="pic' + (tall ? ' tall' : '') + '"><a href="crops/' + encodeURIComponent(f) + '" target="_blank" rel="noopener" title="Open the picture full size">' +
@@ -561,21 +635,18 @@ function probCard(r) {
     .concat(r.sec.map(t => '<span class="tag sec" title="Supporting topic"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')).join('');
   const flags = [];
   if (r.dp !== null && r.dp >= 0.67) flags.push('Late in the paper');
-  if (!r.printed) flags.push('Printed number not readable; this is its position');
   if (r.page) flags.push('Page ' + r.page);
-  if (r.st === 'r') flags.push('Read from a page image');
-  if (r.st === 'p') flags.push('Read from the PDF image');
   if (r.conf === 'm') flags.push('Medium-confidence tag');
   if (r.conf === 'l') flags.push('Low-confidence tag');
   if (r.rep) flags.push('Also set in another category');
-  return '<li class="pcard"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
-    '<span class="catname">' + esc(catLabel(r.cat)) + '</span></div>' +
+  return '<li class="pcard" tabindex="-1"><div class="top"><div class="no"><span' + (r.printed ? '' : ' title="Its printed number could not be read; this is its place among the readable problems"') + '>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
+    '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span></div>' +
     '<div class="src"><b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p)) + (p.c !== r.cat ? '<br><span class="muted small">' + esc(catLabel(p.c)) + '</span>' : '') + '</div>' +
     pictureOf(r) +
     '<div class="tags">' + tags + '</div>' +
     (flags.length ? '<div class="flags">' + flags.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
-    '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">Open paper<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    (QS.paper === null ? '<a class="tlink" href="#problems-p' + r.pi + '">Whole paper</a>' : '') + '</div></li>';
+    '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
+    (QS.paper === null ? '<a class="tlink" href="#problems-p' + r.pi + '">All problems in this paper</a>' : '') + '</div></li>';
 }
 
 /* ============================================================ TOPIC CHARTS */
@@ -751,14 +822,19 @@ function renderPlan() {
 
 /* ============================================================ ABOUT */
 let aboutDone = false;
-function renderAbout() {
-  if (aboutDone) return; aboutDone = true;
+let faqDone = false;
+function renderFaq() {
+  if (faqDone) return; faqDone = true;
   const T = A.totals, cnt = (o, f) => P.filter(p => p.o === o && f(p)).length;
-  $('#about-counts').innerHTML = '<strong>In numbers:</strong> ' + fmt(T.BdMO.papers) + ' BdMO papers, of which ' + fmt(T.BdMO.split) + ' are category copies and ' +
+  $('#faq-counts').innerHTML = '<strong>In numbers:</strong> ' + fmt(T.BdMO.papers) + ' BdMO papers, of which ' + fmt(T.BdMO.split) + ' are category copies and ' +
     fmt(cnt('BdMO', p => ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) + ' are from secondary sources or the Internet Archive (' +
     fmt(cnt('BdMO', p => p.group === 'secondary-undated')) + ' of those sit in a separate folder of secondary-source files, not sorted by year). ' +
     fmt(T.BdPhO.papers) + ' BdPhO papers, of which ' + fmt(T.BdPhO.solutions) + ' include official solutions and ' + fmt(cnt('BdPhO', p => p.r === 'Sample')) + ' are sample question sets. ' +
     fmt(T.BdMO.tagged + T.BdPhO.tagged) + ' problems are tagged by topic; ' + fmt(T.BdMO.unreadable + T.BdPhO.unreadable) + ' could not be read and are left untagged.';
+  $('#built').textContent = 'Last updated ' + A.built + '.';
+}
+function renderAbout() {
+  if (aboutDone) return; aboutDone = true;
   const STATUS = { missing: 'Missing', incomplete: 'Incomplete', partial: 'Partial', truncated: 'Truncated at the source', note: 'Note' };
   const roundTxt = r => r.endsWith('?') ? r.slice(0, -1) + ', round not stated at the source' : r;
   $('#gaps').innerHTML = OLYS.map(o => '<div><h3 class="h3" style="margin-bottom:10px">' + o + '</h3><ul class="rows">' +
@@ -770,7 +846,6 @@ function renderAbout() {
       return '<li class="prow" style="grid-template-columns:1fr"><div><div class="t" style="font-size:16px">' + esc(what) + '</div><div class="m"><span class="badge ' + (g.s === 'missing' ? 'sec' : '') + '">' + esc(st) + '</span>' + esc(note) +
         (g.found ? ' A copy from a secondary source is in the archive.' : '') + '</div></div></li>';
     }).join('') + '</ul></div>').join('');
-  $('#built').textContent = 'Data built from the archive on ' + A.built + '. ' + (A.local ? 'Papers are served from this site.' : 'Paper links open the copy where it was published.');
 }
 
 /* ============================================================ theme switch */
