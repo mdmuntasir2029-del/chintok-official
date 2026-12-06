@@ -26,7 +26,8 @@ const menus = [
   entry({ kind: 'menu_item', key: 'm3', sort_index: 30, draft: { group: 'header', label: 'FAQ', target: { type: 'internal', route: 'faq' } }, status: 'draft' }),
   entry({ kind: 'menu_item', key: 'm4', sort_index: 10, draft: { group: 'footer_primary', label: 'BdMO official site', target: { type: 'external', url: 'https://matholympiad.org.bd/' }, new_tab: true } }),
 ].map(m => ({ ...m, published: m.status === 'published' ? m.draft : null }));
-const site = entry({ kind: 'setting', key: 'site', draft: { site_name: 'Olympiad Paper Archive', title_template: '%s | Olympiad Paper Archive', meta_description: 'Past papers.', contact_email: 'hello@example.org', social: [{ label: 'Instagram', url: 'https://instagram.com/example' }] } });
+const site = entry({ kind: 'setting', key: 'site', draft: { site_name: 'Olympiad Paper Archive', title_template: '%s | Olympiad Paper Archive', meta_description: 'Past papers.', contact_email: 'hello@example.org', social: [{ label: 'Instagram', url: 'https://instagram.com/example' }],
+  scripts: { head: '<script>document.documentElement.dataset.cmsHead = "ran"</script>', body_end: '<script>document.documentElement.dataset.cmsBody = "ran"</script>' } } });
 site.published = site.draft;
 
 const content = { preview: false, version: now, settings: site.published,

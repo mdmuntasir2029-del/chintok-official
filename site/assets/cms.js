@@ -60,6 +60,17 @@
     el.setAttribute('content', value);
   }
 
+  function addCode(html, target) {
+    var box = document.createElement('div'); box.innerHTML = html;
+    Array.prototype.slice.call(box.childNodes).forEach(function (n) {
+      if (n.nodeName === 'SCRIPT') {
+        var s = document.createElement('script');
+        Array.prototype.forEach.call(n.attributes, function (a) { s.setAttribute(a.name, a.value); });
+        s.text = n.text; target.appendChild(s);
+      } else target.appendChild(n);
+    });
+  }
+
   function apply(opts) {
     var hideRoutes = (opts && opts.hideRoutes) || [];
     var st = CMS.settings;
@@ -94,6 +105,12 @@
       extra.innerHTML = html;
       if (groups.length) Array.prototype.forEach.call(cols.children, function (el) { if (el !== keep && el !== extra) el.hidden = true; });
     }
+
+    // custom header/footer code set by a Super Admin (analytics and the like). Scripts added through
+    // innerHTML never run, so each <script> is recreated; other tags are moved over as they are.
+    var sc = st.scripts || {};
+    if (sc.head) addCode(sc.head, document.head);
+    if (sc.body_end) addCode(sc.body_end, document.body);
 
     if (CMS.staff) {
       var bar = document.createElement('div');
