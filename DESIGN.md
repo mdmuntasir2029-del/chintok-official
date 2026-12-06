@@ -8,7 +8,7 @@ colors:
   ruling-soft: "#e6ecf8"
   hairline: "#e1e8f5"
   ruling-blue: "#c3cfe6"
-  page-rule: "#c9cbd1"
+  page-rule: "#a3a8b3"
   text-ink: "#111a3a"
   text-soft: "#46527a"
   margin-red: "#c8323c"
