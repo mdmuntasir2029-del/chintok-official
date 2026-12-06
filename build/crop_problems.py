@@ -138,6 +138,11 @@ def same_kind(lines, a, b):
     return sa == sb and abs(la[0] - lb[0]) <= 8
 
 FIG = re.compile(r'figure|diagram|picture|graph|shown|drawing|sketch|image|circuit|চিত্র|িচত|ছবি|ছিব|wPÎ|Qwe', re.I)
+# a figure is needed only where the text points at one; "draw a figure / the circuit diagram / graphs" asks the student
+# to draw, and "circuit", "graph" or "picture" (a photo) alone point at nothing (since 2026-12-06)
+FIGREF = re.compile(r'\b(in|the|this|that|following|given|adjoining|above|below|accompanying|attached|shown)\s+(figure|diagram|picture|graph|circuit|drawing|image|sketch)s?\b|\bas\s+shown|\bshown\s+(in|below|above|here)|\bfig\.|\bfig(ure)?\.?\s*\(?\d|চিত্র|িচত|িচ(ে|\s|$)|ছবিতে|ছিবেত|ছবির|wPÎ|Qwe', re.I)
+DRAWASK = re.compile(r'\b(draw|sketch|plot)\s+(an?|the|appropriate|its|their|a\s+neat)?\s*(\w+\s+)?(figure|diagram|graph|circuit|picture)s?\b|আঁক|অাঁক', re.I)
+def figure_needed(t): return bool(FIGREF.search(DRAWASK.sub(' ', t)))
 def number_glyph_top(pg, H, line):
     """Top and bottom of the first digit at the start of an extracted line, from the glyph boxes (None if not found).
     A line the PDF ran together with the rows below it is tall; its first digit still shows where the problem starts."""
@@ -655,7 +660,7 @@ for pid, pdf, page, no in jobs:
         if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
         elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
     _ct = coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE))
-    _ans = bool(re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
+    _ans = bool(re.search(r'\bAns(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]\b', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
     if _ct and not (yellow > 60 or red > 25 or _ans) and blue_stem_only(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE), lines):
         _ct = 0; tally.ctx['blue_stem'] = True   # blue numbers and maths in the question, not a marked option
     if _ct or yellow > 60 or red > 25 or _ans:
@@ -718,7 +723,7 @@ for pid, pdf, page, no in jobs:
         tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1), lost_line=[round(_lo[1], 1), round(_lo[3], 1), _lo[4][:60]], limit=round(limit_y, 1))
         tally['own line cut off'] += 1; continue
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
-    if FIG.search(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
+    if figure_needed(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
     # and a picture that ends at the page foot must not stop mid-sentence (a table row carried onto the next page)
     pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + h1 / SCALE + 1), key=lambda l: l[1])
@@ -739,6 +744,8 @@ for pid, pdf, page, no in jobs:
     elif any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
     # a problem found by its words: no other unreadable number may sit inside its picture
     if tally.ctx.get('by_words') and any(m[1] is None and m[0] > own + 2 and m[0] <= _bot - 2 for m in ms): tally['another number inside'] += 1; continue
+    if not nxt and not cont and pic and re.search(r':\s*$', pic[-1][4]):
+        tally['ends mid-sentence'] += 1; continue   # "The scores are:" - what follows is on the next page
     if not nxt and not cont:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''
