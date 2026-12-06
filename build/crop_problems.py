@@ -598,6 +598,8 @@ for pid, pdf, page, no in jobs:
             tally.ctx['top2'] = round(top, 1)
     if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
     inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and l[3] <= end + 1))
+    if cont:   # a joined problem's next-page part holds its own text too (often the English half)
+        inside += letters(' '.join(l[4] for l in cont['body']))
     ph = phrases(texts.get(pid, ''))
     if ph and not any(p in inside for p in ph): tally['own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
