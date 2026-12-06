@@ -8,6 +8,8 @@ read = lambda p: open(os.path.join(SITE, p), encoding='utf-8').read()
 html = read('index.html')
 html = html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>\n' + read('assets/site.css') + '\n</style>', 1)
 html = html.replace('<script src="data/archive.js" defer></script>', '<script>\n' + read('data/archive.js').replace('</', '<\\/') + '\n</script>', 1)
+# the admin panel's content needs the live site's API, which a file opened from disk does not have
+html = html.replace('<script src="assets/cms.js" defer></script>\n', '', 1)
 html = html.replace('<script src="assets/app.js" defer></script>', '<script>\n' + read('assets/app.js') + '\n</script>', 1)
 assert 'assets/' not in html.split('<style>')[0] and 'src="data/' not in html, 'an asset was not inlined'
 out = os.path.normpath(os.path.join(SITE, 'Olympiad-Paper-Archive.html'))

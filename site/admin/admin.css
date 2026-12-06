@@ -1,0 +1,71 @@
+/* Admin panel. Uses the public site's colours, type and controls (site.css); only layout lives here. */
+body.admin { background: var(--bg2); min-height: 100vh; }
+.awrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.anav { position: sticky; top: 0; z-index: 50; background: var(--chrome); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
+.anav .awrap { display: flex; align-items: center; gap: 20px; min-height: 56px; flex-wrap: wrap; }
+.anav .brand { font-weight: 600; color: var(--ink); }
+.tagadmin { font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 2px 6px; margin-left: 4px; }
+.alinks { display: flex; gap: 4px; flex-wrap: wrap; }
+.alinks a { padding: 8px 12px; border-radius: 999px; color: var(--ink2); font-size: 14px; }
+.alinks a[aria-current="page"] { background: var(--bg2); color: var(--ink); font-weight: 600; }
+.aright { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink2); }
+#amain { padding: 32px 0 80px; outline: none; }
+#amain h1 { font-size: 32px; letter-spacing: -0.02em; margin: 0 0 6px; }
+#amain .lede { color: var(--ink2); margin: 0 0 24px; max-width: 70ch; }
+.panel { background: var(--card); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.panel h2 { font-size: 19px; margin: 0 0 14px; }
+.narrow { max-width: 440px; margin: 40px auto; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.stat { background: var(--card); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+.stat b { display: block; font-size: 30px; letter-spacing: -0.02em; }
+.stat span { color: var(--ink2); font-size: 14px; }
+@media (max-width: 800px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.form { display: grid; gap: 16px; }
+.form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 800px) { .form .row2 { grid-template-columns: 1fr; } }
+.fld { display: grid; gap: 6px; }
+.fld > label, .fld > .lab { font-size: 14px; font-weight: 600; color: var(--ink); }
+.fld .hint { font-size: 13px; color: var(--ink2); }
+.fld .count { font-size: 12px; color: var(--ink2); justify-self: end; }
+.fld .count.over { color: #c4231a; font-weight: 600; }
+.fld input[type="text"], .fld input[type="email"], .fld input[type="password"], .fld input[type="url"], .fld input[type="number"], .fld input[type="datetime-local"], .fld textarea, .fld select {
+  width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
+.fld textarea { height: auto; min-height: 120px; padding: 10px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+.fld input:focus-visible, .fld textarea:focus-visible, .fld select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fld .err { color: #c4231a; font-size: 13px; }
+.checkrow { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.actions .spacer { flex: 1; }
+.status { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--bg2); color: var(--ink2); }
+.status.published { background: #e3f5ea; color: #116b35; }
+.status.draft, .status.pending { background: #fff4d6; color: #7a5200; }
+.status.in_review { background: var(--accent-soft); color: var(--accent); }
+.status.scheduled { background: #e3eefc; color: #0b4da2; }
+.status.hidden { background: #fde7e5; color: #9d1c13; }
+:root[data-theme="dark"] .status.published { background: #12321f; color: #7fdba0; }
+:root[data-theme="dark"] .status.draft, :root[data-theme="dark"] .status.pending { background: #3a2c08; color: #f2c55c; }
+:root[data-theme="dark"] .status.scheduled { background: #0f2747; color: #8cc0ff; }
+:root[data-theme="dark"] .status.hidden { background: #3d1512; color: #ff9b91; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); flex-wrap: wrap; }
+.list li:last-child { border-bottom: 0; }
+.list li.child { padding-left: 28px; }
+.list .grow { flex: 1; min-width: 180px; }
+.list .meta { font-size: 13px; color: var(--ink2); }
+.iconbtn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--bg2); color: var(--ink); cursor: pointer; display: inline-grid; place-items: center; }
+.iconbtn:disabled { opacity: 0.35; cursor: default; }
+.split2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .split2 { grid-template-columns: 1fr; } }
+table.audit { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.audit th, table.audit td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+table.audit th { color: var(--ink2); font-weight: 600; font-size: 13px; }
+table.audit details pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 280px; overflow: auto; background: var(--bg2); padding: 8px; border-radius: 8px; }
+.qr { background: #fff; border-radius: 12px; padding: 12px; width: 220px; height: 220px; }
+.qr img { width: 100%; height: 100%; }
+code.secret { font-size: 14px; word-break: break-all; background: var(--bg2); padding: 4px 8px; border-radius: 6px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: 14px; transition: opacity 160ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; max-width: calc(100vw - 32px); z-index: 100; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.toast.bad { background: #c4231a; color: #fff; }
+.callout { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.callout.warn { background: var(--warn-bg); color: var(--warn-ink); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: opacity 150ms ease; transform: translate(-50%, 0); } }

@@ -1,0 +1,108 @@
+/* Olympiad Paper Archive: content from the admin panel.
+   Loads published settings and menus from /api/content, and, only for staff signed in to the admin panel,
+   the admin-only notes (tag confidence, how a problem was read, archive ids) from /api/admin/staff/extras.
+   Visitors never receive those notes: the public data file does not contain them and the API refuses
+   anyone without a staff session.
+   Always settles within about 1.5 seconds. If the API is unreachable (or the page is opened from disk),
+   the page starts exactly as built. app.js waits for window.CMS_READY and then calls CMS.apply(). */
+(function () {
+  'use strict';
+  var CMS = window.CMS = { settings: {}, menus: [], staff: null, preview: false, apply: apply };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  function getJson(url, ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+    return fetch(url, { credentials: 'same-origin', signal: ctl ? ctl.signal : undefined, headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (j) { clearTimeout(timer); return j; });
+  }
+
+  // a harmless marker cookie set at admin sign-in; the real session cookies are httpOnly and sent only to /api
+  var staffHint = /(?:^|;\s*)om_staff=1/.test(document.cookie);
+  var wantPreview = staffHint && /[?&]preview=1\b/.test(location.search);
+
+  window.CMS_READY = location.protocol === 'file:' ? Promise.resolve() : Promise.all([
+    getJson('/api/content' + (wantPreview ? '?preview=1' : ''), 1500),
+    staffHint ? getJson('/api/admin/staff/extras', 1500) : Promise.resolve(null),
+  ]).then(function (res) {
+    var c = res[0], s = res[1];
+    if (c) { CMS.settings = c.settings || {}; CMS.menus = c.menus || []; CMS.preview = !!c.preview; CMS.content = c; }
+    if (s && s.profile) {
+      var A = window.ARCHIVE;
+      // the notes are matched to problems by position, so they must come from the same build as the page's data
+      var same = A && s.built === A.built && s.problems === A.problems.length;
+      CMS.staff = { profile: s.profile, conf: same ? s.conf : {}, ids: same ? s.ids : [], stale: !same };
+    }
+  });
+
+  function link(item, cls) {
+    var t = item.target || {};
+    if (t.type === 'internal') {
+      var base = t.route.indexOf('study-plan') === 0 ? 'study-plan' : t.route.split('-')[0];
+      return '<a href="#' + esc(t.route) + '" data-nav="' + esc(base) + '"' + (cls ? ' class="' + cls + '"' : '') + (item.new_tab ? ' target="_blank" rel="noopener"' : '') + '>' + esc(item.label) + '</a>';
+    }
+    return '<a href="' + esc(t.url || '#') + '"' + (cls ? ' class="' + cls + '"' : '') + (item.new_tab ? ' target="_blank" rel="noopener"' : '') + '>' + esc(item.label) + '</a>';
+  }
+
+  function tree(group, hideRoutes) {
+    var hidden = function (m) { return m.target && m.target.type === 'internal' && hideRoutes.some(function (r) { return m.target.route.indexOf(r) === 0; }); };
+    var items = CMS.menus.filter(function (m) { return m.group === group && !hidden(m); });
+    var top = items.filter(function (m) { return !m.parent; });
+    return top.map(function (m) { return { item: m, kids: items.filter(function (k) { return k.parent === m.id; }) }; });
+  }
+
+  function setMeta(name, value, attr) {
+    attr = attr || 'name';
+    var el = document.head.querySelector('meta[' + attr + '="' + name + '"]');
+    if (!el) { el = document.createElement('meta'); el.setAttribute(attr, name); document.head.appendChild(el); }
+    el.setAttribute('content', value);
+  }
+
+  function apply(opts) {
+    var hideRoutes = (opts && opts.hideRoutes) || [];
+    var st = CMS.settings;
+    if (st.meta_description) setMeta('description', st.meta_description);
+    if (st.favicon) {
+      var ic = document.head.querySelector('link[rel="icon"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
+      ic.href = st.favicon;
+    }
+
+    // header: one row of links (sub-items are listed in the footer menus, where there is room for them)
+    var header = tree('header', hideRoutes);
+    var nav = document.querySelector('.navlinks');
+    if (header.length && nav) nav.innerHTML = header.map(function (n) { return link(n.item); }).join('');
+
+    // footer: primary and legal menus, contact email and social links; the independence notice is fixed
+    var groups = [['footer_primary', 'Links'], ['footer_legal', 'Legal']].map(function (g) { return [tree(g[0], hideRoutes), g[1]]; })
+      .filter(function (g) { return g[0].length; });
+    var social = (st.social || []).filter(function (s) { return s && s.url; });
+    var cols = document.querySelector('footer .cols');
+    if (cols && (groups.length || social.length || st.contact_email)) {
+      var html = groups.map(function (g) {
+        return '<nav class="fmenu" aria-label="' + esc(g[1]) + '"><ul>' + g[0].map(function (n) {
+          return '<li>' + link(n.item) + (n.kids.length ? '<ul>' + n.kids.map(function (k) { return '<li>' + link(k) + '</li>'; }).join('') + '</ul>' : '') + '</li>';
+        }).join('') + '</ul></nav>';
+      }).join('');
+      if (st.contact_email || social.length) {
+        html += '<p class="fcontact">' + (st.contact_email ? 'Contact: <a href="mailto:' + esc(st.contact_email) + '">' + esc(st.contact_email) + '</a>' : '') +
+          (social.length ? (st.contact_email ? '<br>' : '') + social.map(function (s) { return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>'; }).join(' and ') : '') + '</p>';
+      }
+      var keep = cols.querySelector('.disclaimer');
+      var extra = cols.querySelector('.cms-footer') || cols.appendChild(Object.assign(document.createElement('div'), { className: 'cms-footer' }));
+      extra.innerHTML = html;
+      if (groups.length) Array.prototype.forEach.call(cols.children, function (el) { if (el !== keep && el !== extra) el.hidden = true; });
+    }
+
+    if (CMS.staff) {
+      var bar = document.createElement('div');
+      bar.className = 'staffbar'; bar.setAttribute('role', 'status');
+      var p = CMS.staff.profile;
+      bar.innerHTML = '<span>Viewing as ' + esc(p.role === 'super_admin' ? 'Super Admin' : p.role === 'editor' ? 'Editor' : 'Author') + (CMS.preview ? ', draft preview' : '') +
+        '. Rows marked Admin only are hidden from visitors.' + (CMS.staff.stale ? ' Admin notes are off: this page and the admin data come from different builds.' : '') +
+        '</span><a href="/admin/">Admin panel</a>';
+      document.body.appendChild(bar);
+    }
+  }
+})();

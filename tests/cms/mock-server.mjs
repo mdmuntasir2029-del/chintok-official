@@ -1,0 +1,64 @@
+// Local preview of the site and admin panel with a pretend API, for checking the pages in a browser
+// before a Supabase project exists. Not deployed. Usage: node tests/cms/mock-server.mjs [port]
+//   /?staff=1      the public site as a signed-in Editor sees it (admin-only notes, staff bar)
+//   /admin/        the admin panel, signed in as a Super Admin with MFA
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
+const PORT = +(process.argv[2] || 4791);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.pdf': 'application/pdf' };
+
+// staff notes made up from the real data file, so indices line up: every 7th problem "less certain"
+const ctx = { window: {} }; vm.runInNewContext(await readFile(join(SITE, 'data', 'archive.js'), 'utf8'), ctx);
+const A = ctx.window.ARCHIVE;
+const conf = {}; A.problems.forEach((_, i) => { if (i % 7 === 0) conf[i] = i % 14 ? 'm' : 'l'; });
+const extras = { profile: { role: 'editor', display_name: 'Test Editor' }, built: A.built, problems: A.problems.length, conf, ids: A.problems.map((_, i) => 'TEST_' + i) };
+
+const now = new Date().toISOString();
+const entry = (o) => ({ id: o.key, status: 'published', visible: true, sort_index: 0, parent_id: null, updated_at: now, published_at: now, scheduled: null, scheduled_at: null, ...o });
+const menus = [
+  entry({ kind: 'menu_item', key: 'm1', sort_index: 10, draft: { group: 'header', label: 'Papers', target: { type: 'internal', route: 'papers' } } }),
+  entry({ kind: 'menu_item', key: 'm2', sort_index: 20, draft: { group: 'header', label: 'Problems', target: { type: 'internal', route: 'problems' } } }),
+  entry({ kind: 'menu_item', key: 'm3', sort_index: 30, draft: { group: 'header', label: 'FAQ', target: { type: 'internal', route: 'faq' } }, status: 'draft' }),
+  entry({ kind: 'menu_item', key: 'm4', sort_index: 10, draft: { group: 'footer_primary', label: 'BdMO official site', target: { type: 'external', url: 'https://matholympiad.org.bd/' }, new_tab: true } }),
+].map(m => ({ ...m, published: m.status === 'published' ? m.draft : null }));
+const site = entry({ kind: 'setting', key: 'site', draft: { site_name: 'Olympiad Paper Archive', title_template: '%s | Olympiad Paper Archive', meta_description: 'Past papers.', contact_email: 'hello@example.org', social: [{ label: 'Instagram', url: 'https://instagram.com/example' }] } });
+site.published = site.draft;
+
+const content = { preview: false, version: now, settings: site.published,
+  menus: menus.filter(m => m.published).map(m => ({ id: m.id, parent: null, sort: m.sort_index, hidden: false, ...m.published })),
+  sections: {}, hidden_sections: [], posts: [], paper_fixes: {}, problem_fixes: {} };
+
+const api = {
+  'GET auth/me': () => ({ profile: { id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, aal: 'aal2', idle_minutes: 30, mfa_needed: false }),
+  'GET dashboard': () => ({ counts: { published: 4, drafts: 1, in_review: 0, scheduled: 0 }, recent: [{ id: 'm3', kind: 'menu_item', key: 'm3', status: 'draft', updated_at: now }],
+    activity: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1' }, { id: 2, at: now, actor_email: 'super@example.org', action: 'login' }] }),
+  'GET entries': q => ({ entries: q.get('kind') === 'setting' ? [site, entry({ kind: 'setting', key: 'admin', draft: { idle_minutes: 30 }, published: { idle_minutes: 30 } })] : menus }),
+  'GET entry': () => ({ entry: menus[0], revisions: [{ id: 2, created_at: now }, { id: 1, created_at: now }] }),
+  'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
+  'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
+  'GET staff/extras': () => extras,
+};
+
+createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  const json = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+  if (u.pathname === '/api/content') return json(200, content);
+  if (u.pathname.startsWith('/api/admin/')) {
+    const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
+    return fn ? json(200, fn(u.searchParams)) : json(200, { ok: true });
+  }
+  let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html';
+  const file = normalize(join(SITE, p));
+  if (!file.startsWith(normalize(SITE))) { res.writeHead(403); return res.end(); }
+  try {
+    const body = await readFile(file);
+    const h = { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' };
+    if (u.searchParams.get('staff') === '1') h['Set-Cookie'] = 'om_staff=1; Path=/';
+    res.writeHead(200, h); res.end(body);
+  } catch { res.writeHead(404); res.end('not found'); }
+}).listen(PORT, () => console.log('mock site on http://localhost:' + PORT));

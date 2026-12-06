@@ -301,6 +301,18 @@ select:focus, .input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent);
 .picmore { position: absolute; z-index: 1; left: 50%; bottom: 10px; transform: translateX(-50%); min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #1d1d1f; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .picmore:active { transform: translateX(-50%) scale(0.96); }
 .pcard .flags { font-size: 13px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+/* info sign: 16px icon in a 32px hit area, pulled back so it sits close to its text */
+.info { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -8px -8px -8px 2px; vertical-align: middle; border: 0; border-radius: 50%; background: none; color: var(--ink2); cursor: help; padding: 0; }
+.info:hover, .info[aria-expanded="true"] { color: var(--accent); }
+.checkinfo { display: inline-flex; align-items: center; gap: 2px; }
+.checkinfo .info { margin: 0 0 0 -4px; }
+.info:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+@media (pointer: coarse) { .info { width: 44px; height: 44px; margin: -14px -14px -14px -4px; } }
+/* notes only signed-in staff see on the public site (never in the page for visitors) */
+.pcard .flags.staffonly { border-top: 1px dashed var(--line); padding-top: 8px; }
+.staffmark { font-weight: 600; color: var(--warn-ink); background: var(--warn-bg); border-radius: 6px; padding: 0 6px; }
+.staffbar { position: fixed; z-index: 95; left: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 8px 12px; font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16); max-width: calc(100vw - 24px); }
+.staffbar a { color: inherit; font-weight: 600; text-decoration: underline; }
 .pcard .acts { margin-top: auto; padding-top: 4px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
 
 /* ---------- topic charts */
@@ -371,6 +383,10 @@ footer .cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 
 footer strong { color: var(--ink); }
 footer a { color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; display: inline-block; padding: 12px 0; margin: -12px 0; }
 @media (max-width: 720px) { footer .cols { grid-template-columns: 1fr; } }
+/* footer menus and contact set in the admin panel */
+footer .cms-footer { display: flex; flex-wrap: wrap; gap: 16px 40px; }
+footer .fmenu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+footer .fmenu ul ul { padding: 6px 0 0 14px; }
 
 /* ---------- utilities that replaced inline styles */
 .start { align-items: start; }

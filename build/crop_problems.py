@@ -451,6 +451,9 @@ class Tally(Counter):
         if self.cur is not None and key != 'cropped': self.why[self.cur] = [key, dict(self.ctx)]
         super().__setitem__(key, val)
 result, tally = {}, Tally()
+# how many problems' archive texts carry each phrase (boilerplate such as a paper's instructions is shared by many)
+from collections import Counter as _Counter
+common_ph = _Counter(p for t in texts.values() for p in set(phrases(t)))
 for pid, pdf, page, no in jobs:
     tally.cur = pid; tally.ctx = {'pdf': os.path.relpath(pdf, ROOT), 'page': page, 'no': no}
     lines, (W, H) = lines_of(pdf, page)
@@ -603,10 +606,12 @@ for pid, pdf, page, no in jobs:
             top = max(0, top - 12) + max(cand) / SCALE
             tally.ctx['top2'] = round(top, 1)
     if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
-    inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and l[3] <= end + 1))
+    # a merged line (taller than 40 pt) reports a bottom far below its text: it counts if it starts inside
+    inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and (l[3] <= end + 1 or (l[3] - l[1] > 40 and l[1] <= end - 4))))
     if cont:   # a joined problem's next-page part holds its own text too (often the English half)
         inside += letters(' '.join(l[4] for l in cont['body']))
-    ph = phrases(texts.get(pid, ''))
+    # phrases shared by many problems (a paper's instructions box copied into the archive text) identify none of them
+    ph = [p for p in phrases(texts.get(pid, '')) if common_ph[p] < 5]
     if ph and not any(p in inside for p in ph): tally['own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
     img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
