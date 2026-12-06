@@ -19,9 +19,9 @@ SHOTS = os.path.normpath(os.path.join(HERE, '..', 'shots'))
 CHROME = next((c for c in [r'C:\Program Files\Google\Chrome\Application\chrome.exe',
                            r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'] if os.path.exists(c)), None)
 ALLOWED_NON_ASCII = {'\u00b7'}
-VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about',
+VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq',
          'papers-bdpho', 'problems-bdmo-secondary-geometry', 'problems-bdpho-catc-2024', 'topics-bdpho',
-         'problems-p100', 'papers-bdmo-2015',
+         'problems-p100', 'problems-p257', 'problems-p1121', 'problems-bdmo-regdiv', 'papers-bdmo-2015',
          'problems-bdmo-secondary-combinatorics-numbertheory-only', 'problems-bdmo-geometry-algebra-numbertheory', 'problems-bdpho-catc-mechanics-electricitymagnetism']
 problems = []
 
@@ -102,7 +102,7 @@ else:
                                 '--virtual-time-budget=5000', '--allow-file-access-from-files', f'--window-size={w},{h}',
                                 f'--screenshot={out}', url], capture_output=True, timeout=120)
         try:
-            for v in ['home', 'papers', 'problems', 'topics', 'study-plan', 'about']:
+            for v in ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq']:
                 for theme in ('light', 'dark'):
                     page = f'_{theme}_preview.html'
                     if theme == 'light' or v in ('home', 'topics'):
