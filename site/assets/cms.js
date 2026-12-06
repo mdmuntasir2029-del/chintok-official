@@ -31,8 +31,8 @@
     if (c) { CMS.settings = c.settings || {}; CMS.menus = c.menus || []; CMS.preview = !!c.preview; CMS.content = c; }
     if (s && s.profile) {
       var A = window.ARCHIVE;
-      // the notes are matched to problems by position, so they must come from the same build as the page's data
-      var same = A && s.built === A.built && s.problems === A.problems.length;
+      // the notes are matched to problems by position, so both files must describe the same rows (same fingerprint)
+      var same = A && s.rowsig && s.rowsig === A.rowsig && s.problems === A.problems.length;
       CMS.staff = { profile: s.profile, conf: same ? s.conf : {}, ids: same ? s.ids : [], stale: !same };
     }
   });
