@@ -43,13 +43,14 @@
   <div class="stage">
   <div class="hero">
     <div class="wrap">
-      <h1 class="display" id="h-home">Bangladesh olympiad past papers, all in one place.</h1>
+      <h1 class="display" id="h-home">Bangladesh olympiad <span class="nw">past papers,</span> <span class="nw">all in one place.</span></h1>
       <p class="lede">BdMO and BdPhO papers sorted by year, round and category, with every readable problem tagged by topic. Free for students, coaches and organisers.</p>
       <form class="search" id="home-search" role="search">
         <label class="sr" for="home-q">Search papers by year, region or round</label>
-        <input id="home-q" type="search" placeholder="Search papers: 2019 Rajshahi, national" autocomplete="off" enterkeyhint="search">
+        <input id="home-q" type="search" placeholder="e.g. 2019 Rajshahi" autocomplete="off" enterkeyhint="search">
         <button class="btn pressable" type="submit">Find papers</button>
       </form>
+      <nav class="quick" id="home-quick" aria-label="Browse problems by topic"></nav>
       <p class="facts" id="home-facts"><span class="loadmsg">Loading the archive...</span></p>
     </div>
   </div>
@@ -61,8 +62,9 @@
           <p class="muted matrix-sub">Tagged problems for each category and year; the key below gives the count for each shade. An empty square means the archive has no tagged problem for it. Select a square to see those problems.<span class="swipe"> Swipe sideways for earlier years.</span></p>
         </figcaption>
       </div>
-      <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="grid" aria-label="Tagged problems by year and category"><p class="loadmsg">Loading the archive...</p></div></div>
-      <div class="qlegend" id="qlegend" aria-hidden="true"></div>
+      <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="group" aria-label="Tagged problems by year and category" aria-describedby="matrix-readout"><p class="loadmsg">Loading the archive...</p></div></div>
+      <p class="readout" id="matrix-readout">Point at a square, or tab to the grid and use the arrow keys, to see its count.</p>
+      <div class="qlegend" id="qlegend"></div>
     </figure>
   </div>
   </div>
@@ -117,7 +119,7 @@
     <div class="filters" id="prob-filters"></div>
   </div>
   <div class="sumbar" id="prob-results" tabindex="-1">
-    <div class="wrap"><div class="suminner" aria-live="polite"><strong id="prob-count"></strong><span class="sumtext" id="prob-summary"></span><button type="button" class="btn ghost sm pressable" id="prob-sumclear" hidden>Clear</button></div></div>
+    <div class="wrap"><div class="suminner" aria-live="polite"><strong id="prob-count"></strong><span class="sumtext" id="prob-summary"></span><span class="donecount" id="prob-done"></span><button type="button" class="btn ghost sm pressable" id="prob-sumclear" hidden>Clear</button></div></div>
   </div>
   <div class="wrap">
     <p class="small muted probhint" id="prob-hint"></p>
