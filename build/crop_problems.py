@@ -650,14 +650,30 @@ for pid, pdf, page, no in jobs:
     rx = [g[0] for g in groups]
     if len(rx) >= 3 and (rx[-1] - rx[-2]) < cw * 0.3 and (rx[-1] - rx[-2]) > cw * 0.04:
         # the column cut off must hold no drawing or image: a figure in a narrow last column is not an answer
-        cx0, cx1 = x0 + rx[-2] / SCALE, x0 + rx[-1] / SCALE; pgo = doc(pdf)[page - 1]; fig_there = False
+        cx0, cx1 = x0 + rx[-2] / SCALE, x0 + rx[-1] / SCALE; pgo = doc(pdf)[page - 1]; figs = []
+        _pb = top + img.height / SCALE
         for ob in pgo.get_objects(max_depth=4):
             if ob.type not in (2, 3): continue
             try: l, b, r, t = ob.get_pos() if hasattr(ob, "get_pos") else ob.get_bounds()
             except Exception: continue
-            if l >= cx0 - 2 and r <= cx1 + 2 and H - t >= top - 4 and H - b <= top + img.height / SCALE + 4 and (r - l) > 12 and (t - b) > 12: fig_there = True; break
-        if fig_there: tally['last column holds a figure'] += 1; continue
-        img = img.crop((0, 0, rx[-2], img.height))
+            # any part of a figure-sized drawing in the column, within the picture's height
+            if not (r > cx0 + 2 and l < cx1 + 2 and H - b > top and H - t < _pb and (r - l) > 12 and (t - b) > 12): continue
+            # not a table's frame or cell (a drawn box spanning the whole column), nor a scanned page's full image
+            if ob.type == 2 and l <= cx0 + 3 and r >= cx1 - 3: continue
+            if ob.type == 3 and (r - l) > W * 0.6: continue
+            figs.append((l, H - t, r, H - b))
+        if figs:
+            # a figure in the last column belongs to the problem: keep the column (owner, 2026-12-06), but only when the
+            # column holds nothing else - other text there may be a printed answer
+            fx0, fy0 = min(f[0] for f in figs) - 3, min(f[1] for f in figs) - 3
+            fx1, fy1 = max(f[2] for f in figs) + 3, max(f[3] for f in figs) + 3
+            if fx1 > cx1 + 4: tally['last column figure runs past the table'] += 1; continue
+            other = [l for l in lines if l[0] >= cx0 - 2 and l[1] >= top - 1 and l[3] <= _pb + 1 and re.search(r'\w', l[4])
+                     and not (l[0] >= fx0 and l[2] <= fx1 and l[1] >= fy0 and l[3] <= fy1)]
+            if other: tally['last column holds a figure and text'] += 1; continue
+            tally.ctx['kept_answer_column'] = True
+        else:
+            img = img.crop((0, 0, rx[-2], img.height))
     elif anscol_cache[pdf] is not None:
         tally['answer column, rule not found'] += 1; continue
     # the source marks the answer on some files (red or highlighted option, "Ans: C"): no picture for those
