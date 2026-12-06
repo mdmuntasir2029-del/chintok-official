@@ -184,7 +184,9 @@ p { margin: 0 0 14px; }
 @keyframes cellin { from { opacity: 0.12; transform: scale(0.72); } }
 .cell:not(.empty):hover { transform: scale(1.12); }
 .cell.b1 { background: var(--q1); } .cell.b2 { background: var(--q2); } .cell.b3 { background: var(--q3); } .cell.b4 { background: var(--q4); } .cell.b5 { background: var(--q5); }
-.qlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink2); margin-top: 14px; }
+.readout { margin: 12px 0 0; min-height: 1.5em; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (hover: none) { .readout { display: none; } }   /* touch: a tap opens the square's problems straight away */
+.qlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink2); margin-top: 10px; }
 .qlegend span { display: inline-flex; gap: 6px; align-items: center; }
 .qlegend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
 
@@ -470,7 +472,41 @@ p, li { text-wrap: pretty; }
   #prob-filters .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 2px; scroll-padding: 0 20px; }
   #prob-filters .chips::-webkit-scrollbar { display: none; }
   #prob-filters .chip { flex: none; }
+  #prob-filters .chips.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  #prob-filters .chips.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%); mask-image: linear-gradient(90deg, transparent, #000 18%); }
+  #prob-filters .chips.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
 }
+
+/* ---------- home: straight into the problems */
+.nw { white-space: nowrap; }
+.search { flex-wrap: nowrap; }
+.search input { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 480px) { .search .btn { padding: 0 20px; } }
+.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; max-width: 760px; }
+.quick .btn { height: 44px; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.qlink { color: var(--ink2); font-size: 15px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink2) 45%, transparent); text-underline-offset: 4px; }
+.qlink:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+/* ---------- problem cards: the paper line opens the whole paper; marked done */
+.srclink { color: var(--ink); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px; }
+.srclink svg { color: var(--ink2); flex: none; transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.srclink:hover { text-decoration: none; color: var(--accent); }
+.srclink:hover svg { transform: translateX(2px); color: var(--accent); }
+.pcard .acts { flex-wrap: nowrap; gap: 10px; }
+.donebtn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px 0 11px; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.donebtn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink2); }
+.donebtn:active { transform: scale(0.96); transition-duration: 80ms; }
+.donebtn .tick { opacity: 0; transform: scale(0.6); transform-origin: 8px 8px; transition: opacity 140ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.donebtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.donebtn[aria-pressed="true"] .tick { opacity: 1; transform: none; }
+.pcard.is-done .no { color: var(--ink2); }
+.pcard.is-done .pic { opacity: 0.72; transition: opacity 200ms ease; }
+.pcard.is-done .pic:hover { opacity: 1; }
+.donecount { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--accent); flex-wrap: wrap; }
+.donecount svg .tick { opacity: 1; }
+.donecount .warnline { color: var(--warn-ink); background: var(--warn-bg); border-radius: 8px; padding: 2px 8px; }
+@media (pointer: coarse) { .donebtn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .donebtn, .donebtn .tick, .srclink svg { transition: opacity 150ms ease, background-color 150ms ease; } .donebtn:active { transform: none; } }
 
 @media (prefers-reduced-transparency: reduce) {
   .nav, .toolbar, .sumbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -522,13 +558,14 @@ p, li { text-wrap: pretty; }
   <div class="stage">
   <div class="hero">
     <div class="wrap">
-      <h1 class="display" id="h-home">Bangladesh olympiad past papers, all in one place.</h1>
+      <h1 class="display" id="h-home">Bangladesh olympiad <span class="nw">past papers,</span> <span class="nw">all in one place.</span></h1>
       <p class="lede">BdMO and BdPhO papers sorted by year, round and category, with every readable problem tagged by topic. Free for students, coaches and organisers.</p>
       <form class="search" id="home-search" role="search">
         <label class="sr" for="home-q">Search papers by year, region or round</label>
-        <input id="home-q" type="search" placeholder="Search papers: 2019 Rajshahi, national" autocomplete="off" enterkeyhint="search">
+        <input id="home-q" type="search" placeholder="e.g. 2019 Rajshahi" autocomplete="off" enterkeyhint="search">
         <button class="btn pressable" type="submit">Find papers</button>
       </form>
+      <nav class="quick" id="home-quick" aria-label="Browse problems by topic"></nav>
       <p class="facts" id="home-facts"><span class="loadmsg">Loading the archive...</span></p>
     </div>
   </div>
@@ -540,8 +577,9 @@ p, li { text-wrap: pretty; }
           <p class="muted matrix-sub">Tagged problems for each category and year; the key below gives the count for each shade. An empty square means the archive has no tagged problem for it. Select a square to see those problems.<span class="swipe"> Swipe sideways for earlier years.</span></p>
         </figcaption>
       </div>
-      <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="grid" aria-label="Tagged problems by year and category"><p class="loadmsg">Loading the archive...</p></div></div>
-      <div class="qlegend" id="qlegend" aria-hidden="true"></div>
+      <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="group" aria-label="Tagged problems by year and category" aria-describedby="matrix-readout"><p class="loadmsg">Loading the archive...</p></div></div>
+      <p class="readout" id="matrix-readout">Point at a square, or tab to the grid and use the arrow keys, to see its count.</p>
+      <div class="qlegend" id="qlegend"></div>
     </figure>
   </div>
   </div>
@@ -596,7 +634,7 @@ p, li { text-wrap: pretty; }
     <div class="filters" id="prob-filters"></div>
   </div>
   <div class="sumbar" id="prob-results" tabindex="-1">
-    <div class="wrap"><div class="suminner" aria-live="polite"><strong id="prob-count"></strong><span class="sumtext" id="prob-summary"></span><button type="button" class="btn ghost sm pressable" id="prob-sumclear" hidden>Clear</button></div></div>
+    <div class="wrap"><div class="suminner" aria-live="polite"><strong id="prob-count"></strong><span class="sumtext" id="prob-summary"></span><span class="donecount" id="prob-done"></span><button type="button" class="btn ghost sm pressable" id="prob-sumclear" hidden>Clear</button></div></div>
   </div>
   <div class="wrap">
     <p class="small muted probhint" id="prob-hint"></p>
@@ -849,6 +887,20 @@ const ROWS = A.problems.map((r, i) => {
 });
 const TAGGED = ROWS.filter(r => r.st !== 'u');
 
+/* ------------------------------------------------------------ problems marked done (kept in this browser only) */
+// a problem's key is its paper file, category and number, which survive a rebuild of the data; the few rows that share
+// all three get their order among those rows added
+{ const seen = {}; for (const r of ROWS) { const k = r.p.f + '#' + r.cat + '#' + r.num; seen[k] = (seen[k] || 0) + 1; r.key = seen[k] > 1 ? k + '#' + seen[k] : k; } }
+const DONE_KEY = 'done-problems';
+let doneSaves = true;
+const DONE = (() => { try { const v = JSON.parse(localStorage.getItem(DONE_KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { doneSaves = false; return new Set(); } })();
+function saveDone() {
+  try { localStorage.setItem(DONE_KEY, JSON.stringify(Array.from(DONE))); doneSaves = true; } catch (e) { doneSaves = false; }
+}
+const CHECK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const doneButton = (key, done, num) => '<button type="button" class="donebtn pressable" data-done="' + esc(key) + '" aria-pressed="' + done + '" aria-label="Done, problem ' + esc(num) + '" title="Saved in this browser only">' +
+  CHECK + '<span class="dl" aria-hidden="true">' + (done ? 'Done' : 'Mark done') + '</span></button>';   // one fixed name; pressed or not says the state
+
 /* topic statistics, the same method as the archive's analysis (verified at build time) */
 function stats(rows) {
   const n = rows.length, uses = {}, weighted = {}, primN = {}, subs = {};
@@ -982,9 +1034,15 @@ function renderHome() {
   const T = A.totals;
   const tagged = T.BdMO.tagged + T.BdPhO.tagged, listed = T.BdMO.rows + T.BdPhO.rows;
   const ed = T.BdPhO.editions;
-  $('#home-facts').innerHTML = '<b>' + fmt(T.BdMO.papers + T.BdPhO.papers) + '</b> papers and <b>' + fmt(tagged) + '</b> of ' + fmt(listed) +
-    ' listed problems tagged by topic. BdMO from <b>' + T.BdMO.firstYear + '</b> to <b>' + T.BdMO.lastYear + '</b>; BdPhO from the <b>' + ordinal(ed[0]) +
-    '</b> edition to the <b>' + ordinal(ed[ed.length - 1]) + '</b>, ' + T.BdPhO.firstYear + ' to ' + T.BdPhO.lastYear + '.';
+  $('#home-facts').innerHTML = '<b>' + fmt(T.BdMO.papers + T.BdPhO.papers) + '</b> papers and <b>' + fmt(tagged) + '</b> problems tagged by topic: BdMO ' +
+    T.BdMO.firstYear + ' to ' + T.BdMO.lastYear + ', BdPhO ' + T.BdPhO.firstYear + ' to ' + T.BdPhO.lastYear + '.';
+
+  // straight into the problems: the same ready-made selections as on the Problems page
+  $('#home-quick').innerHTML = '<a class="btn line pressable" href="#problems">Browse problems by topic</a>' +
+    PRESETS.BdMO.slice(0, 2).concat(PRESETS.BdPhO.slice(0, 1)).map(([l, pr]) => {
+      const o = PRESETS.BdMO.some(x => x[1] === pr) ? 'BdMO' : 'BdPhO';
+      return '<a class="qlink" href="#' + presetHash(o, pr) + '">' + esc(presetName(o, l, pr)) + '</a>';
+    }).join('');
 
   // where to start: one row per reader, each with a real figure from the archive
   const prim = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Primary'));
@@ -1033,9 +1091,39 @@ function renderHome() {
     const [o, c, y] = b.dataset.k.split('|');
     location.hash = 'problems-' + o.toLowerCase() + '-' + catSlug(c) + '-' + y;
   });
-  m.addEventListener('pointerover', e => { const b = e.target.closest('.cell[data-tip]'); if (b && e.pointerType === 'mouse') showTip(esc(b.dataset.tip), e.clientX, e.clientY); });
+  // keyboard: the grid is one tab stop; the arrow keys move between filled squares, Home and End jump along the row
+  const cells = $$('.cell[data-k]', m), readout = $('#matrix-readout');
+  const pos = b => { const [o, c, y] = b.dataset.k.split('|'); return { row: o + '|' + c, y: +y }; };
+  const rowsOrder = OLYS.flatMap(o => A.cats[o].map(c => o + '|' + c));
+  const latest = cells.reduce((a, b) => (pos(b).y > pos(a).y ? b : a), cells[0]);
+  cells.forEach(b => { b.tabIndex = b === latest ? 0 : -1; });
+  const say = b => { readout.textContent = b ? b.dataset.tip + '. Press Enter to see them.' : readout.dataset.idle; };
+  readout.dataset.idle = readout.textContent;
+  m.addEventListener('focusin', e => { const b = e.target.closest('.cell[data-k]'); if (b) say(b); });
+  m.addEventListener('focusout', () => say(null));
+  m.addEventListener('keydown', e => {
+    const b = e.target.closest('.cell[data-k]'); if (!b) return;
+    const { row, y } = pos(b), ri = rowsOrder.indexOf(row);
+    const inRow = r => cells.filter(x => pos(x).row === r).sort((p, q) => pos(p).y - pos(q).y);
+    let next = null;
+    if (e.key === 'ArrowRight') next = inRow(row).find(x => pos(x).y > y);
+    else if (e.key === 'ArrowLeft') next = inRow(row).reverse().find(x => pos(x).y < y);
+    else if (e.key === 'Home') next = inRow(row)[0];
+    else if (e.key === 'End') next = inRow(row).pop();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // the nearest filled square in the next row that has one, in the same year if possible
+      for (let i = ri + (e.key === 'ArrowDown' ? 1 : -1); i >= 0 && i < rowsOrder.length && !next; i += e.key === 'ArrowDown' ? 1 : -1) {
+        const r = inRow(rowsOrder[i]); if (r.length) next = r.reduce((a, x) => Math.abs(pos(x).y - y) < Math.abs(pos(a).y - y) ? x : a, r[0]);
+      }
+    } else return;
+    e.preventDefault();
+    if (!next) return;
+    b.tabIndex = -1; next.tabIndex = 0; next.focus();
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  m.addEventListener('pointerover', e => { const b = e.target.closest('.cell[data-tip]'); if (b && e.pointerType === 'mouse') { showTip(esc(b.dataset.tip), e.clientX, e.clientY); say(b); } });
   m.addEventListener('pointermove', e => { const b = e.target.closest('.cell[data-tip]'); if (b && e.pointerType === 'mouse') showTip(esc(b.dataset.tip), e.clientX, e.clientY); else hideTip(); });
-  m.addEventListener('pointerleave', hideTip);
+  m.addEventListener('pointerleave', () => { hideTip(); if (!m.contains(document.activeElement)) say(null); });
   $('#qlegend').innerHTML = '<span>Tagged problems:</span>' +
     [['1 to 24', 1], ['25 to 59', 2], ['60 to 119', 3], ['120 to 179', 4], ['180 or more', 5]].map(([l, b]) => '<span><i style="background:var(--q' + b + ')"></i>' + l + '</span>').join('') +
     '<span><i style="box-shadow:inset 0 0 0 1px var(--line)"></i>none in the archive</span>';
@@ -1182,8 +1270,8 @@ function paperRow(p) {
 /* tops: the chosen topics. One topic can narrow to a subtopic. Two or more combine, in one of two ways:
    mode 'all'   = the problem uses every chosen topic, and may use others;
    mode 'exact' = its topics are exactly the chosen ones (the archive's own definition of a topic combination). */
-const QS = { o: 'BdMO', c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new', limit: 48 };
-const QS_CLEAR = { c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, paper: null, sort: 'new' };
+const QS = { o: 'BdMO', c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, status: '', paper: null, sort: 'new', limit: 48 };
+const QS_CLEAR = { c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: false, status: '', paper: null, sort: 'new' };
 /* ready-made starting points; "recent" means the last five years the archive holds for that olympiad */
 const LAST_YEAR = {}; for (const o of OLYS) LAST_YEAR[o] = Math.max(...TAGGED.filter(r => r.o === o && r.y).map(r => r.y));
 const PRESETS = {
@@ -1194,8 +1282,18 @@ const PRESETS = {
 };
 const presetState = (o, pr) => Object.assign({}, QS_CLEAR, { c: pr.c || '', tops: (pr.tops || []).filter(t => TOPIC[t]), rg: pr.rg || '',
   y0: pr.recent ? String(LAST_YEAR[o] - 4) : '', y1: '' });
-const sameState = (a, b) => ['c', 'mode', 'sub', 'y0', 'y1', 'rg', 'region', 'q', 'main', 'hideRep', 'pics', 'sort'].every(k => a[k] === b[k]) && a.paper === b.paper && a.tops.join() === b.tops.join();
-const activeFilters = s => !!(s.c || s.tops.length || s.sub || s.y0 || s.y1 || s.rg || s.region || s.q || s.main || s.hideRep || s.pics || s.paper !== null || s.sort !== 'new');
+const presetYears = (o, pr) => pr.recent ? (LAST_YEAR[o] - 4) + ' to ' + LAST_YEAR[o] : '';
+const presetName = (o, l, pr) => l + (pr.recent ? ', ' + presetYears(o, pr) : '');
+function presetHash(o, pr) {
+  const t = ['problems', o.toLowerCase()];
+  if (pr.c) t.push(catSlug(pr.c));
+  (pr.tops || []).forEach(x => t.push(x.toLowerCase()));
+  if (pr.recent) t.push('from' + (LAST_YEAR[o] - 4));
+  if (pr.rg) t.push(pr.rg.toLowerCase());
+  return t.join('-');
+}
+const sameState = (a, b) => ['c', 'mode', 'sub', 'y0', 'y1', 'rg', 'region', 'q', 'main', 'hideRep', 'pics', 'status', 'sort'].every(k => a[k] === b[k]) && a.paper === b.paper && a.tops.join() === b.tops.join();
+const activeFilters = s => !!(s.c || s.tops.length || s.sub || s.y0 || s.y1 || s.rg || s.region || s.q || s.main || s.hideRep || s.pics || s.status || s.paper !== null || s.sort !== 'new');
 const TOP_ORDER = t => TOPIC[t].i;
 /* the round filter: one round as the paper prints it, or regional and divisional together */
 const REGDIV = 'RegionalDivisional';
@@ -1211,7 +1309,7 @@ function paperFilters(pi) {
 }
 function applyProbTokens(tokens) {
   if (!tokens.length) return;
-  const st = { o: QS.o, c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: QS.pics, paper: null, sort: 'new', limit: 48 };
+  const st = { o: QS.o, c: '', tops: [], mode: 'all', sub: '', y0: '', y1: '', rg: '', region: '', q: '', main: false, hideRep: false, pics: QS.pics, status: QS.status, paper: null, sort: 'new', limit: 48 };
   for (const t of tokens) {
     if (t === 'bdmo') st.o = 'BdMO'; else if (t === 'bdpho') st.o = 'BdPhO';
     else if (/^\d{4}$/.test(t)) st.y0 = st.y1 = t;
@@ -1261,7 +1359,8 @@ function baseRows(s, ignore) {
     (!s.region || (r.p.regions || []).includes(s.region)) &&
     (!s.q || qWords(s.q).every(w => r.p._s.includes(w))) &&
     (!s.hideRep || !r.rep) &&
-    (!s.pics || r.pic));
+    (!s.pics || r.pic) &&
+    (!s.status || (s.status === 'done') === DONE.has(r.key)));
 }
 function topicMatch(r, s) {
   if (s.sub) return s.main ? r.prim.includes(s.sub) : r.tags.has(s.sub);
@@ -1292,9 +1391,9 @@ function renderProbFilters() {
   const regionOpts = Array.from(new Set(mineRows.flatMap(r => r.p.regions || []))).sort();
   if (QS.region && !regionOpts.includes(QS.region)) regionOpts.push(QS.region);
   const pairKey0 = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
-  const moreActive = [QS.y0, QS.y1, QS.rg, QS.region, QS.q, QS.main, QS.hideRep, QS.pics, QS.sort !== 'new', pairKey0].filter(Boolean).length;
+  const moreActive = [QS.y0, QS.y1, QS.rg, QS.region, QS.q, QS.main, QS.hideRep, QS.pics, QS.status, QS.sort !== 'new', pairKey0].filter(Boolean).length;
   if (QS.moreOpen === undefined) QS.moreOpen = moreActive > 0;
-  const presets = PRESETS[QS.o].map(([l, pr]) => { const st = presetState(QS.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(QS, st) + '">' + esc(l) + '</button>'; }).join('');
+  const presets = PRESETS[QS.o].map(([l, pr]) => { const st = presetState(QS.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(QS, st) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(QS.o, pr) + '</span>' : '') + '</button>'; }).join('');
   const catKey = A.cats[QS.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
   const paperChip = QS.paper !== null ? '<div class="note papernote"><span>Showing one paper: <strong>' +
     esc(paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)) + '</strong></span><button type="button" class="btn ghost sm pressable" id="qf-unpaper">Show all papers</button></div>' : '';
@@ -1325,16 +1424,18 @@ function renderProbFilters() {
       '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), QS.rg) + '</select></div>' +
       (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), QS.region) + '</select></div>' : '') +
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
-      '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Hardest position first']], QS.sort) + '</select></div>' +
+      '<div class="field"><label for="qf-status">Done</label><select id="qf-status">' + options([['', 'All problems'], ['todo', 'Not done yet'], ['done', 'Done only']], QS.status) + '</select></div>' +
+      '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], QS.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (QS.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (QS.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
-      '<label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide repeats set in another category</label>' +
+      '<label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
+      (DONE.size ? '<button type="button" class="btn ghost sm pressable" id="qf-undone">Clear all ' + plural(DONE.size, 'done mark') + '</button>' : '') +
     '</div></details>';
   $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
   const rerender = () => { QS.limit = 48; syncProbHash(); renderProblems(); };
-  bindSeg($('#qf-o'), v => { QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = QS.rg = QS.region = ''; rerender(); });
+  bindSeg($('#qf-o'), v => { QS.switched = !!(QS.c || QS.tops.length || QS.sub || QS.y0 || QS.y1 || QS.rg || QS.region || QS.paper !== null); QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = QS.rg = QS.region = ''; rerender(); });
   $$('#prob-filters [data-c]').forEach(b => b.addEventListener('click', () => { QS.c = b.dataset.c; rerender(); }));
   $$('#prob-filters [data-t]').forEach(b => b.addEventListener('click', () => {
     const t = b.dataset.t;
@@ -1349,7 +1450,7 @@ function renderProbFilters() {
   }));
   const modeEl = $('#qf-mode'); if (modeEl) { bindSeg(modeEl, v => { QS.mode = v; rerender(); }); placeThumb(modeEl, false); }
   const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { QS[key] = el.value; rerender(); }); };
-  bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort');
+  bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort'); bindSel('#qf-status', 'status');
   let qt = null;
   $('#qf-q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => {
     QS.q = e.target.value; QS.limit = 48; renderProblems();
@@ -1362,10 +1463,48 @@ function renderProbFilters() {
     const pr = PRESETS[QS.o].find(([l]) => l === b.dataset.preset)[1], st = presetState(QS.o, pr);
     Object.assign(QS, sameState(QS, st) ? QS_CLEAR : st); rerender();
   }));
+  const undone = $('#qf-undone');
+  if (undone) undone.addEventListener('click', () => {
+    if (!confirm('Clear all ' + plural(DONE.size, 'done mark') + ' in this browser? This cannot be undone.')) return;
+    DONE.clear(); saveDone(); rerender();
+  });
   const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { QS.paper = null; rerender(); });
   placeThumb($('#qf-o'), false);
+  // phones: a chip row that scrolls sideways fades at the edge where more chips are hidden
+  $$('#prob-filters .chips').forEach(row => {
+    const fade = () => { row.classList.toggle('fade-r', row.scrollLeft + row.clientWidth < row.scrollWidth - 2); row.classList.toggle('fade-l', row.scrollLeft > 2); };
+    row.addEventListener('scroll', fade, { passive: true }); fade();
+    const on = row.querySelector('[aria-pressed="true"]');   // keep the chosen chip in view
+    if (on && row.scrollWidth > row.clientWidth) {
+      const box = row.getBoundingClientRect(), r = on.getBoundingClientRect();
+      if (r.right > box.right) { row.scrollLeft += r.left - box.left - 20; fade(); }
+    }
+  });
+}
+/* how many of the listed problems are marked done; said once storage fails, so nobody trusts marks that will vanish */
+let lastList = [];
+function doneNote() {
+  const n = lastList.reduce((a, r) => a + (DONE.has(r.key) ? 1 : 0), 0);
+  $('#prob-done').innerHTML = (n ? CHECK + '<span>' + fmt(n) + ' of these done</span>' : '') +
+    (doneSaves ? '' : '<span class="warnline">This browser is not saving done marks; they last until the page is closed.</span>');
+  const u = $('#qf-undone'); if (u) { u.textContent = 'Clear all ' + plural(DONE.size, 'done mark'); u.hidden = !DONE.size; }
+}
+/* the filters are redrawn on every change: remember which control had keyboard focus, and give it back after */
+const FOCUS_ATTRS = ['data-c', 'data-t', 'data-pair', 'data-preset', 'data-v'];
+function focusKey() {
+  const el = document.activeElement;
+  if (!el || !$('#prob-filters').contains(el)) return null;
+  const a = FOCUS_ATTRS.find(x => el.hasAttribute(x));
+  if (a) { const g = el.closest('[id]'); return (g && g.id !== 'prob-filters' ? '#' + g.id + ' ' : '#prob-filters ') + '[' + a + '="' + CSS.escape(el.getAttribute(a)) + '"]'; }
+  return el.id ? '#' + el.id : null;
 }
 function renderProblems() {
+  const fk = focusKey();
+  renderProblemsNow();
+  const back = fk && $(fk);
+  if (back && back.id !== 'qf-q') back.focus({ preventScroll: true });   // the search box keeps its own caret handling
+}
+function renderProblemsNow() {
   renderProbFilters();
   const base = baseRows(QS);
   const list = base.filter(r => topicMatch(r, QS));
@@ -1373,13 +1512,14 @@ function renderProblems() {
   if (QS.sort === 'late') list.sort((a, b) => (b.dp ?? -1) - (a.dp ?? -1) || (b.y || 0) - (a.y || 0));
   else list.sort((a, b) => { const ka = key(a), kb = key(b); const d = QS.sort === 'old' ? (ka[0] - kb[0]) : (kb[0] - ka[0]); return d || A.rounds.indexOf(ka[1]) - A.rounds.indexOf(kb[1]) || String(ka[2]).localeCompare(kb[2]) || A.cats[QS.o].indexOf(ka[3]) - A.cats[QS.o].indexOf(kb[3]) || ka[4] - kb[4]; });
   $('#prob-count').textContent = plural(list.length, 'problem');
+  lastList = list; doneNote();
   // with one paper chosen, its own year, round, region and category are already in its name
   const pf = QS.paper !== null ? paperFilters(QS.paper) : {}, own = k => QS.paper !== null && QS[k] === pf[k];
   const sumBits = (QS.paper !== null ? [paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)] : [QS.o]).concat(
     QS.c && !own('c') ? [catLabel(QS.c)] : [], QS.sub ? [SUB[QS.sub].label] : QS.tops.map(t => TOPIC[t].label),
     QS.tops.length > 1 && QS.mode === 'exact' ? ['these topics only'] : [],
     own('y0') && own('y1') ? [] : QS.y0 && QS.y0 === QS.y1 ? [QS.y0] : (QS.y0 || QS.y1) ? [(QS.y0 || 'first') + ' to ' + (QS.y1 || 'latest')] : [],
-    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : []);
+    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : [], QS.status === 'todo' ? ['not done yet'] : QS.status === 'done' ? ['done only'] : []);
   $('#prob-summary').textContent = sumBits.join(', ');
   $('#prob-sumclear').hidden = !activeFilters(QS);
   const what = selectionLabel(QS);
@@ -1390,11 +1530,13 @@ function renderProblems() {
   const unread = ROWS.filter(r => r.st === 'u' && r.o === QS.o && (QS.paper === null || r.pi === QS.paper) && (!QS.c || r.cat === QS.c)).length;
   $('#prob-hint').textContent = what + ' ' + where + yrs + share + (unread && !picked ? '. ' + plural(unread, 'problem') + ' here could not be read and are not tagged.' : '.');
   const shown = list.slice(0, QS.limit);
+  if (QS.switched) { $('#prob-hint').textContent = 'Switched to ' + QS.o + ': category, topic, year, round and region filters were reset. ' + $('#prob-hint').textContent; QS.switched = false; }
+  if (shown.some(r => !r.printed)) $('#prob-hint').textContent += ' "Position N" on a card means its printed number could not be read; N is its place among the readable problems of that paper.';
   if (!shown.length) {
     // say which single filter is in the way, and how many problems dropping it would give
     const drops = [['c', QS.c && 'Without ' + catLabel(QS.c), { c: '' }], ['t', (QS.tops.length || QS.sub) && 'Any topic', { tops: [], sub: '', mode: 'all' }],
       ['y', (QS.y0 || QS.y1) && 'Any year', { y0: '', y1: '' }], ['r', QS.rg && 'All rounds', { rg: '' }], ['g', QS.region && 'All regions', { region: '' }], ['q', QS.q && 'Without the search', { q: '' }], ['m', QS.main && 'Supporting topics too', { main: false }],
-      ['p', QS.pics && 'Problems without pictures too', { pics: false }], ['h', QS.hideRep && 'Repeats too', { hideRep: false }]]
+      ['p', QS.pics && 'Problems without pictures too', { pics: false }], ['h', QS.hideRep && 'Repeats too', { hideRep: false }], ['s', QS.status && (QS.status === 'done' ? 'Not only done ones' : 'Done ones too'), { status: '' }]]
       .filter(d => d[1]).map(([k, l, ch]) => { const st = Object.assign({}, QS, ch); return [k, l, ch, baseRows(st).filter(r => topicMatch(r, st)).length]; }).filter(d => d[3]);
     $('#prob-list').innerHTML = '<li class="empty-state" style="grid-column:1/-1"><p>No tagged problems match all of these filters.</p>' +
       (drops.length ? '<div class="tries">' + drops.map(([k, l, , n]) => '<button type="button" class="btn ghost sm pressable" data-drop="' + k + '">' + esc(l) + ': ' + plural(n, 'problem') + '</button>').join('') + '</div>' : '') +
@@ -1411,6 +1553,17 @@ function renderProblems() {
 }
 $('#prob-sumclear').addEventListener('click', () => { Object.assign(QS, QS_CLEAR); QS.limit = 48; syncProbHash(); renderProblems(); });
 $('#prob-list').addEventListener('click', e => {
+  const d = e.target.closest('.donebtn');
+  if (d) {
+    // changes in place: the card stays where it is even when a done filter is on, until the list is next drawn
+    const k = d.dataset.done, now = !DONE.has(k);
+    if (now) DONE.add(k); else DONE.delete(k);
+    saveDone();
+    d.setAttribute('aria-pressed', String(now)); d.querySelector('.dl').textContent = now ? 'Done' : 'Mark done';
+    d.closest('.pcard').classList.toggle('is-done', now);
+    doneNote();
+    return;
+  }
   const b = e.target.closest('.picmore'); if (!b) return;
   const fig = b.closest('.pic'), open = fig.classList.toggle('open');
   b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Show less' : 'Show all';
@@ -1432,18 +1585,21 @@ function probCard(r) {
     .concat(r.sec.map(t => '<span class="tag sec" title="Supporting topic"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')).join('');
   const flags = [];
   if (r.dp !== null && r.dp >= 0.67) flags.push('Late in the paper');
-  if (r.page) flags.push('Page ' + r.page);
-  if (r.conf === 'm') flags.push('Medium-confidence tag');
-  if (r.conf === 'l') flags.push('Low-confidence tag');
+  if (r.page && !A.local) flags.push('Page ' + r.page);   // with local papers the Open button already names the page
+  if (r.conf === 'm') flags.push('Topic tag less certain');
+  if (r.conf === 'l') flags.push('Topic tag uncertain');
   if (r.rep) flags.push('Also set in another category');
-  return '<li class="pcard" tabindex="-1"><div class="top"><div class="no"><span' + (r.printed ? '' : ' title="Its printed number could not be read; this is its place among the readable problems"') + '>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
+  const done = DONE.has(r.key);
+  const head = '<b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p));
+  return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1"><div class="top"><div class="no"><span' + (r.printed ? '' : ' title="Its printed number could not be read; this is its place among the readable problems"') + '>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + '</div>' +
     '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span></div>' +
-    '<div class="src"><b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p)) + (p.c !== r.cat ? '<br><span class="muted small">' + esc(catLabel(p.c)) + '</span>' : '') + '</div>' +
+    '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
+      '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + (p.c !== r.cat ? '<br><span class="muted small">' + esc(catLabel(p.c)) + '</span>' : '') + '</div>' +
     pictureOf(r) +
     '<div class="tags">' + tags + '</div>' +
     (flags.length ? '<div class="flags">' + flags.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    (QS.paper === null ? '<a class="tlink" href="#problems-p' + r.pi + '">All problems in this paper</a>' : '') + '</div></li>';
+    doneButton(r.key, done, r.num) + '</div></li>';
 }
 
 /* ============================================================ TOPIC CHARTS */
