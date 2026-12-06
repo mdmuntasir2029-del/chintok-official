@@ -25,7 +25,7 @@ for (const o of OLYS) A.topics[o].forEach(([code, label], i) => {
 });
 /* text on a coloured block: dark ink clears 4.5:1 on every series hue in both themes (white on the blue
    does not: 4.3:1 light, 3.4:1 dark); the grey "Other" flips with the theme */
-const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : color === 'var(--s1)' ? '#000000' : '#1d1d1f';
+const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : '#111a3a';
 const tagLabel = t => (SUB[t] ? SUB[t].label : TOPIC[t].label);
 const top = t => t.split('/')[0];
 const catLabel = c => A.catLabel[c] || c;
@@ -186,8 +186,6 @@ function route() {
   current = view;
   for (const v of VIEWS) $('#v-' + v).classList.toggle('on', v === view);
   document.body.dataset.view = view;
-  const tc = $$('meta[name="theme-color"]');   // the browser bar matches the dark stage on the home page
-  tc.forEach(m => m.setAttribute('content', view === 'home' || m.media.includes('dark') ? '#000000' : '#ffffff'));
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (view === 'papers') { applyPaperTokens(tokens); renderPapers(); }
   if (view === 'problems') { applyProbTokens(tokens); renderProblems(); }
@@ -323,7 +321,7 @@ function renderHome() {
   m.addEventListener('pointerleave', () => { hideTip(); if (!m.contains(document.activeElement)) say(null); });
   $('#qlegend').innerHTML = '<span>Tagged problems:</span>' +
     [['1 to 24', 1], ['25 to 59', 2], ['60 to 119', 3], ['120 to 179', 4], ['180 or more', 5]].map(([l, b]) => '<span><i style="background:var(--q' + b + ')"></i>' + l + '</span>').join('') +
-    '<span><i style="box-shadow:inset 0 0 0 1px var(--line)"></i>none in the archive</span>';
+    '<span><i class="empty"></i>none in the archive</span>';
 
   // olympiad tiles, each with the main-topic split of the class 9 to 10 category
   $('#home-olys').innerHTML = OLYS.map(o => {
@@ -1012,11 +1010,10 @@ function renderAbout() {
 }
 
 /* ============================================================ theme switch */
-// No saved choice: the device's setting is followed (CSS media query). A click saves the opposite of what is showing.
+// The page is white paper by default, whatever the device's setting; dark only when chosen here. A click saves the choice.
 (function () {
   var btn = document.getElementById('theme-btn'); if (!btn) return;
-  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  function current() { var t = document.documentElement.getAttribute('data-theme'); return t || (mq && mq.matches ? 'dark' : 'light'); }
+  function current() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
   function label() {
     var next = current() === 'dark' ? 'light' : 'dark', txt = 'Switch to ' + next + ' theme';
     btn.setAttribute('aria-label', txt); btn.title = txt;
@@ -1024,10 +1021,9 @@ function renderAbout() {
   btn.addEventListener('click', function () {
     var next = current() === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme', next); } catch (e) {}
+    try { localStorage.setItem('theme-v2', next); } catch (e) {}
     label();
   });
-  if (mq && mq.addEventListener) mq.addEventListener('change', label);
   label();
 })();
 
