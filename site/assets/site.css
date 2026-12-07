@@ -22,7 +22,7 @@
   --warn-bg: #fff4d6; --warn-ink: #6b4a00; --ph-bg: #fbeaeb; --ph-ink: #8a1f25;
   --radius: 4px; --font: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --margin-x: 34px; --content-x: 68px;
-  --rule: #a3a8b3; --row: 28px;
+  --rule: #d6d9e0; --row: 28px;
   --paper:
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)),
     var(--bg);
@@ -36,7 +36,7 @@
   --chrome: #0d1426; --scrim: rgba(0, 0, 0, 0.6);
   --s1: #4fb3da; --s2: #f29a45; --s3: #7fbf63; --s4: #e9c46a; --s5: #ea8fb0; --so: #b9c2da;
   --q0: #141e38; --q1: #31477f; --q2: #36508f; --q3: #5373c0; --q4: #86a1e4; --q5: #c9d6ff;
-  --warn-bg: #2e2510; --warn-ink: #f5d58a; --ph-bg: #3a1820; --ph-ink: #ffb4b8; --rule: #222c45;
+  --warn-bg: #2e2510; --warn-ink: #f5d58a; --ph-bg: #3a1820; --ph-ink: #ffb4b8; --rule: #18213a;
 }
 
 * { box-sizing: border-box; min-width: 0; }
