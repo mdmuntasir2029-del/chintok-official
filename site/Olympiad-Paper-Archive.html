@@ -34,7 +34,11 @@
   --radius: 4px; --font: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --margin-x: 34px; --content-x: 68px;
   --rule: #d6d9e0; --row: 28px;
+  /* the khata margin: a red line down the left of the page, --mx from the screen's edge; the header's foot is the top margin */
+  --mx: 64px; --mrule: #e58c93;
+  --margin-line: linear-gradient(to right, transparent calc(var(--mx) - 1px), var(--mrule) calc(var(--mx) - 1px) calc(var(--mx) + 1px), transparent calc(var(--mx) + 1px));
   --paper:
+    var(--margin-line),
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row)),
     var(--bg);
 }
@@ -47,7 +51,7 @@
   --chrome: #0d1426; --scrim: rgba(0, 0, 0, 0.6);
   --s1: #4fb3da; --s2: #f29a45; --s3: #7fbf63; --s4: #e9c46a; --s5: #ea8fb0; --so: #b9c2da;
   --q0: #141e38; --q1: #31477f; --q2: #36508f; --q3: #5373c0; --q4: #86a1e4; --q5: #c9d6ff;
-  --warn-bg: #2e2510; --warn-ink: #f5d58a; --ph-bg: #3a1820; --ph-ink: #ffb4b8; --rule: #18213a;
+  --warn-bg: #2e2510; --warn-ink: #f5d58a; --ph-bg: #3a1820; --ph-ink: #ffb4b8; --rule: #18213a; --mrule: #7d3440;
 }
 
 * { box-sizing: border-box; min-width: 0; }
@@ -78,8 +82,9 @@ main { position: relative; }
 /* The khata page: the ruling is fixed to the screen; only the content scrolls over them.
    Sticky bars paint the same paper with background-attachment: fixed, so the lines run on behind them too. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--paper); pointer-events: none; }
-main .wrap { padding-left: max(var(--content-x), env(safe-area-inset-left)); }
-@media (max-width: 760px) { :root { --margin-x: 22px; --content-x: 40px; } }
+/* content and the brand name always start clear of the margin line, however narrow the screen */
+main .wrap, .nav .wrap { padding-left: max(var(--content-x), calc(var(--mx) + 40px - max(0px, (100vw - 1180px) / 2)), env(safe-area-inset-left)); }
+@media (max-width: 760px) { :root { --margin-x: 22px; --content-x: 40px; --mx: 48px; } }
 
 /* ---------- type scale */
 h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; color: var(--ink); }
@@ -95,22 +100,23 @@ p { margin: 0 0 14px; }
 .prose p, .prose li { color: var(--ink); }
 .prose li { margin-bottom: 8px; }
 
-/* ---------- the navy shell */
-.nav { position: sticky; top: 0; z-index: 50; background: var(--shell); color: #ffffff; padding-top: env(safe-area-inset-top); }
+/* ---------- the header: the top margin of the khata page, plain paper with no ruling; its foot is the red top-margin line.
+   The logo sits in the square where that line meets the left margin line. */
+.nav { position: sticky; top: 0; z-index: 50; background: var(--margin-line), var(--bg); color: var(--ink); padding-top: env(safe-area-inset-top); border-bottom: 2px solid var(--mrule); }
 .nav::after { display: none; }
-.nav .wrap { display: flex; align-items: stretch; gap: 4px; min-height: 56px; }
-.brand { display: flex; align-items: center; gap: 10px; color: #ffffff; font-weight: 700; font-size: 18px; margin-right: auto; padding: 8px 0; min-height: 44px; white-space: nowrap; text-decoration: none; }
-.brand svg { flex: none; }
+.nav .wrap { display: flex; align-items: stretch; gap: 4px; min-height: var(--mx); }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 18px; margin-right: auto; padding: 0; min-height: var(--mx); white-space: nowrap; text-decoration: none; }
+.brand svg { flex: none; position: absolute; width: 28px; height: 30px; left: calc((var(--mx) - 28px) / 2); top: calc(env(safe-area-inset-top) + (var(--mx) - 30px) / 2); }
 .navlinks { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
 .navlinks::-webkit-scrollbar { display: none; }
 .navlinks .long { white-space: pre; }
-.navlinks a { color: #ffffff; font-size: 15px; font-weight: 500; padding: 0 13px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; flex: none; text-decoration: none; border-radius: 4px 4px 0 0; position: relative; }
-.navlinks a:hover { background: rgba(255, 255, 255, 0.1); }
-/* the current page is a pulled tab: page-white, navy text, a red rule along its foot */
-.navlinks a[aria-current="page"] { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--red); }
-.theme-btn { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: #ffffff; cursor: pointer; }
-.theme-btn:hover { background: rgba(255, 255, 255, 0.1); }
-.theme-btn:focus-visible, .nav a:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.navlinks a { color: var(--ink); font-size: 15px; font-weight: 500; padding: 0 13px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; flex: none; text-decoration: none; border-radius: 4px 4px 0 0; position: relative; }
+.navlinks a:hover { background: var(--bg2); }
+/* the current page: navy, bold, underlined in navy just above the red margin line */
+.navlinks a[aria-current="page"] { color: var(--navy); font-weight: 700; box-shadow: inset 0 -3px 0 var(--navy); }
+.theme-btn { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-btn:hover { background: var(--bg2); }
+.theme-btn:focus-visible, .nav a:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 .theme-btn .i-sun { display: none; }
 :root[data-theme="dark"] .theme-btn .i-sun { display: block; }
 :root[data-theme="dark"] .theme-btn .i-moon { display: none; }
@@ -219,7 +225,7 @@ p { margin: 0 0 14px; }
 .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
 
 /* ---------- toolbar and filters */
-.toolbar { position: sticky; top: 56px; z-index: 40; background: var(--paper); background-attachment: fixed; border-bottom: 1px solid var(--line); }
+.toolbar { position: sticky; top: var(--navh, 66px); z-index: 40; background: var(--paper); background-attachment: fixed; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .toolbar { position: static; } }
 .toolbar .wrap { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding-top: 12px; padding-bottom: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
@@ -284,7 +290,7 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .pcard:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
 .pcard { position: relative; background: transparent; padding: 22px 0 20px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
 /* the teacher's tick, hung in the margin beside a done problem */
-.pcard.is-done::before { content: ""; position: absolute; left: calc(var(--margin-x) - var(--content-x) - 30px); top: 24px; width: 24px; height: 24px; background: var(--red); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pcard.is-done::before { content: ""; position: absolute; left: -34px; top: 24px; width: 24px; height: 24px; background: var(--red); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (max-width: 760px) { .pcard.is-done::before { left: -38px; width: 16px; height: 16px; top: 29px; } }
 .pcard .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .pcard .no { font-size: 30px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -434,7 +440,7 @@ p, li { text-wrap: pretty; }
 .qpresets .chip:hover { border-color: var(--navy); }
 .qpresets .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--navy-ink); }
 .catkey { margin: 8px 0 0; font-size: 14px; color: var(--ink2); }
-.sumbar { position: sticky; top: var(--navh, 56px); z-index: 30; background: var(--paper); background-attachment: fixed; border-bottom: 1.5px solid var(--navy); margin-top: 8px; }
+.sumbar { position: sticky; top: var(--navh, 66px); z-index: 30; background: var(--paper); background-attachment: fixed; border-bottom: 1.5px solid var(--navy); margin-top: 8px; }
 .sumbar:focus { outline: none; }
 .suminner { display: flex; align-items: center; gap: 6px 14px; min-height: 60px; padding: 8px 0; flex-wrap: wrap; }
 .suminner strong { font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -537,7 +543,7 @@ p, li { text-wrap: pretty; }
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="#home" aria-label="Olympiad Paper Archive, home">
-      <svg width="24" height="26" viewBox="0 0 24 26" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="23" rx="1.5" fill="#ffffff"/><path d="M4 8h16M4 12.5h16M4 17h16M4 21.5h16" stroke="#a3b8e2" stroke-width="1"/><path d="M7.5 1.5v23" stroke="#c8323c" stroke-width="1.6"/></svg>
+      <svg width="24" height="26" viewBox="0 0 24 26" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="23" rx="1.5" fill="#ffffff" stroke="#1b2f6b" stroke-width="1.5"/><path d="M4 8h16M4 12.5h16M4 17h16M4 21.5h16" stroke="#a3b8e2" stroke-width="1"/><path d="M7.5 1.5v23" stroke="#c8323c" stroke-width="1.6"/></svg>
       <span>Olympiad Paper Archive</span>
     </a>
     <nav class="navlinks" aria-label="Main">
