@@ -65,6 +65,7 @@ jobs = []; tally0 = Counter(); siblings = {}
 _rj = os.path.join(HERE, 'crops_rejected.txt')
 rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else set()
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
+cat_of = {}
 rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
 cand_rows = []
 for o in ['BdMO', 'BdPhO']:
@@ -73,6 +74,7 @@ for o in ['BdMO', 'BdPhO']:
         siblings.setdefault(_pdf, []).append(r['problem_id'])
         _pg = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
         rows_by_file.setdefault(_pdf, []).append([r['problem_id'], int(r['problem_no']) if r['problem_no'].isdigit() else None, _pg])
+        cat_of[r['problem_id']] = r['category']
         if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
         if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): tally0['answers in file'] += 1; continue
         if scope == 'national' and not r['round'].startswith('National'): continue
@@ -393,6 +395,33 @@ def blue_stem_only(page, H, top, end, lines):
 # between the pages of the problems listed before and after it in the same file (the archive keeps the paper's order),
 # and inside that window the number must stand on exactly one page; otherwise the problem keeps no page.
 guessed = {}
+# a file holding several categories (Primary, Junior, ...) numbers each from 1, so a number stands on several pages. Each
+# category starts on a page whose heading names it ("Category – Junior", or its class range "(৬ষ্ঠ-৮ম শ্রেণী)", whose
+# digits extract well even where the Bangla words do not); later pages belong to it until the next heading, or until the
+# numbering goes back on a page without one, or a page has no text (a heading that could not be read: no category).
+_HEAD = re.compile(r'Category|Registration|^\S{0,4}ক\S{0,4}টা\S{0,2}গ|^ক্ািাগ')
+def page_category(lines, H):
+    for l in lines:
+        if l[1] > H * 0.3: break
+        s = l[4]
+        if not _HEAD.search(s): continue
+        m = re.search(r'Category\s*[–-]\s*(Higher|Secondary|Junior|Primary)', s)
+        if m: return {'Higher': 'HigherSecondary'}.get(m.group(1), m.group(1))
+        m = re.search(r'\(\s*(একাদ|[৩৬৯]|১১)', s)
+        if m: return {'৩': 'Primary', '৬': 'Junior', '৯': 'Secondary'}.get(m.group(1), 'HigherSecondary')
+    return None
+def _sections(pdf, n):
+    cats, cur, last = {}, None, 0
+    for q in range(1, n + 1):
+        ls, (w, h) = lines_of(pdf, q)
+        c = page_category(ls, h)
+        nums = [m[1] for m in markers(ls, h) if m[1] is not None]
+        if c: cur = c
+        # a page without text (a scanned page: its heading is lost), or numbering that goes back without a heading
+        elif len(ls) < 5 or (nums and min(nums) < last): cur = None
+        if nums or len(ls) < 5: last = max(nums, default=0)
+        cats[q] = cur
+    return cats if len({c for c in cats.values() if c}) >= 2 else {}
 def _marker_pages(pdf):
     out = {}
     try: n = len(doc(pdf))
@@ -411,6 +440,10 @@ for pdf in _need:
     # gives it that same page; a page that would push its neighbours out of order is never taken.
     rows = rows_by_file[pdf]; n = len(rows); P = npages + 1
     cands = [({r[2]} if r[2] else (set(mp.get(r[1], ())) if r[1] is not None else set())) for r in rows]
+    secs = _sections(pdf, npages)
+    if secs:
+        for i, r in enumerate(rows):
+            if not r[2] and cat_of.get(r[0]) in secs.values(): cands[i] = {q for q in cands[i] if secs.get(q) == cat_of[r[0]]}
     w = [1000 if r[2] else 1 for r in rows]
     NEG = -10 ** 9
     f = [[NEG] * P for _ in range(n)]; M = [0] * P
