@@ -271,11 +271,13 @@ def dark_in_row(g, y, skip=()):
 def cut_at_bottom(im):
     """Glyphs cut by the picture's bottom edge: four or more short dark runs along one of its last three rows."""
     g = im.convert('L'); w, h = g.size; px = g.load()
+    # a table's vertical rules cross every row: columns dark down most of the picture's lower half are not glyphs
+    cols = {x for x in range(w) if sum(1 for y in range(h // 2, h) if px[x, y] < 130) > (h - h // 2) * 0.7}
     for y in (h - 1, h - 2, h - 3):
         if y < 0: break
         runs, n = [], 0
         for x in range(w):
-            if px[x, y] < 130: n += 1
+            if px[x, y] < 130 and x not in cols: n += 1
             elif n: runs.append(n); n = 0
         if n: runs.append(n)
         if any(r > 0.6 * w for r in runs): return False
@@ -768,7 +770,9 @@ for pid, pdf, page, no in jobs:
     # the bottom edge must not run through text or a figure: several short dark runs along one of the last rows are
     # glyphs cut in half (a rule or a box edge is one long run); merged lines can hide a cut last line from the text
     # checks (2026-12-06: 65 published pictures were cut this way)
-    if cut_at_bottom(img.crop((0, 0, img.width, h1))): tally['ink at bottom edge'] += 1; continue
+    # a cut lying on a table row's bottom rule is the row's end: descenders and rule stubs just above it are not a cut
+    if cut_at_bottom(img.crop((0, 0, img.width, h1))) and rule_above(doc(pdf)[page - 1], H, top + h1 / SCALE + 3, reach=4) is None:
+        tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1)); tally['ink at bottom edge'] += 1; continue
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
