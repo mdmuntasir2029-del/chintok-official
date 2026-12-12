@@ -175,7 +175,7 @@ A white page with ballpoint navy and ruling-blue tints, and exactly one warm voi
 - **Ruling Tint** (#f3f6fc): alternate bands, empty coverage cells; **Ruling Soft** (#e6ecf8) hover and preset chips.
 - **Hairline** (#e1e8f5) and **Ruling Blue** (#c3cfe6): row dividers and control borders. The dark pair is #222e50 and #34426b.
 - **Text Ink** (#111a3a) and **Text Soft** (#46527a): body and secondary text; dark #eef2fb and #aab6d6.
-- **Coverage ramp** (`--q0` to `--q5`, #f3f6fc to #1b2f6b): the home coverage grid, five navy shades; gaps are dashed empty cells, never filled.
+- **Coverage ramp** (`--q1` to `--q5`; light #bfd0f2 to #1b2f6b, dark #22305c to #b9cbff, so in dark the brightest square holds the most): the home coverage grid, five navy shades on its own panel (`--panel`, #f5f6f9 / #12141c). Gaps are plain hue-less squares (`--qnone`, #e7e7ea / #1c1f2b), never a shade of the ramp.
 - **Warn Paper** (#fff4d6 on #6b4a00): staff and caution notes.
 
 ### Named Rules
@@ -183,7 +183,7 @@ A white page with ballpoint navy and ruling-blue tints, and exactly one warm voi
 
 **The Navy Acts Rule.** Anything the visitor can press or has selected is navy. Colour that is not navy or red is data (topic colours, coverage shades) and never an action.
 
-**The Honest Gap Rule.** A year or paper that does not exist is a dashed empty cell, not a faint shade.
+**The Honest Gap Rule.** A year or paper that does not exist is a plain grey square with no navy in it, never a faint shade of the ramp.
 
 ## Typography
 
@@ -257,7 +257,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 - A ruled column up to 860px: problem number (30px 700), category at the right, the source line, topic tags (2px squares of topic colour), then the cut-out picture on a white ground in both themes with a 1px hairline. Tall pictures clamp at 360px with a white fade and a "show more" button. A "Mark done" button sits at the foot; when pressed it turns Margin Red Wash with a red border and text, and a **red tick hangs in the left margin** beside the card, the problem number turns Text Soft.
 
 ### Coverage grid
-- Cells 30px tall (34px on phones), 3px gaps, five navy shades by problem count, dashed empty cells for gaps, a red ring on hover and focus, a staggered 480ms reveal.
+- A solid panel (14px corners, 1px hairline) that the ruling stops at, after an activity-heatmap reference the owner gave (2026-12-12). Cells 32px tall (34px on phones), 6px corners, 6px gaps, row labels right-aligned against the grid, five navy shades by problem count, plain grey squares for gaps, a red ring on hover and focus, a staggered 480ms reveal.
 
 ### Notes
 - Ruling Tint box with hairline border, 4px corners; the warning variant is Warn Paper with Warn Ink text and no border.
