@@ -402,33 +402,56 @@ guessed = {}
 _HEAD = re.compile(r'Category|Registration|^\S{0,4}ক\S{0,4}টা\S{0,2}গ|^ক্ািাগ')
 def page_category(lines, H):
     for l in lines:
-        if l[1] > H * 0.3: break
+        # the Bangla heading sits lower on some 2011 pages (Barishal p6: 39% down); the English one stays in the top 30%
+        if l[1] > H * 0.5: break
         s = l[4]
         if not _HEAD.search(s): continue
         m = re.search(r'Category\s*[–-]\s*(Higher|Secondary|Junior|Primary)', s)
-        if m: return {'Higher': 'HigherSecondary'}.get(m.group(1), m.group(1))
-        m = re.search(r'\(\s*(একাদ|[৩৬৯]|১১)', s)
+        if m and l[1] <= H * 0.3: return {'Higher': 'HigherSecondary'}.get(m.group(1), m.group(1))
+        # "একাদশ" also comes out as "এক্াদশ" (2011 files)
+        m = re.search(r'\(\s*(এক্?াদ|[৩৬৯]|১১)', s)
         if m: return {'৩': 'Primary', '৬': 'Junior', '৯': 'Secondary'}.get(m.group(1), 'HigherSecondary')
     return None
 def _sections(pdf, n):
-    cats, cur, last = {}, None, 0
+    cats, cur, last, heads, ones = {}, None, 0, {}, set()
     for q in range(1, n + 1):
         ls, (w, h) = lines_of(pdf, q)
         c = page_category(ls, h)
         nums = [m[1] for m in markers(ls, h) if m[1] is not None]
+        if c: heads[q] = c
+        if 1 in nums and 2 in nums: ones.add(q)      # numbering starts again here (a lone "1" can be maths)
         if c: cur = c
         # a page without text (a scanned page: its heading is lost), or numbering that goes back without a heading
         elif len(ls) < 5 or (nums and min(nums) < last): cur = None
         if nums or len(ls) < 5: last = max(nums, default=0)
         cats[q] = cur
-    if len({c for c in cats.values() if c}) >= 2: return cats
-    # headings unreadable (the 2012 papers' Bangla font): each category's first page still carries the English
-    # "Registration No" field. Exactly four such pages, the first on page 1: they begin Primary, Junior, Secondary and
-    # Higher Secondary in that order, the order of every all-category file whose headings can be read.
-    starts = [q for q in range(1, n + 1) if any('Registration' in l[4] for l in lines_of(pdf, q)[0] if l[1] < lines_of(pdf, q)[1][1] * 0.4)]
+    # pages left without a category between two headings (a false reset, e.g. "১৫ মিনিট" read as problem 15, or a
+    # category page whose heading is missing). Headings sit on each category's first page, in the order P, J, S, HS:
+    # - next heading is the following category, and no page between starts again at problem 1: the pages are the first's;
+    # - next heading skips exactly one category, and exactly one page between starts again at problem 1: the missing
+    #   category begins on that page.
+    order = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
+    hp = sorted(heads)
+    for a, b in zip(hp, hp[1:]):
+        gap = [q for q in range(a + 1, b) if cats[q] is None]
+        if not gap or heads[a] not in order or heads[b] not in order: continue
+        ia, ib = order.index(heads[a]), order.index(heads[b])
+        r = [q for q in range(a + 1, b) if q in ones]
+        if ib == ia + 1 and not r:
+            for q in gap: cats[q] = heads[a]
+        elif ib == ia + 2 and len(r) == 1 and all(cats[q] in (None, heads[a]) for q in range(a + 1, b)):
+            for q in range(a + 1, b): cats[q] = heads[a] if q < r[0] else order[ia + 1]
+    # each category's first page carries the English "Registration No" field. Exactly four such pages, the first on
+    # page 1: they begin Primary, Junior, Secondary and Higher Secondary in that order, the order of every all-category
+    # file whose headings can be read. Used when headings are unreadable (the 2012 papers' Bangla font), or some are
+    # missing (2011 Comilla's Secondary page has none), and only if every heading that can be read agrees.
+    starts = [q for q in range(1, n + 1) if any('Registration' in l[4] for l in lines_of(pdf, q)[0] if l[1] < lines_of(pdf, q)[1][1] * 0.55)]
     if len(starts) == 4 and starts[0] == 1:
         order = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
-        return {q: order[sum(1 for s0 in starts if s0 <= q) - 1] for q in range(1, n + 1)}
+        reg = {q: order[sum(1 for s0 in starts if s0 <= q) - 1] for q in range(1, n + 1)}
+        heads = {q: page_category(lines_of(pdf, q)[0], lines_of(pdf, q)[1][1]) for q in range(1, n + 1)}
+        if all(reg[q] == c for q, c in heads.items() if c): return reg
+    if len({c for c in cats.values() if c}) >= 2: return cats
     return {}
 def _marker_pages(pdf):
     out = {}

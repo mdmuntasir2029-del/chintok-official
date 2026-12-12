@@ -121,11 +121,18 @@ def read_page(pg):
     thin = thicken(thin, 1, 0, 2)
     wide = runs(profile(thin.crop((int(W * 0.1), 0, int(W * 0.9), H)), 0), 0.7)
     if len(wide) < 2: return None, 'no table rules'
-    ty0, ty1 = wide[0][0], wide[-1][1]
-    # vertical rules: columns covered over 70% of the table's height (the page turned on its side)
-    bv = thicken(thicken(lb, 1, 0, 3), 0, 1, 2).crop((0, ty0, W, ty1 + 1)).transpose(Image.Transpose.TRANSPOSE)
-    vr = runs(cover(bv, 0, bv.width, 40), 0.7)
-    if len(vr) != 4: return None, f'{len(vr)} vertical rules'
+    # vertical rules: columns covered over 70% of the table's height (the page turned on its side). A line outside the
+    # table (a footer rule, a line under the title) stretches that height: then try leaving out up to two of the
+    # outermost wide lines at either end, widest table first, and take the first that has exactly four rules
+    tv = thicken(thicken(lb, 1, 0, 3), 0, 1, 2)
+    tries = sorted(((ta, tb) for ta in range(3) for tb in range(3) if len(wide) - ta - tb >= 2), key=lambda t: (t[0] + t[1], t))
+    for ta, tb in tries:
+        ty0, ty1 = wide[ta][0], wide[len(wide) - 1 - tb][1]
+        bv = tv.crop((0, ty0, W, ty1 + 1)).transpose(Image.Transpose.TRANSPOSE)
+        vr = runs(cover(bv, 0, bv.width, 40), 0.7)
+        if (ta, tb) == (0, 0): first = len(vr)
+        if len(vr) == 4: break
+    if len(vr) != 4: return None, f'{first} vertical rules'
     left, numr, ansl, right = [(a + c) // 2 for a, c in vr]
     # horizontal rules: those wide rows that cover most of the left edge..answer column, and meet a vertical rule
     # (the page footer's line, below the table, meets none)
@@ -210,6 +217,68 @@ def read_numbers(images):
         got[k] = int(m.group(1)) if m else None
     return got
 
+BN_DIGITS = '০১২৩৪৫৬৭৮৯'
+def _bn_vec(b, TW=16, TH=20):
+    """A glyph (binary, ink 255) as a TWxTH vector, mean removed, unit length (shape only, not size or weight)."""
+    b = b.crop(b.getbbox()); w, h = b.size
+    tw, th = max(w, int(h * TW / TH)), max(h, int(w * TH / TW))
+    c = Image.new('L', (tw, th), 0); c.paste(b, ((tw - w) // 2, (th - h) // 2))
+    v = list(c.resize((TW, TH), Image.BOX).get_flattened_data())
+    m = sum(v) / len(v); v = [x - m for x in v]; n = sum(x * x for x in v) ** 0.5 or 1
+    return [x / n for x in v]
+_bn_templates = []
+def _bn_load():
+    from PIL import ImageDraw, ImageFont
+    for f in ['kalpurush.ttf', 'Siyamrupali.ttf', 'Nirmala.ttf']:
+        if not os.path.exists('C:/Windows/Fonts/' + f): continue
+        font = ImageFont.truetype('C:/Windows/Fonts/' + f, 80)
+        for dg in BN_DIGITS:
+            im = Image.new('L', (140, 140), 0); ImageDraw.Draw(im).text((20, 10), dg, font=font, fill=255)
+            if im.getbbox(): _bn_templates.append((dg, _bn_vec(im)))
+
+def cell_lines(rgb, box):
+    """The number cell's ink (binary, ink 255) split at blank pixel rows: [first line, ink pixels below it]."""
+    b = rgb.crop(box).convert('L').crop((2, 1, box[2] - box[0] - 1, box[3] - box[1] - 1)).point(lambda v: 255 if v < 140 else 0)
+    bb = b.getbbox()
+    if not bb: return None, 0
+    b = b.crop(bb)
+    rows = [b.crop((0, y, b.width, y + 1)).getbbox() is not None for y in range(b.height)]
+    if False not in rows: return b, 0
+    k = rows.index(False)
+    return b.crop((0, 0, b.width, k)), b.crop((0, k, b.width, b.height)).histogram()[255]
+
+def read_bangla(line):
+    """A number printed in Bangla digits (১২.): each glyph matched against the digits of the Bangla fonts installed
+    with Windows. None unless every digit matches well (score above 0.6) and clearly better than any other digit."""
+    if line is None: return None
+    if not _bn_templates: _bn_load()
+    W, H = line.size
+    cols = [line.crop((x, 0, x + 1, H)).getbbox() is not None for x in range(W)] + [False]
+    glyphs, s0 = [], None
+    for x, c in enumerate(cols):
+        if c and s0 is None: s0 = x
+        if not c and s0 is not None: glyphs.append(line.crop((s0, 0, x, H)).crop(line.crop((s0, 0, x, H)).getbbox())); s0 = None
+    if not glyphs: return None
+    hmax = max(g.height for g in glyphs)
+    out = ''
+    for g in glyphs:
+        if g.height <= 0.5 * hmax: continue            # the dot after the number
+        v = _bn_vec(g)
+        sc = sorted(((sum(a * b for a, b in zip(v, t)), dg) for dg, t in _bn_templates), reverse=True)
+        second = next(x for x in sc if x[1] != sc[0][1])
+        if sc[0][0] <= 0.6 or sc[0][0] - second[0] <= 0.08: return None
+        out += sc[0][1]
+    if not 1 <= len(out) <= 2: return None
+    return int(out.translate(str.maketrans(BN_DIGITS, '0123456789')))
+
+def confirm(nums):
+    """Keep a number only when a neighbouring numbered row agrees (n - 1 just above or n + 1 just below)."""
+    for j, r in enumerate(nums):
+        r['trusted'] = r['n'] is not None and ((j > 0 and nums[j - 1]['n'] == r['n'] - 1) or (j + 1 < len(nums) and nums[j + 1]['n'] == r['n'] + 1))
+    for r in nums:
+        if not r['trusted']: r['n'] = None
+    return sum(r['trusted'] for r in nums)
+
 tally, result, why = Counter(), {}, {}
 files, cells, cells2 = [], {}, {}
 for pdf, rows in sorted(rows_by_file.items()):
@@ -232,6 +301,8 @@ for pdf, rows in sorted(rows_by_file.items()):
                 cb = (left + 5, r['y0'] + 5, numr - 4, r['y1'] - 4)
                 im = number_image(rgb, cb)
                 if im is not None: cells[r['key']] = im; cells2[r['key']] = number_image(rgb, cb, 64, True)
+                line, below = cell_lines(rgb, cb)
+                r['bn'], r['below'] = read_bangla(line), below
             seq.append(r)
     d.close()
     files.append((pdf, rows, seq, skip))
@@ -241,18 +312,27 @@ read2 = read_numbers({k: v for k, v in cells2.items() if read.get(k) is None})
 for k, v in read2.items():
     if v is not None: read[k] = v
 for pdf, rows, seq, skip in files:
-    for r in seq: r['n'] = read.get(r.get('key')) if r['kind'] == 'num' else None
     # a number read counts only when a neighbouring numbered row agrees (n - 1 just above or n + 1 just below): one
-    # misread then neither blocks the file nor names a row wrongly
+    # misread then neither blocks the file nor names a row wrongly. Numbers are read twice, as English digits and as
+    # Bangla digits (the 2010 regionals print ১., ২., ...); the file keeps the reading that confirms more rows, never a mix.
     nums = [r for r in seq if r['kind'] == 'num']
-    for j, r in enumerate(nums):
-        ok = r['n'] is not None and ((j > 0 and nums[j - 1]['n'] == r['n'] - 1) or (j + 1 < len(nums) and nums[j + 1]['n'] == r['n'] + 1))
-        r['trusted'] = ok
-    for r in nums:
-        if not r['trusted']: r['n'] = None
-    ns = [r['n'] for r in seq if r['n'] is not None]
+    for r in seq: r['n'] = r.get('bn') if r['kind'] == 'num' else None
+    n_bn = confirm(nums); bn_ns = [r['n'] for r in nums]
+    for r in seq: r['n'] = read.get(r.get('key')) if r['kind'] == 'num' else None
+    n_en = confirm(nums)
+    if n_bn > n_en:
+        for r, v in zip(nums, bn_ns): r['n'] = v; r['trusted'] = v is not None
+    # a number not read (or misread, as "1" for 11) between two confirmed rows: when the rows between are exactly as
+    # many as the numbers missing, each takes its number in order. One unread row before a confirmed 2 is problem 1.
+    tr = [j for j, r in enumerate(nums) if r['trusted']]
+    for i, j in zip(tr, tr[1:]):
+        if j - i > 1 and nums[j]['n'] - nums[i]['n'] == j - i:
+            for k in range(i + 1, j): nums[k]['n'] = nums[i]['n'] + (k - i); nums[k]['filled'] = True
+    if tr and tr[0] == 1 and nums[1]['n'] == 2: nums[0]['n'] = 1; nums[0]['filled'] = True
+    ns =[r['n'] for r in seq if r['n'] is not None]
     if ns != sorted(set(ns)): skip('numbers read out of order or twice'); continue
     accepted, rowwhy = {}, {}
+    arch_nos = {int(x['problem_no']) for x in rows if x['problem_no'].isdigit()}
     for k, r in enumerate(seq):
         n = r['n']
         if n is None: continue
@@ -265,6 +345,16 @@ for pdf, rows, seq, skip in files:
         nxt = next((q for q in seq[k + 1:] if q.get('kind') != 'empty' or q['page'] != r['page']), None)
         if nxt is not None and nxt['page'] == r['page']:
             if nxt['kind'] != 'num': rowwhy[n] = 'next row unnumbered'; continue   # not sure where it ends
+            # the next row's number, when read, must be n + 1 (else a row is missing, or two rows were merged)
+            # (some papers skip a number, as 2007 Junior goes 3, 5: allowed when the archive has none of the numbers
+            # skipped either, and the number cell holds nothing else)
+            if nxt['n'] is not None and nxt['n'] != n + 1:
+                skipped = set(range(n + 1, nxt['n']))
+                if not (nxt['n'] > n + 1 and skipped and not (skipped & arch_nos) and r.get('below', 0) <= 30):
+                    rowwhy[n] = 'next row is not the next number'; continue
+            # a second line in the number cell may be the next problem's number (a rule between two rows missed):
+            # allowed only when the next row is confirmed as n + 1 (the papers' stray marks also land there)
+            if nxt['n'] is None and r.get('below', 0) > 30: rowwhy[n] = 'number cell holds a second line'; continue
         elif nxt is not None:
             # last row of its page: the next page must start with the next number, or with the rest of this problem
             # and then the next number
@@ -279,13 +369,13 @@ for pdf, rows, seq, skip in files:
                 parts.append(later[0]['box'])
             elif not (later[0]['kind'] == 'num' and later[0]['n'] == n + 1): rowwhy[n] = 'next page does not go on with the next number'; continue
         if nxt is None and r.get('bottom_gap'): rowwhy[n] = 'table end not read'; continue
-        accepted[n] = (r['page'], parts)
+        accepted[n] = (r['page'], parts, r.get('filled'))
     for r in rows:
         if r['problem_id'] not in wanted: continue
         n = int(r['problem_no']) if r['problem_no'].isdigit() else None
         if n not in accepted:
             w = 'row: ' + rowwhy.get(n, 'number not read'); why[r['problem_id']] = w; tally[w] += 1; continue
-        page, parts = accepted[n]
+        page, parts, filled = accepted[n]
         if r['page'].isdigit() and int(r['page']) != page: why[r['problem_id']] = 'disagrees with recorded page'; tally['disagrees with recorded page'] += 1; continue
         img = parts[0] if len(parts) == 1 else Image.new('RGB', (max(p.width for p in parts), sum(p.height for p in parts)), 'white')
         if len(parts) > 1:
@@ -294,7 +384,7 @@ for pdf, rows, seq, skip in files:
         if img.height > 1500 or img.height < 30: tally['implausible size'] += 1; why[r['problem_id']] = 'implausible size'; continue
         name = save(img, r['problem_id'])
         result[r['problem_id']] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'pdf': pdf,
-                                   'from': 'scanned table 2026-12-12' + (' (joined over two pages)' if len(parts) > 1 else '')}
+                                   'from': 'scanned table 2026-12-12' + (' (joined over two pages)' if len(parts) > 1 else '') + (' (number from its neighbours)' if filled else '')}
         tally['cropped'] += 1
 print(dict(tally))
 json.dump(why, open(os.path.join(HERE, 'scan_fails.json'), 'w'), indent=0, sort_keys=True)
