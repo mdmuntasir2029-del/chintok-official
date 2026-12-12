@@ -1,0 +1,311 @@
+"""Cut problems out of scanned papers (no text layer) whose problems sit one per row of a ruled table.
+
+The 2007 and 2009 divisional papers, the 2010 regionals and some 2023 BdPhO regionals are scans: crop_problems.py cannot
+read them, so their problems had no page and no picture. Their questions stand in a table: a number column, the problem,
+and an empty answer column. This script reads the table from the picture alone:
+
+1. Each page is rendered and straightened (the tilt that makes the row profile sharpest).
+2. Table rules are the rows and columns that are dark almost all the way across the table. A horizontal rule must cross
+   both the number column and the problem column, so a line drawn inside a problem is not taken for a rule.
+3. The table must have exactly four vertical rules: left edge, after the number column, before the answer column, right
+   edge. Otherwise the file is skipped.
+4. Each row is a problem when its number cell has ink. A row with ink in its answer cell is the heading row (first row
+   of a page's table); anywhere else the file is skipped, as an answer may be printed. A row with text but no number is
+   the rest of the previous problem, allowed only as the first row of a later page; it is joined below that problem.
+5. The numbered rows must be exactly as many as the archive's problems in the file, numbered 1..N in order, and agree
+   with every page the archive records. Otherwise the whole file is skipped: nothing is guessed.
+
+The picture is the row from the table's left edge to the answer column, rules included. No problem number is read, so
+the count check is the safeguard; a person looks at the pictures on their pages before they are published.
+
+Reads D:/Olympiad only. Writes ../site/crops/<problem_id>.webp and adds to build/crops.json (with --dry: ../dry_crops_scan/).
+Its own earlier pictures are cut again each run; one that no longer passes is removed.
+Usage: python crop_scanned.py [--dry]
+"""
+import csv, json, os, re, sys
+from collections import Counter
+import pypdfium2 as pdfium
+from PIL import Image, ImageChops
+
+ROOT = 'D:/Olympiad'
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCALE = 2.0
+EDGE = int(os.environ.get('SCAN_EDGE', 10 ** 9))
+dry = '--dry' in sys.argv
+OUT = os.path.join(HERE, '..', 'dry_crops_scan' if dry else 'site/crops')
+os.makedirs(OUT, exist_ok=True)
+
+existing = json.load(open(os.path.join(HERE, 'crops.json')))
+_rj = os.path.join(HERE, 'crops_rejected.txt')
+rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')}
+
+rows_by_file, wanted = {}, set()
+for o in ['BdMO', 'BdPhO']:
+    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+        pdf = f'{ROOT}/{o}/{r["source_file"]}'
+        rows_by_file.setdefault(pdf, []).append(r)
+        if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
+        if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): continue
+        if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: continue
+        if r['problem_id'] in rejected: continue
+        if r['problem_id'] in existing and not existing[r['problem_id']].get('from', '').startswith('scanned table'): continue
+        wanted.add(r['problem_id'])
+
+def scanned(d):
+    n = 0
+    for i in range(len(d)):
+        tp = d[i].get_textpage(); n += tp.count_chars(); tp.close()
+    return n < 50 * len(d)
+
+def profile(b, axis):
+    """Mean ink (0..1) of each row (axis 0) or column (axis 1) of a binary picture with ink 255."""
+    p = b.resize((1, b.height) if axis == 0 else (b.width, 1), Image.BOX)
+    return [v / 255 for v in p.get_flattened_data()]
+
+def thicken(b, dx, dy, r=3):
+    """Ink spread by up to r pixels along x (dx=1) or y (dy=1): a rule left slightly tilted after straightening still
+    lines up in one column or row."""
+    out = b
+    for k in range(-r, r + 1):
+        if k: out = ImageChops.lighter(out, ImageChops.offset(b, k * dx, k * dy))
+    return out
+
+def straighten(gray):
+    """The page turned by the angle (to 0.05 degree) that makes its row profile sharpest: table rules then lie flat."""
+    small = gray.resize((gray.width // 2, gray.height // 2))
+    b = small.point(lambda v: 255 if v < 200 else 0)
+    def score(a):
+        pr = profile(b.rotate(a, resample=Image.NEAREST, fillcolor=0), 0)
+        return sum(v * v for v in pr)
+    best = max((score(a / 10), a / 10) for a in range(-30, 31, 2))[1]
+    best = max((score(round(best + a / 100, 2)), round(best + a / 100, 2)) for a in range(-20, 21, 5))[1]
+    return gray.rotate(best, resample=Image.BICUBIC, fillcolor=255), best
+
+def runs(pr, thr, merge=6):
+    """Centres of runs of positions whose value is above thr (a rule a few pixels thick is one run)."""
+    out, start = [], None
+    for i, v in enumerate(pr + [0]):
+        if v > thr and start is None: start = i
+        if v <= thr and start is not None:
+            if out and start - out[-1][1] <= merge: out[-1][1] = i - 1
+            else: out.append([start, i - 1])
+            start = None
+    return out
+
+def count_ink(b, box):
+    x0, y0, x1, y1 = box
+    if x1 - x0 < 4 or y1 - y0 < 4: return 0
+    return b.crop(box).histogram()[255]
+
+def cover(b, lo, hi, minrun=30):
+    """For each pixel row of b (binary, ink 255): how much of [lo, hi) is covered by unbroken ink runs of at least minrun
+    pixels (0..1). A table rule is one long run; text, even Bangla with its joining headline, breaks between words."""
+    W, data, pat, out = b.width, b.tobytes(), re.compile(rb'\xff{%d,}' % minrun), []
+    for y in range(b.height):
+        row = data[y * W + lo: y * W + hi]
+        out.append(sum(m.end() - m.start() for m in pat.finditer(row)) / max(1, hi - lo))
+    return out
+
+def read_page(pg):
+    """The straightened page and its table: (rgb, (left, numr, ansl, right), rows) with rows = [(y0, y1, kind)], kind 'head', 'num',
+    'cont' or 'empty'; or (None, reason)."""
+    rgb = pg.render(scale=SCALE).to_pil().convert('RGB')
+    gray, angle = straighten(rgb.convert('L'))
+    rgb = rgb.rotate(angle, resample=Image.BICUBIC, fillcolor=(255, 255, 255))
+    b = gray.point(lambda v: 255 if v < 150 else 0)
+    W, H = b.size
+    lb = gray.point(lambda v: 255 if v < 200 else 0)      # rules are often faint grey in these scans
+    # a rule is thin: ink on its line with none 6 pixels above or below (text, even the Bangla headline with its letters
+    # hanging below, fails this); a dashed or faint rule still scores high
+    thin = ImageChops.subtract(thicken(lb, 0, 1, 1), ImageChops.lighter(ImageChops.offset(lb, 0, 6), ImageChops.offset(lb, 0, -6)))
+    thin = thicken(thin, 1, 0, 2)
+    wide = runs(profile(thin.crop((int(W * 0.1), 0, int(W * 0.9), H)), 0), 0.7)
+    if len(wide) < 2: return None, 'no table rules'
+    ty0, ty1 = wide[0][0], wide[-1][1]
+    # vertical rules: columns covered over 70% of the table's height (the page turned on its side)
+    bv = thicken(thicken(lb, 1, 0, 3), 0, 1, 2).crop((0, ty0, W, ty1 + 1)).transpose(Image.Transpose.TRANSPOSE)
+    vr = runs(cover(bv, 0, bv.width, 40), 0.7)
+    if len(vr) != 4: return None, f'{len(vr)} vertical rules'
+    left, numr, ansl, right = [(a + c) // 2 for a, c in vr]
+    # horizontal rules: those wide rows that cover most of the left edge..answer column, and meet a vertical rule
+    # (the page footer's line, below the table, meets none)
+    vdata = thicken(lb, 1, 0, 3).tobytes()
+    def spans(y):   # thin ink over 70% of the left edge..answer column, and across the empty answer column too
+        return (profile(thin.crop((left, y, ansl, y + 1)), 0)[0] >= 0.7 and
+                profile(thin.crop((ansl + 4, y, right - 4, y + 1)), 0)[0] >= 0.7)
+    def meets(y):
+        def near(x, ys): return sum(1 for yy in ys if 0 <= yy < H and vdata[yy * W + x]) >= 6
+        return any(near(x, range(max(0, y - 16), y - 5)) or near(x, range(y + 6, min(H, y + 17))) for x in (left, numr))
+    hs = []
+    for a, c in wide:
+        y = (a + c) // 2
+        if any(spans(yy) for yy in range(a, c + 1)) and meets(y): hs.append(y)
+    if len(hs) < 2: return None, 'no rows'
+    rows = []
+    for y0, y1 in zip(hs, hs[1:]):
+        if y1 - y0 < 14: continue
+        m = 7
+        n_ink = count_ink(b, (left + m, y0 + m, numr - m, y1 - m))
+        p_ink = count_ink(b, (numr + m, y0 + m, ansl - m, y1 - m))
+        a_ink = count_ink(b, (ansl + m, y0 + m, right - m, y1 - m))
+        kind = 'head' if a_ink > 40 else ('num' if n_ink > 25 and p_ink > 60 else ('cont' if p_ink > 60 else 'empty'))
+        # the left rule runs the row's full height (so the row is inside the table, not the instructions or footer)
+        span = range(y0 + 4, y1 - 3)
+        walled = sum(1 for yy in span if any(vdata[yy * W + x] for x in (left - 1, left, left + 1))) >= 0.9 * len(span)
+        nb = b.crop((left + m, y0 + 3, numr - m, y1 - 3)).getbbox()
+        # text that touches the row's top or bottom rule: a rule was found through the text (or a line is cut)
+        edge = max(count_ink(b, (numr + m, y0 + 4, ansl - m, y0 + 8)), count_ink(b, (numr + m, y1 - 8, ansl - m, y1 - 4)))
+        rows.append({'y0': y0, 'y1': y1, 'kind': kind, 'walled': walled, 'numtop': nb[1] if nb else None, 'a_ink': a_ink, 'edge': edge})
+    # how far the table's left rule really reaches: rows not found at its top or bottom leave part of the page unread
+    run, best, gap = None, (0, 0), 0
+    for yy in range(H):
+        on = any(vdata[yy * W + x] for x in (left - 1, left, left + 1))
+        if on:
+            if run is None: run = yy
+            gap = 0
+            if yy - run > best[1] - best[0]: best = (run, yy)
+        elif run is not None:
+            gap += 1
+            if gap > 8: run, gap = None, 0
+    for r in rows:
+        r['top_gap'] = hs[0] - best[0] > 12
+        r['bottom_gap'] = best[1] - hs[-1] > 12
+    return (rgb, (left, numr, ansl, right), rows), None
+
+def save(img, pid):
+    name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
+    img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
+    return name
+
+def number_image(rgb, box, h=44, bw=False):
+    """The number cell's ink, cropped tight and set after the word "Number" (the recogniser skips a lone digit).
+    h: the number's height in pixels; bw: pure black and white (a second try for a number the first did not read)."""
+    from PIL import ImageDraw, ImageFont, ImageFilter
+    c = rgb.crop(box).convert('L')
+    bb = c.point(lambda v: 255 if v < 130 else 0).filter(ImageFilter.MaxFilter(3)).getbbox()
+    if not bb: return None
+    c = c.crop(bb); c = c.resize((max(1, int(c.width * h / c.height)), h), Image.LANCZOS)
+    if bw: c = c.point(lambda v: 0 if v < 150 else 255)
+    cv = Image.new('L', (c.width + 400, h + 116), 255)
+    ImageDraw.Draw(cv).text((40, 50 + h - 44), 'Number', font=ImageFont.truetype('C:/Windows/Fonts/arial.ttf', 40), fill=0)
+    cv.paste(c, (230, 56))
+    return cv
+
+def read_numbers(images):
+    """{key: number or None} for {key: picture}, read by Windows' recogniser (ocr_numbers.ps1) in one batch."""
+    import subprocess, tempfile, shutil
+    tmp = tempfile.mkdtemp(prefix='scan_numbers_')
+    try:
+        for k, im in images.items(): im.save(os.path.join(tmp, k + '.png'))
+        out = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(HERE, 'ocr_numbers.ps1'), '-dir', tmp],
+                             capture_output=True, text=True, encoding='utf-8', errors='replace').stdout
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+    got = {}
+    for line in out.splitlines():
+        if '\t' not in line: continue
+        k, t = line.split('\t', 1)
+        t = re.sub(r'^\s*Number\s*', '', t).strip()
+        t = t.translate(str.maketrans('lI|!', '1111'))          # "l." and "I" are how a printed 1 is often read
+        m = re.fullmatch(r'(\d{1,2})\s*[.):]?', t)
+        got[k] = int(m.group(1)) if m else None
+    return got
+
+tally, result, why = Counter(), {}, {}
+files, cells, cells2 = [], {}, {}
+for pdf, rows in sorted(rows_by_file.items()):
+    if not any(r['problem_id'] in wanted for r in rows): continue
+    try: d = pdfium.PdfDocument(pdf)
+    except Exception: continue
+    if not scanned(d): d.close(); continue
+    def skip(reason, rows=rows):
+        for r in rows:
+            if r['problem_id'] in wanted and r['problem_id'] not in why: why[r['problem_id']] = reason; tally[reason] += 1
+    seq, bad = [], None      # every table row of the file, in order
+    for i in range(len(d)):
+        got, err = read_page(d[i])
+        if err: seq.append({'page': i + 1, 'kind': 'no table'}); continue
+        rgb, (left, numr, x1, right), prow = got
+        for j, r in enumerate(prow):
+            r.update(page=i + 1, box=rgb.crop((left - 2, r['y0'] - 2, x1 + 2, r['y1'] + 3)))
+            if r['kind'] == 'num':
+                r['key'] = f'f{len(files)}_r{len(seq)}'
+                cb = (left + 5, r['y0'] + 5, numr - 4, r['y1'] - 4)
+                im = number_image(rgb, cb)
+                if im is not None: cells[r['key']] = im; cells2[r['key']] = number_image(rgb, cb, 64, True)
+            seq.append(r)
+    d.close()
+    files.append((pdf, rows, seq, skip))
+
+read = read_numbers(cells)
+read2 = read_numbers({k: v for k, v in cells2.items() if read.get(k) is None})
+for k, v in read2.items():
+    if v is not None: read[k] = v
+for pdf, rows, seq, skip in files:
+    for r in seq: r['n'] = read.get(r.get('key')) if r['kind'] == 'num' else None
+    # a number read counts only when a neighbouring numbered row agrees (n - 1 just above or n + 1 just below): one
+    # misread then neither blocks the file nor names a row wrongly
+    nums = [r for r in seq if r['kind'] == 'num']
+    for j, r in enumerate(nums):
+        ok = r['n'] is not None and ((j > 0 and nums[j - 1]['n'] == r['n'] - 1) or (j + 1 < len(nums) and nums[j + 1]['n'] == r['n'] + 1))
+        r['trusted'] = ok
+    for r in nums:
+        if not r['trusted']: r['n'] = None
+    ns = [r['n'] for r in seq if r['n'] is not None]
+    if ns != sorted(set(ns)): skip('numbers read out of order or twice'); continue
+    accepted, rowwhy = {}, {}
+    for k, r in enumerate(seq):
+        n = r['n']
+        if n is None: continue
+        if not r['walled']: rowwhy[n] = 'left rule not along the whole row'; continue
+        if r['numtop'] is None or r['numtop'] > 22: rowwhy[n] = 'number not at the top of its cell'; continue
+        if r['a_ink'] > 40: rowwhy[n] = 'ink in the answer cell'; continue
+        if r['edge'] > EDGE: rowwhy[n] = 'text touches the row rule'; continue
+        parts = [r['box']]
+        # what follows on the same page: the next problem's row, or the end of the table
+        nxt = next((q for q in seq[k + 1:] if q.get('kind') != 'empty' or q['page'] != r['page']), None)
+        if nxt is not None and nxt['page'] == r['page']:
+            if nxt['kind'] != 'num': rowwhy[n] = 'next row unnumbered'; continue   # not sure where it ends
+        elif nxt is not None:
+            # last row of its page: the next page must start with the next number, or with the rest of this problem
+            # and then the next number
+            later = [q for q in seq[k + 1:] if q['page'] == nxt['page'] and q['kind'] not in ('empty', 'head')]
+            if not later: rowwhy[n] = 'next page has no rows'; continue
+            if r.get('bottom_gap') or later[0].get('top_gap', True): rowwhy[n] = 'page end or next page top not read'; continue
+            # a heading row taller than one line may hold the rest of this problem (a missed rule below the heading)
+            if any(q['kind'] == 'head' and q['y1'] - q['y0'] > 70 for q in seq[k + 1:] if q['page'] == nxt['page'] and q.get('y0', 0) < later[0].get('y0', 0)):
+                rowwhy[n] = 'next page heading row may hold the rest'; continue
+            if later[0]['kind'] == 'cont' and later[0]['edge'] > EDGE: rowwhy[n] = 'rest on the next page touches a rule'; continue
+            if later[0]['kind'] == 'cont' and later[0]['walled'] and len(later) > 1 and later[1]['n'] == n + 1:
+                parts.append(later[0]['box'])
+            elif not (later[0]['kind'] == 'num' and later[0]['n'] == n + 1): rowwhy[n] = 'next page does not go on with the next number'; continue
+        if nxt is None and r.get('bottom_gap'): rowwhy[n] = 'table end not read'; continue
+        accepted[n] = (r['page'], parts)
+    for r in rows:
+        if r['problem_id'] not in wanted: continue
+        n = int(r['problem_no']) if r['problem_no'].isdigit() else None
+        if n not in accepted:
+            w = 'row: ' + rowwhy.get(n, 'number not read'); why[r['problem_id']] = w; tally[w] += 1; continue
+        page, parts = accepted[n]
+        if r['page'].isdigit() and int(r['page']) != page: why[r['problem_id']] = 'disagrees with recorded page'; tally['disagrees with recorded page'] += 1; continue
+        img = parts[0] if len(parts) == 1 else Image.new('RGB', (max(p.width for p in parts), sum(p.height for p in parts)), 'white')
+        if len(parts) > 1:
+            y = 0
+            for p in parts: img.paste(p, (0, y)); y += p.height
+        if img.height > 1500 or img.height < 30: tally['implausible size'] += 1; why[r['problem_id']] = 'implausible size'; continue
+        name = save(img, r['problem_id'])
+        result[r['problem_id']] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'pdf': pdf,
+                                   'from': 'scanned table 2026-12-12' + (' (joined over two pages)' if len(parts) > 1 else '')}
+        tally['cropped'] += 1
+print(dict(tally))
+json.dump(why, open(os.path.join(HERE, 'scan_fails.json'), 'w'), indent=0, sort_keys=True)
+if dry: json.dump(result, open(os.path.join(OUT, 'dry.json'), 'w'), indent=0, sort_keys=True)
+dropped = [k for k, v in existing.items() if v.get('from', '').startswith('scanned table') and k not in result]
+print('earlier scanned pictures that fail now:', len(dropped), dropped[:20])
+if not dry:
+    c = json.load(open(os.path.join(HERE, 'crops.json')))
+    for k in dropped:
+        if os.path.exists(os.path.join(OUT, c[k]['f'])): os.remove(os.path.join(OUT, c[k]['f']))
+        del c[k]
+    c.update(result)
+    json.dump(c, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
+print('pictures written:', len(result))
