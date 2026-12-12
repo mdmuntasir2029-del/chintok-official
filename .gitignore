@@ -15,3 +15,5 @@ Thumbs.db
 tag_checks
 build/crop_fails.json
 dry_crops/
+build/scan_fails.json
+dry_crops_scan/

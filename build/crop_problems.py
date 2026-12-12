@@ -421,7 +421,15 @@ def _sections(pdf, n):
         elif len(ls) < 5 or (nums and min(nums) < last): cur = None
         if nums or len(ls) < 5: last = max(nums, default=0)
         cats[q] = cur
-    return cats if len({c for c in cats.values() if c}) >= 2 else {}
+    if len({c for c in cats.values() if c}) >= 2: return cats
+    # headings unreadable (the 2012 papers' Bangla font): each category's first page still carries the English
+    # "Registration No" field. Exactly four such pages, the first on page 1: they begin Primary, Junior, Secondary and
+    # Higher Secondary in that order, the order of every all-category file whose headings can be read.
+    starts = [q for q in range(1, n + 1) if any('Registration' in l[4] for l in lines_of(pdf, q)[0] if l[1] < lines_of(pdf, q)[1][1] * 0.4)]
+    if len(starts) == 4 and starts[0] == 1:
+        order = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
+        return {q: order[sum(1 for s0 in starts if s0 <= q) - 1] for q in range(1, n + 1)}
+    return {}
 def _marker_pages(pdf):
     out = {}
     try: n = len(doc(pdf))
@@ -443,7 +451,12 @@ for pdf in _need:
     secs = _sections(pdf, npages)
     if secs:
         for i, r in enumerate(rows):
-            if not r[2] and cat_of.get(r[0]) in secs.values(): cands[i] = {q for q in cands[i] if secs.get(q) == cat_of[r[0]]}
+            if not r[2] and cat_of.get(r[0]) in secs.values():
+                cands[i] = {q for q in cands[i] if secs.get(q) == cat_of[r[0]]}
+                if not cands[i]:
+                    # the number is not readable on any page: look for the problem's English words on its category's pages
+                    ph = phrases(texts.get(r[0], ''))
+                    if ph: cands[i] = {q for q in secs if secs[q] == cat_of[r[0]] and any(p_ in letters(' '.join(l[4] for l in lines_of(pdf, q)[0])) for p_ in ph)}
     w = [1000 if r[2] else 1 for r in rows]
     NEG = -10 ** 9
     f = [[NEG] * P for _ in range(n)]; M = [0] * P
