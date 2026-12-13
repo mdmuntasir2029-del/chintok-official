@@ -106,7 +106,7 @@ def cover(b, lo, hi, minrun=30):
         out.append(sum(m.end() - m.start() for m in pat.finditer(row)) / max(1, hi - lo))
     return out
 
-def read_page(pg):
+def read_page(pg, weak=False):
     """The straightened page and its table: (rgb, (left, numr, ansl, right), rows) with rows = [(y0, y1, kind)], kind 'head', 'num',
     'cont' or 'empty'; or (None, reason)."""
     rgb = pg.render(scale=SCALE).to_pil().convert('RGB')
@@ -119,7 +119,10 @@ def read_page(pg):
     # hanging below, fails this); a dashed or faint rule still scores high
     thin = ImageChops.subtract(thicken(lb, 0, 1, 1), ImageChops.lighter(ImageChops.offset(lb, 0, 6), ImageChops.offset(lb, 0, -6)))
     thin = thicken(thin, 1, 0, 2)
-    wide = runs(profile(thin.crop((int(W * 0.1), 0, int(W * 0.9), H)), 0), 0.7)
+    # weak: a second pass for a page whose row rules are faint dashes (2009 Kishorgonj): 40% instead of 70%. A false
+    # rule through a problem leaves an unnumbered rest below it, and a row followed by one is never cut
+    T = 0.4 if weak else 0.7
+    wide = runs(profile(thin.crop((int(W * 0.1), 0, int(W * 0.9), H)), 0), T)
     if len(wide) < 2: return None, 'no table rules'
     # vertical rules: columns covered over 70% of the table's height (the page turned on its side). A line outside the
     # table (a footer rule, a line under the title) stretches that height: then try leaving out up to two of the
@@ -138,8 +141,8 @@ def read_page(pg):
     # (the page footer's line, below the table, meets none)
     vdata = thicken(lb, 1, 0, 3).tobytes()
     def spans(y):   # thin ink over 70% of the left edge..answer column, and across the empty answer column too
-        return (profile(thin.crop((left, y, ansl, y + 1)), 0)[0] >= 0.7 and
-                profile(thin.crop((ansl + 4, y, right - 4, y + 1)), 0)[0] >= 0.7)
+        return (profile(thin.crop((left, y, ansl, y + 1)), 0)[0] >= T and
+                profile(thin.crop((ansl + 4, y, right - 4, y + 1)), 0)[0] >= T)
     def meets(y):
         def near(x, ys): return sum(1 for yy in ys if 0 <= yy < H and vdata[yy * W + x]) >= 6
         return any(near(x, range(max(0, y - 16), y - 5)) or near(x, range(y + 6, min(H, y + 17))) for x in (left, numr))
@@ -292,6 +295,9 @@ for pdf, rows in sorted(rows_by_file.items()):
     seq, bad = [], None      # every table row of the file, in order
     for i in range(len(d)):
         got, err = read_page(d[i])
+        if err == 'no rows':
+            got2, err2 = read_page(d[i], weak=True)
+            if not err2: got, err = got2, None
         if err: seq.append({'page': i + 1, 'kind': 'no table'}); continue
         rgb, (left, numr, x1, right), prow = got
         for j, r in enumerate(prow):
@@ -329,6 +335,30 @@ for pdf, rows, seq, skip in files:
         if j - i > 1 and nums[j]['n'] - nums[i]['n'] == j - i:
             for k in range(i + 1, j): nums[k]['n'] = nums[i]['n'] + (k - i); nums[k]['filled'] = True
     if tr and tr[0] == 1 and nums[1]['n'] == 2: nums[0]['n'] = 1; nums[0]['filled'] = True
+    # a file that holds several categories numbers each from 1 again, on a new page. Split it where a confirmed
+    # number is lower than the one before; the parts are the categories in the order Primary, Junior, Secondary,
+    # Higher Secondary. Four parts: each is its category. Fewer: only Primary (always first) and Higher Secondary
+    # (always last) can be told. Rows outside the archive's category for this file are left out.
+    tr = [r for r in nums if r['trusted']]
+    starts = [tr[k]['page'] for k in range(1, len(tr)) if tr[k]['n'] < tr[k - 1]['n']]
+    if starts:
+        cats = {x['category'] for x in rows if x['problem_id'] in wanted}
+        order = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
+        bounds = [1] + starts
+        prevpage = {tr[k]['page'] for k in range(1, len(tr)) if tr[k]['n'] < tr[k - 1]['n'] and tr[k - 1]['page'] == tr[k]['page']}
+        part = None
+        if len(cats) == 1 and not prevpage and bounds == sorted(set(bounds)):
+            c = cats.pop()
+            if len(bounds) == 4: part = order.index(c)
+            elif c == 'Primary': part = 0
+            elif c == 'HigherSecondary': part = len(bounds) - 1
+        if part is None: skip('numbers start again (several categories), category part not known'); continue
+        lo, hi = bounds[part], (bounds[part + 1] if part + 1 < len(bounds) else 10 ** 6)
+        for r in nums:
+            if not lo <= r['page'] < hi: r['n'] = None
+        # the part's first row, unread, just before its confirmed 2, is problem 1
+        pn = [r for r in nums if lo <= r['page'] < hi]
+        if len(pn) > 1 and pn[0]['n'] is None and pn[1]['n'] == 2 and pn[1]['trusted']: pn[0]['n'] = 1; pn[0]['filled'] = True
     ns =[r['n'] for r in seq if r['n'] is not None]
     if ns != sorted(set(ns)): skip('numbers read out of order or twice'); continue
     accepted, rowwhy = {}, {}

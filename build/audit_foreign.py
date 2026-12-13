@@ -39,6 +39,8 @@ for o in ['BdMO', 'BdPhO']:
             if f.endswith('.md'):
                 md = open(os.path.join(root, f), encoding='utf-8').read()
                 pid = md.split('\n', 1)[0].lstrip('# ').strip()
+                # no text in the archive: its metadata words alone must not stand in for the problem's own words
+                if 'No usable text layer' in md: md = ''
                 if pid not in texts: texts[pid] = md
 mt = os.path.join(ROOT, '_maintenance', 'data', 'machine_text.jsonl')
 if os.path.exists(mt):

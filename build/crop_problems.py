@@ -395,6 +395,7 @@ def blue_stem_only(page, H, top, end, lines):
 # between the pages of the problems listed before and after it in the same file (the archive keeps the paper's order),
 # and inside that window the number must stand on exactly one page; otherwise the problem keeps no page.
 guessed = {}
+between = {}      # pages taken from both neighbours (subset of guessed)
 # a file holding several categories (Primary, Junior, ...) numbers each from 1, so a number stands on several pages. Each
 # category starts on a page whose heading names it ("Category – Junior", or its class range "(৬ষ্ঠ-৮ম শ্রেণী)", whose
 # digits extract well even where the Bangla words do not); later pages belong to it until the next heading, or until the
@@ -520,10 +521,20 @@ for pdf in _need:
         without = max(PF[i][q] + SB[i + 1][q] for q in range(1, P)) if P > 1 else 0
         if without < T:
             rows[i][2] = best[0]; guessed[pid] = best[0]
+    # a problem still without a page whose nearest placed neighbours before and after it (in the archive's order of the
+    # file) lie on the same page is on that page too (2012 regionals: the number is unreadable junk, the words were not
+    # found). The cutter still has to find its own words in a row of that page.
+    for i, (pid, no, pg) in enumerate(rows):
+        if pg or no is None: continue
+        before = next((rows[j][2] for j in range(i - 1, -1, -1) if rows[j][2]), None)
+        after = next((rows[j][2] for j in range(i + 1, n) if rows[j][2]), None)
+        if before and before == after:
+            rows[i][2] = before; guessed[pid] = before; between[pid] = before
 for pid, pdf, pg, no in cand_rows:
     page = pg or guessed.get(pid)
     if not page: tally0['page unknown'] += 1; continue
-    if pid in guessed: tally0['page found by number'] += 1
+    if pid in between: tally0['page from both neighbours'] += 1
+    elif pid in guessed: tally0['page found by number'] += 1
     jobs.append((pid, pdf, page, no))
 if limit: jobs = jobs[:limit]
 os.makedirs(OUT, exist_ok=True)
@@ -563,9 +574,25 @@ for pid, pdf, page, no in jobs:
     if not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
-        if not tb or not ph0: tally['number not found on page'] += 1; continue
+        if not tb: tally['number not found on page'] += 1; continue
         row_text = lambda r: letters(' '.join(l[4] for l in lines if l[1] >= r[0] - 1 and l[3] <= r[1] + 1))
-        hits = [n for n, r in enumerate(tb['rows']) if any(q in row_text(r) for q in ph0)]
+        hits = [n for n, r in enumerate(tb['rows']) if any(q in row_text(r) for q in ph0)] if ph0 else []
+        if not hits:
+            # its words are too short to match (2012 regionals): count rows from the problems just before and after it
+            # on this page, each found by its own words. Only when the rows between them are exactly as many as the
+            # numbers between them, and every one is a numbered row
+            _no = {x[0]: x[1] for x in rows_by_file.get(pdf, [])}
+            _anc = {}
+            for s_ in siblings.get(pdf, []):
+                ps_ = phrases(texts.get(s_, ''))
+                if s_ == pid or not ps_ or _no.get(s_) is None: continue
+                h_ = [k for k, r in enumerate(tb['rows']) if any(q in row_text(r) for q in ps_)]
+                if len(h_) == 1: _anc[_no[s_]] = h_[0]
+            _pv = max((k for k in _anc if k < no), default=None); _nx = min((k for k in _anc if k > no), default=None)
+            if (_pv is not None and _nx is not None and _anc[_nx] - _anc[_pv] == _nx - _pv
+                    and all(tb['numbered'][k] for k in range(_anc[_pv], _anc[_nx] + 1))):
+                hits = [_anc[_pv] + (no - _pv)]; tally.ctx['row_by_count'] = True
+            elif not ph0: tally['number not found on page'] += 1; continue
         if len(hits) != 1: tally['table row: no single row with its words'] += 1; continue
         n = hits[0]; r = tb['rows'][n]
         if not tb['numbered'][n]: tally['table row: starts on an earlier row or page'] += 1; continue
