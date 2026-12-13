@@ -86,3 +86,25 @@ test('the admin and content functions load and answer without a database', async
   await content(req, res); assert.equal(res.statusCode, 503, 'not connected yet');
   Object.assign(process.env, saved);
 });
+
+test('picture reports: POST only, same site only, checked values, honeypot, and a plain answer while no database is set', async () => {
+  const { default: report } = await import('../../api/report.js');
+  const call = async (method, body, headers = {}) => {
+    const out = { headers: {} };
+    const res = { statusCode: 0, setHeader: (k, v) => { out.headers[k] = v; }, getHeader: k => out.headers[k], end: s => { out.body = JSON.parse(s); } };
+    await report({ method, body, headers: { host: 'site.example', ...headers }, socket: {} }, res);
+    return { status: res.statusCode, body: out.body };
+  };
+  const saved = { ...process.env }; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_ANON_KEY;
+  try {
+    assert.equal((await call('GET', {})).status, 405);
+    assert.equal((await call('POST', { picture: 'A_P01.webp', kind: 'cut_off' }, { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await call('POST', { picture: '../x.webp', kind: 'cut_off' })).status, 400);
+    assert.equal((await call('POST', { picture: 'A_P01.webp', kind: 'nonsense' })).status, 400);
+    assert.equal((await call('POST', { picture: 'A_P01.webp', kind: 'other', note: 'x'.repeat(501) })).status, 400);
+    const bot = await call('POST', { picture: 'A_P01.webp', kind: 'other', website: 'spam' });
+    assert.equal(bot.status, 200, 'a filled honeypot looks like success and stores nothing');
+    const off = await call('POST', { picture: 'A_P01.webp', kind: 'other' }, { origin: 'https://site.example' });
+    assert.equal(off.status, 503); assert.match(off.body.error, /not switched on/);
+  } finally { Object.assign(process.env, saved); }
+});

@@ -4,6 +4,7 @@
 shots
 # build/: the scripts and the lists they read are kept; reports they regenerate are not
 build/foreign_flags.csv
+build/gap_flags.csv
 build/answer_column_flags.json
 node_modules
 .next

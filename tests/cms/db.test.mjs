@@ -134,3 +134,25 @@ test('login attempts and audit rows cannot be written or forged by users', async
   await denied(as(db, user(SUPER, 'aal2'), () => q(`insert into audit_log (action, entity) values ('x', 'y')`)), /permission denied/);
   await denied(as(db, user(SUPER, 'aal2'), () => q(`delete from audit_log`)), /permission denied/);
 });
+
+test('picture reports: visitors only through report_picture, with limits; staff read them and change only the status', async () => {
+  const H = 'a'.repeat(64), H2 = 'b'.repeat(64);
+  const send = (pic, kind = 'cut_off', ip = H) => as(db, null, () => q('select report_picture($1, $2, $3, $4) as r', [pic, kind, 'note', ip]));
+  assert.equal((await send('BdMO_2023_X_P01.webp')).rows[0].r, 'ok');
+  assert.equal((await send('BdMO_2023_X_P01.webp')).rows[0].r, 'duplicate', 'one report per picture per sender a day');
+  await denied(send('../etc/passwd'), /check|violates/);
+  await denied(send('BdMO_2023_X_P02.webp', 'nonsense'), /check|violates/);
+  await denied(as(db, null, () => q('select * from picture_reports')), /permission denied/);
+  await denied(as(db, null, () => q("insert into picture_reports (picture, kind, ip_hash) values ('a.webp', 'other', $1)", [H2])), /permission denied/);
+  for (let i = 2; i <= 10; i++) await send(`BdMO_2023_X_P${String(i).padStart(2, '0')}.webp`);
+  await denied(send('BdMO_2023_X_P11.webp'), /rate_limited/);
+  assert.equal((await send('BdMO_2023_X_P11.webp', 'other', H2)).rows[0].r, 'ok', 'another sender is not limited');
+  await denied(as(db, user(STRAY), () => q('update picture_reports set status = $1', ['fixed'])));
+  const r = await as(db, user(EDITOR), () => q('select id from picture_reports order by id limit 1'));
+  assert.equal(r.rows.length, 1, 'staff read reports');
+  const id = r.rows[0].id;
+  await denied(as(db, user(AUTHOR), () => q('update picture_reports set note = $1 where id = $2', ['changed', id])), /Only the status/);
+  await as(db, user(AUTHOR), () => q('update picture_reports set status = $1 where id = $2', ['fixed', id]));
+  const row = (await q('select status, handled_by from picture_reports where id = $1', [id])).rows[0];
+  assert.equal(row.status, 'fixed'); assert.equal(row.handled_by, AUTHOR);
+});

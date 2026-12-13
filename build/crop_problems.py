@@ -537,6 +537,9 @@ for pid, pdf, pg, no in cand_rows:
     elif pid in guessed: tally0['page found by number'] += 1
     jobs.append((pid, pdf, page, no))
 if limit: jobs = jobs[:limit]
+# --only <text>: a trial on the problems whose id contains the text (with --dry); prints how each was cut
+only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
+if only: jobs = [j for j in jobs if any(o in j[0] for o in only.split(','))]   # several, comma-separated
 os.makedirs(OUT, exist_ok=True)
 class Tally(Counter):
     """A Counter that also remembers, per problem, the last reason it was counted for."""
@@ -919,15 +922,17 @@ for pid, pdf, page, no in jobs:
     result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
     if cont: result[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
     tally['cropped'] += 1
+    if only: print(pid, 'cut', result[pid]['box'], tally.ctx)
 
 for d in docs.values(): d.close()
-json.dump(tally.why, open(os.path.join(HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)   # why each problem got no picture
+json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)   # why each problem got no picture
 if dry:
     json.dump(result, open(os.path.join(DRY_OUT, 'dry_crops.json'), 'w'), indent=0, sort_keys=True)
 else:
     old = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
     old.update(result)
     json.dump(old, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
+if only: [print(k, v) for k, v in tally.why.items()]
 print('problems considered:', len(jobs)); print(dict(tally), dict(tally0))
 size = sum(os.path.getsize(os.path.join(DRY_OUT if dry else OUT, v['f'])) for v in result.values())
 print('crops written:', len(result), 'total', round(size / 1e6, 1), 'MB')
