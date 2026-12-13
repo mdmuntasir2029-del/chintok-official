@@ -58,3 +58,11 @@ BdMO_2023_Regional-RegionUnlabelled17_Junior_P02
 BdPhO_2023_Regional-Set1-OCR_B_P05
 BdPhO_2023_Regional-Set2-OCR_C_P03
 BdPhO_2023_Regional-Set3-OCR_D_P05
+# 2026-12-14: BdMO 2021 bilingual table rows. The left-out text is the next row's Bangla, which sits above that row's centred number, below this row's bottom rule (looked at on the full pages)
+BdMO_2021_Regional-OCR_Junior_P05
+BdMO_2021_Selection-OCR_HigherSecondary_P05
+BdMO_2021_Selection-OCR_HigherSecondary_P07
+BdMO_2021_Selection-OCR_Junior_P05
+BdMO_2021_Selection-OCR_Primary_P03
+BdMO_2021_Selection-OCR_Primary_P05
+BdMO_2021_Selection-OCR_Secondary_P05
