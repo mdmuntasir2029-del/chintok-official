@@ -195,8 +195,13 @@ def has_drawing(pg, H, top, end):
 def is_footer(l, H):
     """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
     if l[1] < H * 0.86: return False
-    if l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]): return True   # date and venue in an unreadable font, then the page number
-    return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'20[0-2][0-9]|২০[০-২][০-৯]', l[4]) and l[1] > H * 0.88)
+    # not footers (2026-12-14, BdMO 2006 divisional P09, whose last line was dropped as one):
+    # a line of separate small digits ("2 2 2") is a row of superscripts extracted on their own, not a page number;
+    # a line holding six digits in a row ("200520042003 - ...") is a number, not a date
+    if re.fullmatch(r'\s*([0-9০-৯]\s+){2,}[0-9০-৯]\s*', l[4]): return False
+    if l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]) and not re.search(r'[0-9]{6}', l[4]): return True   # date and venue in an unreadable font, then the page number
+    # a year must stand alone: "200520042003" holds "2005"
+    return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'(?<![0-9০-৯])(20[0-2][0-9]|২০[০-২][০-৯])(?![0-9০-৯])', l[4]) and l[1] > H * 0.88)
 
 head_cache = {}
 def top_repeats(pdf):
@@ -353,15 +358,16 @@ ROWNO = re.compile(r'^\s*([\u09e6-\u09ef]{1,2})(?:\s|[.)\u0964]|$)')   # a table
 BNCH = re.compile('(?:[ঀ-৿][^ঀ-৿]{0,2}){3}')   # Unicode Bangla text (some files put marks between letters)
 SOLN = re.compile(r'\(Ans\)|\((?:EASY|MEDIUM|HARD)\s*[,)]')
 ans_cache = {}
-def has_answers(pdf):
-    """Does any page of this file print an answer ("Ans: C")? Then none of its problems gets a picture."""
+def has_answers(pdf, page=None):
+    """Does this page print an answer ("Ans: C", a marking key)? Then none of its problems gets a picture.
+    Checked per page since 2026-12-14 (handover plan, step 2): the BdPhO 2021-23 files print "Ans:" under some
+    problems only, so their pages without any answer are eligible again. page=None asks about the whole file."""
     if pdf not in ans_cache:
-        ans_cache[pdf] = False
-        d = doc(pdf)
+        d = doc(pdf); ans_cache[pdf] = set()
         for i in range(len(d)):
             tp = d[i].get_textpage(); t = tp.get_text_range(); tp.close()
-            if any(ANS.search(ln) or SOLN.search(ln) for ln in t.splitlines()): ans_cache[pdf] = True; break
-    return ans_cache[pdf]
+            if any(ANS.search(ln) or SOLN.search(ln) for ln in t.splitlines()): ans_cache[pdf].add(i + 1)
+    return bool(ans_cache[pdf]) if page is None else page in ans_cache[pdf]
 
 def coloured_text(page, H, top, end):
     """Number of clearly coloured characters inside the cut: how these files mark the right option."""
@@ -550,6 +556,9 @@ class Tally(Counter):
         if self.cur is not None and key != 'cropped': self.why[self.cur] = [key, dict(self.ctx)]
         super().__setitem__(key, val)
 result, tally = {}, Tally()
+# crops kept for review (see `soft` below): build/review/candidates/, listed in build/review/candidates.json
+CAND_OUT = os.path.join(DRY_OUT if dry else os.path.join(HERE, 'review'), 'candidates'); os.makedirs(CAND_OUT, exist_ok=True)
+candidates = {}
 # how many problems' archive texts carry each phrase: a paper's instructions box copied into the archive text
 # ("... have to be written on the specified ...") is in 25 to 87 of them, generic openers in 28-31; a problem reused
 # across regional papers is in at most 19 (2026-12-06). Phrases in 25 or more identify no problem.
@@ -558,7 +567,8 @@ common_ph = _Counter(p for t in texts.values() for p in set(phrases(t)))
 for pid, pdf, page, no in jobs:
     tally.cur = pid; tally.ctx = {'pdf': os.path.relpath(pdf, ROOT), 'page': page, 'no': no}
     lines, (W, H) = lines_of(pdf, page)
-    if has_answers(pdf): tally['file prints answers'] += 1; continue
+    if has_answers(pdf, page): tally['file prints answers'] += 1; continue
+    soft = None    # a judgement-style rejection: the crop is still finished and kept for a person to review (see below)
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
@@ -719,17 +729,21 @@ for pid, pdf, page, no in jobs:
         if _top_ink:
             floor_y = (max(prev) + 0.5) if prev else 0
             cand = [y for y in blank_rows(_t, rules=True) if (max(0, top - 12) + y / SCALE) >= floor_y]
-            if not cand: tally['ink at top edge (no blank row above)'] += 1; continue
-            top = max(0, top - 12) + max(cand) / SCALE
-            tally.ctx['top2'] = round(top, 1)
-    if not 18 <= end - top <= 700: tally['implausible size'] += 1; continue
+            if not cand: soft = 'ink at top edge (no blank row above)'
+            else:
+                top = max(0, top - 12) + max(cand) / SCALE
+                tally.ctx['top2'] = round(top, 1)
+    # a size outside 18-700 pt is suspicious, not impossible: a person may judge it (a whole-page problem is 700-800 pt)
+    if not 18 <= end - top <= 700:
+        if 8 <= end - top <= 820: soft = soft or 'implausible size'
+        else: tally[soft or 'implausible size'] += 1; continue
     # a merged line (taller than 40 pt) reports a bottom far below its text: it counts if it starts inside
     inside = letters(' '.join(l[4] for l in lines if l[1] >= top - 1 and (l[3] <= end + 1 or (l[3] - l[1] > 40 and l[1] <= end - 4))))
     if cont:   # a joined problem's next-page part holds its own text too (often the English half)
         inside += letters(' '.join(l[4] for l in cont['body']))
     # phrases shared by many problems (a paper's instructions box copied into the archive text) identify none of them
     ph = [p for p in phrases(texts.get(pid, '')) if common_ph[p] < 25]
-    if ph and not any(p in inside for p in ph): tally['own text not inside'] += 1; continue
+    if ph and not any(p in inside for p in ph): tally[soft or 'own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
     img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
     if nxt:
@@ -741,13 +755,13 @@ for pid, pdf, page, no in jobs:
         if _ruled_end is not None and (_ruled_end - top) * SCALE < gh:
             # a table row: its bottom border is the next row's rule (text can run right down to it, leaving no blank row)
             blank = [int((_ruled_end - top) * SCALE)]
-        if not blank: tally['no blank row to cut along'] += 1; continue
+        if not blank: tally[soft or 'no blank row to cut along'] += 1; continue
         # prefer a row with no ink at all beside the table's rules: the tip of the next number ("9") must not show
         strict = blank_rows(g, max(1, int((lo - top) * SCALE)), rules=True, limit=0) if _ruled_end is None else blank
         img = img.crop((0, 0, gw, min(strict or blank, key=lambda y: abs(y - (ny0 - top) * SCALE)) + 1))
     # trim blank space at the bottom (keeps figures, which are not text)
     ink = ImageOps.invert(img.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
-    if not ink: tally['blank'] += 1; continue
+    if not ink: tally[soft or 'blank'] += 1; continue
     img = img.crop((0, 0, img.width, min(img.height, ink[3] + 14)))
     # a footer's rule (one full-width line, far below the text) is not part of the problem
     _g = img.convert('L'); _w, _h = _g.size; _px = _g.tobytes()
@@ -789,15 +803,15 @@ for pid, pdf, page, no in jobs:
             # column holds nothing else - other text there may be a printed answer
             fx0, fy0 = min(f[0] for f in figs) - 3, min(f[1] for f in figs) - 3
             fx1, fy1 = max(f[2] for f in figs) + 3, max(f[3] for f in figs) + 3
-            if fx1 > cx1 + 4: tally['last column figure runs past the table'] += 1; continue
+            if fx1 > cx1 + 4: tally[soft or 'last column figure runs past the table'] += 1; continue
             other = [l for l in lines if l[0] >= cx0 - 2 and l[1] >= top - 1 and l[3] <= _pb + 1 and re.search(r'\w', l[4])
                      and not (l[0] >= fx0 and l[2] <= fx1 and l[1] >= fy0 and l[3] <= fy1)]
-            if other: tally['last column holds a figure and text'] += 1; continue
+            if other: tally[soft or 'last column holds a figure and text'] += 1; continue
             tally.ctx['kept_answer_column'] = True
         else:
             img = img.crop((0, 0, rx[-2], img.height))
     elif anscol_cache[pdf] is not None:
-        tally['answer column, rule not found'] += 1; continue
+        tally[soft or 'answer column, rule not found'] += 1; continue
     # the source marks the answer on some files (red or highlighted option, "Ans: C"): no picture for those
     sm = img.resize((max(1, img.width // 2), max(1, img.height // 2))); pxs = sm.tobytes()
     yellow = red = 0; _yx = []; _sw = sm.width
@@ -819,15 +833,20 @@ for pid, pdf, page, no in jobs:
             yellow = 0; tally.ctx['number_highlight'] = True
     _ct = coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE))
     _ans = bool(re.search(r'\bAns(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]\b', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
-    if _ct and not (yellow > 60 or red > 25 or _ans) and blue_stem_only(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE), lines):
+    # a file that prints answers on some pages also marks them in other ways (a small yellow highlight on one option,
+    # BdPhO 2022 Regional A P04; sample of 2026-12-14): there, any colour on a text line counts
+    _strict = has_answers(pdf)
+    if _strict and (yellow > 3 or red > 3): yellow = max(yellow, 61)   # counts as a marked answer below
+    if _ct and not _strict and not (yellow > 60 or red > 25 or _ans) and blue_stem_only(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE), lines):
         _ct = 0; tally.ctx['blue_stem'] = True   # blue numbers and maths in the question, not a marked option
     if _ct or yellow > 60 or red > 25 or _ans:
         tally.ctx.update(coloured_chars=_ct, yellow=yellow, red=red, ans_text=_ans)
-        tally['answer may be visible'] += 1; continue
+        tally[soft or 'answer may be visible'] += 1; continue
     h1 = img.height                      # this page's part, in pixels (the next page's part may be joined below)
     if cont:
         p2 = page + 1; nl2, W2, H2, body, fm = cont['nl'], cont['W2'], cont['H2'], cont['body'], cont['fm']
-        if anscol_cache[pdf] is not None: tally['continues on next page: answer column'] += 1; continue
+        if anscol_cache[pdf] is not None: tally[soft or 'continues on next page: answer column'] += 1; continue
+        if has_answers(pdf, p2): tally[soft or 'file prints answers'] += 1; continue
         b0 = body[0][1]
         if cont['rows2']: t2, e2 = cont['rows2']
         else:
@@ -837,16 +856,16 @@ for pid, pdf, page, no in jobs:
             stops += [l[1] for l in nl2 if l[1] > body[0][1] + 1 and (LEAD_SKIP.search(l[4]) or re.match(r'\s*Rough\s+Sheet\s*$', l[4], re.I))]
             e2 = min([H2 * 0.93] + stops + ([fm] if fm is not None else [])) - 1
         tally.ctx.update(p2=p2, top2=round(t2, 1), end2=round(e2, 1))
-        if not 10 <= e2 - t2 <= 700: tally['continuation: implausible size'] += 1; continue
-        if any(m[1] not in (no, None) and t2 - 1 <= m[0] <= e2 - 1 for m in markers(nl2, H2)): tally['continuation: another number inside'] += 1; continue
+        if not 10 <= e2 - t2 <= 700: tally[soft or 'continuation: implausible size'] += 1; continue
+        if any(m[1] not in (no, None) and t2 - 1 <= m[0] <= e2 - 1 for m in markers(nl2, H2)): tally[soft or 'continuation: another number inside'] += 1; continue
         img2 = doc(pdf)[p2 - 1].render(scale=SCALE, crop=(0, H2 - e2, 0, t2)).to_pil().convert('RGB')
         g2 = img2.convert('L').tobytes(); w2 = img2.width
         edge = lambda y: sum(1 for v in g2[y * w2:(y + 1) * w2] if v < 130)
-        if img2.height < 8: tally['continuation: blank'] += 1; continue
-        if not cont['rows2'] and edge(0) + edge(1) > 16: tally['continuation: ink at top edge'] += 1; continue
-        if not cont['rows2'] and edge(img2.height - 1) + edge(img2.height - 2) > 16: tally['continuation: ink at bottom edge'] += 1; continue
+        if img2.height < 8: tally[soft or 'continuation: blank'] += 1; continue
+        if not cont['rows2'] and edge(0) + edge(1) > 16: tally[soft or 'continuation: ink at top edge'] += 1; continue
+        if not cont['rows2'] and edge(img2.height - 1) + edge(img2.height - 2) > 16: tally[soft or 'continuation: ink at bottom edge'] += 1; continue
         ink2 = ImageOps.invert(img2.convert('L')).point(lambda v: 255 if v > 40 else 0).getbbox()
-        if not ink2: tally['continuation: blank'] += 1; continue
+        if not ink2: tally[soft or 'continuation: blank'] += 1; continue
         img2 = img2.crop((0, 0, img2.width, min(img2.height, ink2[3] + 14)))
         sm = img2.resize((max(1, img2.width // 2), max(1, img2.height // 2))); pxs = sm.tobytes(); yellow = red = 0
         for i in range(0, len(pxs), 3):
@@ -854,8 +873,8 @@ for pid, pdf, page, no in jobs:
             if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
             elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
         txt2 = ' '.join(l[4] for l in nl2 if l[1] >= t2 - 1 and l[3] <= e2 + 1)
-        if coloured_text(doc(pdf)[p2 - 1], H2, t2, e2) or yellow > 60 or red > 25 or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', txt2): tally['answer may be visible'] += 1; continue
-        if MARKUP.search(txt2): tally['forum markup inside'] += 1; continue
+        if coloured_text(doc(pdf)[p2 - 1], H2, t2, e2) or yellow > (3 if _strict else 60) or red > (3 if _strict else 25) or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', txt2): tally[soft or 'answer may be visible'] += 1; continue
+        if MARKUP.search(txt2): tally[soft or 'forum markup inside'] += 1; continue
         # join: the next page's part under this one, with a faint line where the page turns
         gap = int(10 * SCALE); jw = max(img.width, img2.width)
         joined = Image.new('RGB', (jw, img.height + gap + img2.height), 'white')
@@ -871,11 +890,11 @@ for pid, pdf, page, no in jobs:
     # checks (2026-12-06: 65 published pictures were cut this way)
     # a cut lying on a table row's bottom rule is the row's end: descenders and rule stubs just above it are not a cut
     if cut_at_bottom(img.crop((0, 0, img.width, h1))) and rule_above(doc(pdf)[page - 1], H, top + h1 / SCALE + 3, reach=4) is None:
-        tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1)); tally['ink at bottom edge'] += 1; continue
+        tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1)); soft = soft or 'ink at bottom edge'
     # completeness: nothing cut at the top, and every text line of this problem is inside the picture
     gg = img.convert('L')
     _rc = rule_cols(gg.crop((0, 0, gg.width, min(24, gg.height))))     # a table's vertical rules may run through the top
-    if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: tally['ink at top edge (after cut)'] += 1; continue
+    if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: soft = soft or 'ink at top edge (after cut)'
     limit_y = (ny0 if nxt else (end if trow else H)) if _merged_pg else (nxt[0][0] if nxt else (end if trow else H))
     if _ruled_end is not None: limit_y = min(limit_y, _ruled_end)   # nothing below the next row's rule is this problem's
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
@@ -883,22 +902,22 @@ for pid, pdf, page, no in jobs:
         # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
         # the last problem on a page: its letters end above the footer (school name, date), which is not its text
         _lim = limit_y if nxt else min([limit_y] + [l[1] for l in lines if is_footer(l, H) and l[1] > start])
-        if letters_below(doc(pdf)[page - 1], H, start, _lim, top + h1 / SCALE): tally['own line cut off'] += 1; continue
+        if letters_below(doc(pdf)[page - 1], H, start, _lim, top + h1 / SCALE): soft = soft or 'own line cut off'
     elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4:
         _lo = max(mine_lines, key=lambda l: l[3])
         tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1), lost_line=[round(_lo[1], 1), round(_lo[3], 1), _lo[4][:60]], limit=round(limit_y, 1))
-        tally['own line cut off'] += 1; continue
+        soft = soft or 'own line cut off'
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
-    if figure_needed(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): tally['figure mentioned, none inside'] += 1; continue
+    if figure_needed(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): soft = soft or 'figure mentioned, none inside'
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
     # and a picture that ends at the page foot must not stop mid-sentence (a table row carried onto the next page)
     pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + h1 / SCALE + 1), key=lambda l: l[1])
     rest = [l[4].strip() for l in pic[1:] if l[1] > own + 2]
-    if any(HEAD.search(t) for t in rest): tally['section heading inside'] += 1; continue
-    if any(MARKUP.search(l[4]) for l in pic): tally['forum markup inside'] += 1; continue
-    if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
+    if any(HEAD.search(t) for t in rest): tally[soft or 'section heading inside'] += 1; continue
+    if any(MARKUP.search(l[4]) for l in pic): tally[soft or 'forum markup inside'] += 1; continue
+    if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
     # a bare margin number before a capitalised word ("4 The distance ...", scanned BdPhO 2023 papers) is the next problem
-    if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally['next row number inside'] += 1; continue
+    if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
     _bot = top + h1 / SCALE
     if _merged_pg:
@@ -906,26 +925,47 @@ for pid, pdf, page, no in jobs:
         def _ny(l):
             if l[3] - l[1] <= 40: return l[1]
             g = number_glyph_top(doc(pdf)[page - 1], H, l); return g[0] - 4 if g else l[1]
-        if any(m[1] not in (no, None) and top - 1 <= _ny(lines[m[2]]) <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and _ny(l) < own - 2 for l in pic): tally['another number inside'] += 1; continue
-    elif any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally['another number inside'] += 1; continue
+        if any(m[1] not in (no, None) and top - 1 <= _ny(lines[m[2]]) <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and _ny(l) < own - 2 for l in pic): tally[soft or 'another number inside'] += 1; continue
+    elif any(m[1] not in (no, None) and top - 1 <= m[0] <= _bot - 2 for m in ms) or any((m := ROWNO.match(l[4].strip())) and int(m.group(1).translate(BN)) != no and l[1] < own - 2 for l in pic): tally[soft or 'another number inside'] += 1; continue
     # a problem found by its words: no other unreadable number may sit inside its picture
-    if tally.ctx.get('by_words') and any(m[1] is None and m[0] > own + 2 and m[0] <= _bot - 2 for m in ms): tally['another number inside'] += 1; continue
+    if tally.ctx.get('by_words') and any(m[1] is None and m[0] > own + 2 and m[0] <= _bot - 2 for m in ms): tally[soft or 'another number inside'] += 1; continue
     if not nxt and not cont and pic and re.search(r':\s*$', pic[-1][4]):
-        tally['ends mid-sentence'] += 1; continue   # "The scores are:" - what follows is on the next page
+        soft = soft or 'ends mid-sentence'   # "The scores are:" - what follows is on the next page
     if not nxt and not cont:
         # only near the page foot, where a carried-over row is cut; option lines ("(A) ... (E) ...") have no full stop by design
         last_t = pic[-1][4].strip() if pic else ''
-        if pic and pic[-1][3] > H * 0.85 and not re.match(r'\(?[A-Ea-e]\)', last_t) and len(re.findall(r'[A-Za-z]{2,}', last_t)) >= 6 and not re.search(r'[.?!:;)\]]\s*$', last_t): tally['ends mid-sentence'] += 1; continue
+        if pic and pic[-1][3] > H * 0.85 and not re.match(r'\(?[A-Ea-e]\)', last_t) and len(re.findall(r'[A-Za-z]{2,}', last_t)) >= 6 and not re.search(r'[.?!:;)\]]\s*$', last_t): soft = soft or 'ends mid-sentence'
+    # in a file that prints answers, only a problem that ends at the next one's number is cut unattended: one that runs
+    # to the page foot or over a page took in the next, unnumbered problem (BdPhO 2018 Set 6 B P09, "Tuning a Harp")
+    if _strict and (not nxt or cont): soft = soft or 'last on its page, in a file that prints answers'
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
+    _box = [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)]
+    if soft:
+        # handover plan, step 1 (2026-12-14): a crop stopped only by a judgement-style check (edge ink, size, a figure
+        # mentioned, mid-sentence end, a line cut off) passed every hard rule above (answers, other numbers, headings).
+        # It is kept for a person to accept or reject in review_tool.py; it is not published by this script.
+        img.save(os.path.join(CAND_OUT, name), 'WEBP', quality=72, method=6)
+        candidates[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': _box, 'pdf': pdf, 'last': 0 if nxt else 1,
+                           'why': soft, 'text': (texts.get(pid) or '')[:900]}
+        if cont: candidates[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
+        tally[soft] += 1; continue
     if dry: img.save(os.path.join(DRY_OUT, name), 'WEBP', quality=72, method=6)
     else: img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
-    result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)], 'pdf': pdf, 'last': 0 if nxt else 1}
+    result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': _box, 'pdf': pdf, 'last': 0 if nxt else 1}
     if cont: result[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
     tally['cropped'] += 1
     if only: print(pid, 'cut', result[pid]['box'], tally.ctx)
 
 for d in docs.values(): d.close()
 json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)   # why each problem got no picture
+# the review queue: this run's candidates replace the old ones for every problem this run looked at
+_cj = os.path.join(os.path.dirname(CAND_OUT), 'candidates.json')
+_cq = json.load(open(_cj, encoding='utf-8')) if os.path.exists(_cj) else {}
+for pid, *_ in jobs: _cq.pop(pid, None)
+_cq.update(candidates)
+_cq = {k: v for k, v in _cq.items() if k not in result and k not in rejected}
+json.dump(_cq, open(_cj, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
+print('kept for review:', len(candidates), '(queue now', len(_cq), ')')
 if dry:
     json.dump(result, open(os.path.join(DRY_OUT, 'dry_crops.json'), 'w'), indent=0, sort_keys=True)
 else:

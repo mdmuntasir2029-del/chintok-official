@@ -27,6 +27,7 @@ python crop_problems.py new
 python audit_crops.py
 python audit_foreign.py
 python audit_gaps.py
+python apply_reviews.py           # lists the reviewers' decisions; --yes applies them (owner's call)
 python build_data.py --with-papers
 python verify_papers.py
 python check_site.py
@@ -37,6 +38,7 @@ Look only at what the audits flag, plus a small random sample.
 - **How to look:** judge each cut as a box on its full page, never the picture alone.
 - **Faulty pictures:** add them to `build/crops_rejected.txt` (id, tab, reason), delete their file and their `crops.json` entry, then rebuild.
 - **A new kind of defect:** add a rule for it to `crop_problems.py`, so the next run catches it unattended.
+- **Held-back crops:** `crop_problems.py` keeps crops stopped only by a judgement-style check in `build/review/candidates/` for a person to accept or reject in `review_tool.py`. Never accept them yourself: the person decides. Check a sample of a new queue for hard-rule faults (an answer, another problem) and fix the rule if any slipped in.
 
 ### 2. Tag check
 
