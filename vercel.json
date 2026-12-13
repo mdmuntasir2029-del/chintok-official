@@ -8,7 +8,8 @@
   ],
   "functions": {
     "api/admin.js": { "includeFiles": "api/_data/**", "maxDuration": 15 },
-    "api/content.js": { "maxDuration": 10 }
+    "api/content.js": { "maxDuration": 10 },
+    "api/report.js": { "maxDuration": 10 }
   },
   "headers": [
     {

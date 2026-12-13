@@ -59,7 +59,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Picture reports', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -79,7 +79,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -467,6 +467,38 @@
       }).catch(fail);
     };
     $('#amore').addEventListener('click', load); load();
+  }
+
+  /* ------------------------------------------------------------ visitors' picture reports */
+  var KIND = { cut_off: 'Cut off or text missing', wrong_problem: 'Wrong problem', shows_answer: 'Shows the answer', hard_to_read: 'Hard to read', other: 'Something else' };
+  var RSTATUS = { 'new': 'New', fixed: 'Fixed', not_a_fault: 'Not a fault' };
+  function viewReports() {
+    view.innerHTML = '<h1>Picture reports</h1><p class="lede">Visitors\' reports that a problem\'s picture is wrong. Check the picture against the paper; when it is faulty, add its id to build/crops_rejected.txt (or recut it) on the next run, then mark the report Fixed.</p>' +
+      '<div class="actions" id="rtabs" style="margin-bottom:12px">' + Object.keys(RSTATUS).map(function (k) { return '<button class="btn ghost sm" type="button" data-st="' + k + '">' + RSTATUS[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Picture</th><th>What is wrong</th><th>Mark as</th></tr></thead><tbody id="rrows"></tbody></table>' +
+      '<p class="muted small" id="rnone" hidden>No reports here.</p><div class="actions" style="margin-top:14px"><button class="btn ghost sm" type="button" id="rmore">Show older</button></div></div>';
+    var st = 'new', last = null;
+    var load = function (reset) {
+      if (reset) { last = null; $('#rrows').innerHTML = ''; }
+      $$('#rtabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.st === st)); });
+      api('GET', 'reports?status=' + st + (last ? '&before=' + last : '')).then(function (r) {
+        $('#rrows').insertAdjacentHTML('beforeend', r.rows.map(function (x) {
+          var id = x.picture.replace(/\.webp$/, '');
+          var marks = Object.keys(RSTATUS).filter(function (k) { return k !== x.status; }).map(function (k) { return '<button class="btn ghost sm" type="button" data-id="' + x.id + '" data-to="' + k + '">' + RSTATUS[k] + '</button>'; }).join(' ');
+          return '<tr><td>' + esc(when(x.created_at)) + '</td><td><a href="../crops/' + encodeURIComponent(x.picture) + '" target="_blank" rel="noopener">' + esc(id) + '</a></td><td>' + esc(KIND[x.kind] || x.kind) + (x.note ? '<div class="muted small">' + esc(x.note) + '</div>' : '') + '</td><td>' + marks + '</td></tr>';
+        }).join(''));
+        if (r.rows.length) last = r.rows[r.rows.length - 1].id;
+        $('#rmore').hidden = r.rows.length < 50;
+        $('#rnone').hidden = !!$('#rrows').children.length;
+      }).catch(fail);
+    };
+    $('#rtabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-st]'); if (!b) return; st = b.dataset.st; load(true); });
+    $('#rrows').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-to]'); if (!b) return;
+      busy(b, true);
+      api('POST', 'reports/status', { id: Number(b.dataset.id), status: b.dataset.to }).then(function () { b.closest('tr').remove(); toast('Marked ' + RSTATUS[b.dataset.to].toLowerCase() + '.'); $('#rnone').hidden = !!$('#rrows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
+    });
+    $('#rmore').addEventListener('click', function () { load(false); }); load(true);
   }
 
   /* ------------------------------------------------------------ account */

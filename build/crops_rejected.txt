@@ -72,3 +72,6 @@ BdPhO_2024_Regional-Set1_B_P02	ends with a strip of the next answer box
 BdPhO_2025_Regional-Set4_D_P17	labels "2R 2R" of the next problem's figure inside
 BdMO_2024_Regional-Chattogram_Primary_P04	labels at the foot of the triangle cut off at the bottom edge
 BdMO_2024_Regional-Faridpur_Primary_P04	labels at the foot of the triangle cut off at the bottom edge
+BdMO_2023_Regional-RegionUnlabelled02_Junior_P07	English half left out (it lies outside the table row the cut took) (300-picture review, 2026-12-13)
+BdMO_2023_Regional-RegionUnlabelled03_Junior_P07	English half left out (it lies outside the table row the cut took) (300-picture review, 2026-12-13)
+BdPhO_2021_National_A_P05	continues on the next page; the picture stops mid-sentence at the page foot (300-picture review, 2026-12-13)

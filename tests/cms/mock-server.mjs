@@ -43,12 +43,15 @@ const api = {
   'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
   'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
   'GET staff/extras': () => extras,
+  'GET reports': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, picture: 'BdMO_2023_Regional-RegionUnlabelled01_Primary_P02.webp', kind: 'cut_off', note: 'The English part stops after "Beautiful".', status: 'new', created_at: now }, { id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', kind: 'shows_answer', note: null, status: 'new', created_at: now }] : [] }),
 };
 
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const json = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (u.pathname === '/api/content') return json(200, content);
+  // a visitor's picture report: /?report=off answers as the live site does while no database is connected
+  if (u.pathname === '/api/report') return req.headers.referer && /report=off/.test(req.headers.referer) ? json(503, { error: 'Reporting is not switched on yet.' }) : json(200, { ok: true });
   if (u.pathname.startsWith('/api/admin/')) {
     const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
     return fn ? json(200, fn(u.searchParams)) : json(200, { ok: true });

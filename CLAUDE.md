@@ -26,6 +26,7 @@ From `build/`, run:
 python crop_problems.py new
 python audit_crops.py
 python audit_foreign.py
+python audit_gaps.py
 python build_data.py --with-papers
 python verify_papers.py
 python check_site.py

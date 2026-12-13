@@ -750,6 +750,10 @@ function renderProblemsNow() {
 }
 $('#prob-sumclear').addEventListener('click', () => { Object.assign(QS, QS_CLEAR); QS.limit = 48; syncProbHash(); renderProblems(); });
 $('#prob-list').addEventListener('click', e => {
+  const rb = e.target.closest('.repbtn');
+  if (rb) { toggleReport(rb); return; }
+  const rc = e.target.closest('.repcancel');
+  if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); toggleReport(b); b.focus(); return; }
   const d = e.target.closest('.donebtn');
   if (d) {
     // changes in place: the card stays where it is even when a done filter is on, until the list is next drawn
@@ -765,6 +769,41 @@ $('#prob-list').addEventListener('click', e => {
   const fig = b.closest('.pic'), open = fig.classList.toggle('open');
   b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Show less' : 'Show all';
   if (!open) fig.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+});
+/* "Report a wrong picture": a short form opens in the card and goes to /api/report (stored for staff to check) */
+const REPORT_KINDS = [['cut_off', 'Part of the problem is cut off or missing'], ['wrong_problem', 'It shows a different problem'],
+  ['shows_answer', 'It shows the answer'], ['hard_to_read', 'It is hard to read'], ['other', 'Something else']];
+const ONLINE = /^https?:$/.test(location.protocol);
+let repSeq = 0;
+function toggleReport(b) {
+  const card = b.closest('.pcard'), open = card.querySelector('.repform');
+  if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+  const n = ++repSeq;
+  card.insertAdjacentHTML('beforeend', '<form class="repform" novalidate><fieldset><legend>What is wrong with this picture?</legend>' +
+    REPORT_KINDS.map(([v, l], i) => '<label><input type="radio" name="kind' + n + '" value="' + v + '"' + (i ? '' : ' required') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
+    '<label class="repnote"><span>Anything else we should know? <span class="muted">(optional)</span></span><textarea maxlength="500" rows="2"></textarea></label>' +
+    '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+    '<div class="repacts"><button type="submit" class="btn sm pressable">Send report</button><button type="button" class="btn ghost sm repcancel">Cancel</button></div>' +
+    '<p class="repmsg" role="status" aria-live="polite"></p></form>');
+  b.setAttribute('aria-expanded', 'true');
+  card.querySelector('.repform input[type=radio]').focus();
+}
+$('#prob-list').addEventListener('submit', e => {
+  const f = e.target.closest('.repform'); if (!f) return;
+  e.preventDefault();
+  const msg = f.querySelector('.repmsg'), btn = f.querySelector('button[type=submit]'), pick = f.querySelector('input[type=radio]:checked');
+  if (!pick) { msg.textContent = 'Please choose what is wrong.'; return; }
+  btn.disabled = true; msg.textContent = 'Sending...';
+  fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    picture: f.closest('.pcard').querySelector('.repbtn').dataset.pic, kind: pick.value,
+    note: f.querySelector('textarea').value, website: f.querySelector('.hp').value }) })
+    .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, j })))
+    .then(({ ok, status, j }) => {
+      if (ok) { f.innerHTML = '<p class="repmsg done" role="status">Thank you. The report was sent, and the picture will be checked against the paper.</p>'; return; }
+      btn.disabled = false;
+      msg.textContent = status === 503 ? 'Reporting is not switched on yet. Please try again another day.' : (j.error || 'The report could not be sent. Please try again later.');
+    })
+    .catch(() => { btn.disabled = false; msg.textContent = 'The report could not be sent (no connection?). Please try again later.'; });
 });
 /* the problem as printed, cut from the original paper; tall ones fold, and expand in place */
 function pictureOf(r) {
@@ -807,7 +846,9 @@ function probCard(r) {
     '<div class="tags">' + tags + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    doneButton(r.key, done, r.num) + '</div></li>';
+    doneButton(r.key, done, r.num) + '</div>' +
+    // a visitor can tell us the picture is wrong (only on the web: a copy opened from disk has no server to send to)
+    (r.pic && ONLINE ? '<button type="button" class="repbtn" data-pic="' + esc(r.pic[0]) + '" aria-expanded="false">Report a wrong picture<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</li>';
 }
 
 /* ============================================================ TOPIC CHARTS */

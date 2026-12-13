@@ -333,6 +333,25 @@ const routes = {
     send(res, 200, { rows: data });
   },
 
+  /* ---------------------------------------------------------------- visitors' reports of wrong pictures */
+  'GET reports': async (req, res) => {
+    const s = await requireSession(req, res);
+    const status = ['new', 'fixed', 'not_a_fault'].includes(req.query.status) ? req.query.status : 'new';
+    let q = s.db.from('picture_reports').select('id, picture, kind, note, status, created_at, handled_at').eq('status', status).order('id', { ascending: false }).limit(50);
+    if (req.query.before) q = q.lt('id', V.int(req.query.before, 'before', { min: 1 }));
+    const { data, error } = await q;
+    if (error) throw dbError(error);
+    send(res, 200, { rows: data });
+  },
+  'POST reports/status': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    if (!['new', 'fixed', 'not_a_fault'].includes(b.status)) throw new HttpError(400, 'Unknown status.');
+    const { data, error } = await s.db.from('picture_reports').update({ status: b.status }).eq('id', V.int(b.id, 'id', { min: 1 })).select('id, status').single();
+    if (error) throw dbError(error);
+    send(res, 200, { report: data });
+  },
+
   /* ---------------------------------------------------------------- notes for staff viewing the public site */
   'GET staff/extras': async (req, res) => {
     const s = await requireSession(req, res);
