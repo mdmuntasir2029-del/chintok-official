@@ -68,21 +68,34 @@ existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(o
 cat_of = {}
 rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
 cand_rows = []
+pos_ids = set()      # problems numbered by position ("posN") in the archive
 for o in ['BdMO', 'BdPhO']:
     for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
         _pdf = f'{ROOT}/{o}/{r["source_file"]}'
         siblings.setdefault(_pdf, []).append(r['problem_id'])
         _pg = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
-        rows_by_file.setdefault(_pdf, []).append([r['problem_id'], int(r['problem_no']) if r['problem_no'].isdigit() else None, _pg])
+        # "posN" (since 2026-12-14): the archive numbered these problems by their position in the file, not by the printed
+        # number. When a file's positions run 1..n, position N is taken as printed number N, but only for problems whose
+        # own words then confirm the cut (see `pos_ids` below)
+        _no = r['problem_no']
+        if re.fullmatch(r'pos\d{1,2}', _no) and r['text_status'] != 'unreadable': _no = _no[3:]; pos_ids.add(r['problem_id'])
+        rows_by_file.setdefault(_pdf, []).append([r['problem_id'], int(_no) if _no.isdigit() else None, _pg])
         cat_of[r['problem_id']] = r['category']
-        if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
+        if r['text_status'] == 'unreadable' or not _no.isdigit(): continue
         if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): tally0['answers in file'] += 1; continue
         if scope == 'national' and not r['round'].startswith('National'): continue
         if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: continue   # forum transcriptions show raw markup
         if scope == 'new' and r['problem_id'] in existing: continue
         if r['problem_id'] in rejected: tally0['rejected by a person'] += 1; continue
-        cand_rows.append((r['problem_id'], _pdf, _pg, int(r['problem_no'])))
+        cand_rows.append((r['problem_id'], _pdf, _pg, int(_no)))
 
+# position numbers count only in files whose positions run 1, 2, 3 ... in the archive's order with none missing
+_posbad = {f for f, rs in rows_by_file.items() if any(x[0] in pos_ids for x in rs)
+           and [x[1] for x in rs if x[0] in pos_ids] != list(range(1, 1 + sum(1 for x in rs if x[0] in pos_ids)))}
+cand_rows = [c for c in cand_rows if not (c[0] in pos_ids and c[1] in _posbad)]
+for f in _posbad:
+    for x in rows_by_file[f]:
+        if x[0] in pos_ids: x[1] = None
 
 docs, lines_cache = {}, {}
 def doc(pdf):
@@ -573,7 +586,33 @@ for pid, pdf, page, no in jobs:
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
     trow = None; cont = None; ruled_top = False; _merged_pg = False; _ruled_end = None
-    if not mine:
+    # bilingual table rows (BdMO 2021; 2015 regionals' first row under a Bangla heading): the Bangla version sits above
+    # the number's line. In a ruled table the problem is then the one row that holds its number (added 2026-12-14)
+    _bvrow = None
+    if mine and lines[mine[0][2]][3] - lines[mine[0][2]][1] <= 40:
+        _ol0 = lines[mine[0][2]]; _own0 = mine[0][0]
+        _abv0 = [l for l in lines if l[3] <= _own0 + 1 and l[1] < _own0 - 2 and _own0 - l[3] < 14]
+        if _abv0 and not BNCH.search(_ol0[4]) and BNCH.search(max(_abv0, key=lambda l: l[3])[4]) and not any(m[0] < _own0 - 2 and m[0] >= max(_abv0, key=lambda l: l[3])[1] - 1 for m in ms):
+            tb = table_rows(pdf, page)
+            _rr = [k for k, r in enumerate(tb['rows']) if r[0] - 1 <= _ol0[1] and _ol0[3] <= r[1] + 1] if tb else []
+            _why = None
+            if len(_rr) != 1: _why = 'Bangla version above the number'
+            else:
+                k = _rr[0]; r = tb['rows'][k]; c0, c1 = tb['numcol']
+                _rt = letters(' '.join(l[4] for l in lines if l[1] >= r[0] - 1 and l[3] <= r[1] + 1))
+                _oth = {q for s in siblings.get(pdf, []) if s != pid for q in phrases(texts.get(s, ''))} - set(phrases(texts.get(pid, '')))
+                if not tb['numbered'][k] or not (c0 - 2 <= _ol0[0] <= c1): _why = 'Bangla version above the number'
+                elif any(m is not mine[0] and r[0] - 1 <= m[0] <= r[1] for m in ms): _why = 'another number inside'
+                elif any(q in _rt for q in _oth): _why = 'table row: another problem inside'
+                elif k == len(tb['rows']) - 1:
+                    tn = table_rows(pdf, page + 1)
+                    if tn and tn['rows'] and not tn['numbered'][0]: _why = 'continues on next page'
+            if _why: tally[_why] += 1; continue
+            _bvrow = r
+    if _bvrow:
+        trow = _bvrow; top = start = own = _bvrow[0] - 1.0; end = _bvrow[1] + 1.0; nxt = []
+        tally.ctx.update(start=round(start, 1), top=round(top, 1), end=round(end, 1), table_row=True, bangla_row=True)
+    elif not mine:
         # numbers not readable as text, outside tables: the unreadable number whose text holds this problem's own English
         # words, and no other problem's, is its number
         _ph = phrases(texts.get(pid, '')); _unk = [m for m in ms if m[1] is None]
@@ -584,7 +623,8 @@ for pid, pdf, page, no in jobs:
             _oth = {q for s_ in siblings.get(pdf, []) if s_ != pid for q in phrases(texts.get(s_, ''))} - set(_ph)
             _hit = [m for m in _unk if any(q in _seg(m) for q in _ph)]
             if len(_hit) == 1 and not any(q in _seg(_hit[0]) for q in _oth): mine = _hit; tally.ctx['by_words'] = True
-    if not mine:
+    if _bvrow: pass      # its row is already set above
+    elif not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
         tb = table_rows(pdf, page); ph0 = phrases(texts.get(pid, ''))
         if not tb: tally['number not found on page'] += 1; continue
@@ -743,6 +783,8 @@ for pid, pdf, page, no in jobs:
         inside += letters(' '.join(l[4] for l in cont['body']))
     # phrases shared by many problems (a paper's instructions box copied into the archive text) identify none of them
     ph = [p for p in phrases(texts.get(pid, '')) if common_ph[p] < 25]
+    # a position number is only a guess at the printed number: the problem's own words must confirm it
+    if pid in pos_ids and not ph: tally[soft or 'position number: no words to confirm it'] += 1; continue
     if ph and not any(p in inside for p in ph): tally[soft or 'own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
     img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
