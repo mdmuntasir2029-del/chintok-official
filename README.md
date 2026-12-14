@@ -175,7 +175,6 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 **What the site does not do:**
 - **Problem text:** it shows no machine-extracted problem text. Even after strict filtering, roughly a quarter of the extracted texts had wrong or missing maths (flattened powers, lost fractions, neighbouring problems slipping in), and old-font Bangla is often garbled. Problems are shown as pictures cut from the original paper where that can be done safely, and always link to the paper at the right page.
 - **Class ranges:** it states them only where the archive does (all four BdMO categories, and BdPhO Category C).
-- **Contact address:** the About page has a clearly marked placeholder. Fill it in before publishing.
 
 **Paper links:** every "Open" link opens the PDF itself from `site/papers/`, at the problem's page where known, and each paper row also links to where it was first published. Without `site/papers/`, links fall back to the original source (on Google Drive that's a viewer page, not the PDF). The organisers allowed the copies to be published (2026-12-05). To keep them off Vercel anyway, add `site/papers` to `.vercelignore`.
 
@@ -430,13 +429,47 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 
 ## 15. Open items
 
-- **Contact address:** fill in the placeholder on the About page.
 - **Tag check:** review packet 01's disagreements (`tag_checks/01/review.html`), and tag packets 02 and 03.
 - **API tagging script:** decide whether to use it.
 - **Crops:** problems in scanned papers, and those that run across pages, have no picture yet.
 - **Review queue:** everything waiting for a person is in `review_tool.py`: 10 crops held for the owner ("Held for the owner"; a reviewer accepted them, the owner decides with `apply_reviews.py --yes --held`, and the 2 showing an answer stay unpublished), 2 re-cuts of rejected problems, and new held-back crops; then `apply_reviews.py --yes`. The rejected problems can be looked at there too ("Rejected").
 - **A missed defect:** BdMO 2006 National Secondary P10 held the first line of P11, a formula printed above P11's number line. The cutter has no rule for a next problem's line that starts above its number; a person found it. Worth a rule before the next cutting change.
-- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3. Picture reports start working as soon as it is connected and `0002_picture_reports.sql` has run.
+- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3. Picture reports start working as soon as it is connected and `0002_picture_reports.sql` has run. The full list is below.
+
+### Once the admin panel is set up (2026-12-15)
+
+**Connect it** (the one-time setup in section 16):
+1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`.
+2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
+3. Add the owner as a user and make them Super Admin.
+4. Set the three `SUPABASE_*` variables in Vercel (Production and Preview), **and `REPORT_SALT`** (any long random text). Without it, `api/report.js` salts the hashed sender addresses with the Supabase URL, which is not secret. Redeploy.
+5. Sign in at `/admin/`, set up the authenticator app, and invite the other staff.
+
+**Check that it works:**
+6. A test "Report a wrong picture" from the live site is saved (not "not switched on yet") and shows under Picture reports.
+7. Signed-in staff see the "Admin only" notes on problem cards; a private window does not.
+8. A small settings change, such as the title, is live within about 5 seconds.
+
+**Change on the site:**
+9. **Header menu:** a header menu set in the admin panel replaces the header's About and FAQ links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The page menu in the margin square is not affected.
+10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
+11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
+12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (3 of 12 functions used).
+13. **Picture reports into `review_tool.py`:** each report shown on its page as its own queue, with the decisions going through `apply_reviews.py` (a recut, or a line in `crops_rejected.txt`). This follows the rule that anything a person rechecks goes through the tool.
+14. **Reporting wrong topic tags:** visitors should be able to say a problem's topics are wrong. Recommended: fold it into the current report button rather than adding a second one. Rename the button "Report a mistake", and add the choice "The topics are wrong", with the problem's current tags shown and an optional "what it should be" topic list. This needs:
+    - a new kind, `wrong_topic`, in the `kind` check in `0002_picture_reports.sql` (a new migration) and in `KINDS` in `api/report.js`;
+    - reports keyed by problem as well as by picture, because today a report needs a picture file, and problems without a picture show no button;
+    - the button on every tagged problem, not only those with a picture;
+    - wrong-topic reports going into `review_tool.py` as their own queue, and the accepted ones into a tag corrections CSV like the tag check's (`tag_corrections_<batch>.csv`), so the archive is changed only by the person who applies it.
+15. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
+
+**Still to build:**
+16. Milestone 2: page sections with show and hide, posts and news, a rich-text editor, a media library, paper and problem corrections (stored as overrides; the archive is never changed).
+17. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
+
+**Ongoing:**
+18. `build_data.py` rewrites `api/_data/staff_extras.json` on every build. Commit it with `archive.js`: if the two come from different builds, the admin notes switch themselves off.
+19. On Supabase's free plan, a project with no activity for about a week can be paused. If the admin panel stops working, check that first.
 
 ## 16. Admin panel (CMS)
 
