@@ -43,6 +43,8 @@ Look only at what the audits flag, plus a small random sample.
 - **Anything for a person to review or recheck goes into `review_tool.py`** (owner, 2026-12-14), never only into a text file or a report: add it as a queue or view there, with its reason shown, and wire its decisions through `apply_reviews.py`.
 - **Rejected problems:** `crops_rejected.txt` lists them; `build/review/rejected.json` keeps each rejected cut's box (the tool's "Rejected" view shows them on their pages). Each run, `crop_problems.py` cuts again every rejected problem whose cut is recorded; a whole cut with a different box goes to the "Re-cuts of rejected problems" queue, never to the site. Look at every new re-cut on its page before a person sees it.
 
+- **Target: at least 150 new, perfectly cut pictures each run** (owner, 2026-12-15). Work through as many groups of not-yet-cut problems as it takes (cutter failures by reason, problems not attempted, pages not found), always by adding rules to the scripts, never by hand. "Perfect" means every hard rule still holds: look at every new picture as a box on its page before committing, and a wrong one means fixing the rule first. Crops waiting for a person (held-back, re-cuts, scan queue) don't count towards the 150.
+
 ### 2. Tag check
 
 Run `python tag_check.py packet <batch>`, then tag the sheets blind into `tag_checks/<batch>/answers.csv`.

@@ -49,6 +49,8 @@ for (pdf, p), items in sorted(boxes.items()):
             txt = ' '.join(s.strip() for l0, top, r0, bot, s in sorted(lines, key=lambda z: z[1])
                            if a[3] + 1 < (top + bot) / 2 < end - 1 and overlap(a, (l0, 0, r0, 0)) > 0)
             if re.fullmatch(r'\s*(ANSWER|Answer|উত্তর)\s*:?\s*', txt): continue   # an empty answer line printed under the problem
+            # a printed answer ("Ans: (d)", "Ans: B") is left out on purpose (crop_problems.py cuts above it)
+            if re.fullmatch(r'(?i)\s*(ans|answer|correct answer)\s*[:.=\-]\s*\(?[A-Ea-e0-9]\)?\s*', txt): continue
             if k in reviewed: continue
             flags.append((k, kind, len(got), txt[:160]))
     tp.close()
