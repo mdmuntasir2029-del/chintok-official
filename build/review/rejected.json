@@ -77,24 +77,24 @@ null
 ]
 ]
 },
-"BdMO_2008_Divisional-Jesssore_HigherSecondary_P04": {
+"BdMO_2008_Divisional-Khulna_Primary_P06": {
 "box": [
-59,
-624,
-452,
-699
+56,
+600,
+444,
+647
 ],
 "p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Jesssore_HigherSecondary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Khulna_Primary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-14)",
 "rejected_boxes": [
 [
 1,
 [
-59,
-624,
-452,
-699
+56,
+600,
+444,
+647
 ],
 null,
 null
@@ -130,6 +130,30 @@ null
 ]
 ]
 },
+"BdMO_2008_National_HigherSecondary_P02": {
+"box": [
+78,
+307,
+534,
+479
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/National/HigherSecondary/2008_national_higher_secondary.pdf",
+"reason": "held-back crop rejected by the owner: ink at top edge (no blank row above), cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+1,
+[
+78,
+307,
+534,
+479
+],
+null,
+null
+]
+]
+},
 "BdMO_2008_National_HigherSecondary_P09": {
 "p": 3,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/National/HigherSecondary/2008_national_higher_secondary.pdf",
@@ -141,6 +165,30 @@ null
 "pdf": "D:/Olympiad/BdMO/Papers/2008/National/HigherSecondary/2008_national_higher_secondary.pdf",
 "reason": "is a forum transcription with raw markup",
 "rejected_boxes": []
+},
+"BdMO_2008_National_Secondary_P02": {
+"box": [
+78,
+307,
+534,
+479
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/National/Secondary/2008_national_secondary.pdf",
+"reason": "held-back crop rejected by the owner: ink at top edge (no blank row above), cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+1,
+[
+78,
+307,
+534,
+479
+],
+null,
+null
+]
+]
 },
 "BdMO_2008_National_Secondary_P09": {
 "p": 3,
@@ -160,6 +208,30 @@ null
 "reason": "holds a sliver of the next problem",
 "rejected_boxes": []
 },
+"BdMO_2009_National_HigherSecondary_P02": {
+"box": [
+38,
+318,
+336,
+377
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2009/National/HigherSecondary/2009_national_higher_secondary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+1,
+[
+38,
+318,
+336,
+377
+],
+null,
+null
+]
+]
+},
 "BdMO_2009_National_HigherSecondary_P08": {
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2009/National/HigherSecondary/2009_national_higher_secondary.pdf",
@@ -172,54 +244,78 @@ null
 "reason": "holds a sliver of the next problem",
 "rejected_boxes": []
 },
-"BdMO_2009_National_Secondary_P08": {
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2009/National/Secondary/2009_national_secondary.pdf",
-"reason": "top line clipped",
-"rejected_boxes": []
-},
-"BdMO_2013_Regional-Chittagong_HigherSecondary_P05": {
+"BdMO_2009_National_Secondary_P02": {
 "box": [
-40,
-693,
-490,
-708
+38,
+318,
+336,
+377
 ],
 "p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/HigherSecondary/2013_chittagong_higher_secondary.pdf",
-"reason": "held-back crop rejected: implausible size, cut off (review tool, Muntasir, 2026-12-14)",
+"pdf": "D:/Olympiad/BdMO/Papers/2009/National/Secondary/2009_national_secondary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-14)",
 "rejected_boxes": [
 [
 1,
 [
-40,
-693,
-490,
-708
+38,
+318,
+336,
+377
 ],
 null,
 null
 ]
 ]
 },
-"BdMO_2013_Regional-Dhaka1_Secondary_P06": {
+"BdMO_2009_National_Secondary_P08": {
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2009/National/Secondary/2009_national_secondary.pdf",
+"reason": "top line clipped",
+"rejected_boxes": []
+},
+"BdMO_2010_National_Secondary_P02": {
 "box": [
-40,
-670,
-489,
-718
+45,
+272,
+560,
+379
 ],
 "p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Secondary/2013_dhaka-1_secondary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
+"pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
+"reason": "site picture marked wrong, wrong problem, part of other problem included (review tool, Muntasir, 2026-12-14)",
 "rejected_boxes": [
 [
 1,
 [
-40,
-670,
-489,
-718
+45,
+272,
+560,
+379
+],
+null,
+null
+]
+]
+},
+"BdMO_2010_National_Secondary_P03": {
+"box": [
+45,
+372,
+488,
+510
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+1,
+[
+45,
+372,
+488,
+510
 ],
 null,
 null
@@ -238,275 +334,11 @@ null
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
 },
-"BdMO_2014_Regional-Dhaka_Junior_P06": {
-"box": [
-40,
-645,
-565,
-710
-],
-"box2": [
-40,
-124,
-565,
-156
-],
-"p": 1,
-"p2": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Dhaka_Question.pdf",
-"reason": "held-back crop rejected: own line cut off, cut off, missed the first english part on the above page (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-40,
-645,
-565,
-710
-],
-2,
-[
-40,
-124,
-565,
-156
-]
-]
-]
-},
-"BdMO_2014_Regional-Mymensingh_Secondary_P07": {
-"box": [
-40,
-651,
-490,
-706
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Secondary/2014_Secondary_Mymensingh_Question.pdf",
-"reason": "held-back crop rejected: own line cut off, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-40,
-651,
-490,
-706
-],
-null,
-null
-]
-]
-},
-"BdMO_2017_Regional-Barisal_Junior_P05": {
-"box": [
-40,
-665,
-490,
-762
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Junior/BdMO_2017_Regional_Barisal_Junior.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-40,
-665,
-490,
-762
-],
-null,
-null
-]
-]
-},
-"BdMO_2017_Regional-CoxSBazar_Secondary_P09": {
-"box": [
-40,
-638,
-490,
-774
-],
-"p": 5,
-"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Cox's Bazar.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-5,
-[
-40,
-638,
-490,
-774
-],
-null,
-null
-]
-]
-},
-"BdMO_2017_Regional-Feni_Secondary_P09": {
-"box": [
-40,
-638,
-490,
-774
-],
-"p": 5,
-"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Feni.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-5,
-[
-40,
-638,
-490,
-774
-],
-null,
-null
-]
-]
-},
 "BdMO_2017_Regional-Moulvibazar_Primary_P03": {
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Moulvibazar_Primary.pdf",
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
-},
-"BdMO_2017_RoundUnlabelled-Mymensingh_Secondary_P05": {
-"box": [
-40,
-593,
-490,
-746
-],
-"p": 5,
-"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Mymensingh.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-5,
-[
-40,
-593,
-490,
-746
-],
-null,
-null
-]
-]
-},
-"BdMO_2018_National_HigherSecondary_P07": {
-"box": [
-71,
-678,
-480,
-726
-],
-"box2": [
-71,
-52,
-480,
-112
-],
-"p": 1,
-"p2": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2018/National/_Combined_Secondary+HigherSecondary/Questions - BdMO 2018 National Secondary And Higher Secondary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-71,
-678,
-480,
-726
-],
-2,
-[
-71,
-52,
-480,
-112
-]
-]
-]
-},
-"BdMO_2018_Regional-Set3_HigherSecondary_P08": {
-"box": [
-40,
-701,
-490,
-773
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2018/Regional/HigherSecondary/BdMO_2018_Regional_Set3_HigherSecondary.pdf",
-"reason": "held-back crop rejected: ends mid-sentence, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-40,
-701,
-490,
-773
-],
-null,
-null
-]
-]
-},
-"BdMO_2019_Regional-Barisal_Junior_P07": {
-"box": [
-37,
-647,
-500,
-760
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/Junior/BdMO_2019_Regional_Barisal_Junior.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-37,
-647,
-500,
-760
-],
-null,
-null
-]
-]
-},
-"BdMO_2019_Regional-Dhaka_Secondary_P09": {
-"box": [
-37,
-741,
-500,
-759
-],
-"p": 5,
-"pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/_CategoryUnlabelledAtSource_or_AllCategories/BdMO 2019 - Dhaka_question.pdf",
-"reason": "held-back crop rejected: implausible size, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-5,
-[
-37,
-741,
-500,
-759
-],
-null,
-null
-]
-]
 },
 "BdMO_2019_Selection-Sample2_Junior_P07": {
 "p": 1,
@@ -537,30 +369,6 @@ null
 387,
 556,
 562
-],
-null,
-null
-]
-]
-},
-"BdMO_2021_Regional_HigherSecondary_P06": {
-"box": [
-39,
-565,
-479,
-665
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
-"reason": "holds the next problem's Bangla (2021 bilingual rows, 2026-12-05)",
-"rejected_boxes": [
-[
-2,
-[
-39,
-565,
-479,
-665
 ],
 null,
 null
@@ -625,222 +433,6 @@ null
 "reason": "number centred beside the figure; takes the next problem's Bangla, misses its own text (2021 bilingual rows, 2026-12-05)",
 "rejected_boxes": []
 },
-"BdMO_2022_Divisional-Isional_Junior_P04": {
-"box": [
-28,
-335,
-518,
-492
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
-"reason": "holds problem 3 as well (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-28,
-335,
-518,
-492
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Divisional-Isional_Junior_P11": {
-"box": [
-28,
-511,
-518,
-670
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
-"reason": "holds problem 10 as well (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-2,
-[
-28,
-511,
-518,
-670
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Regional-RegionUnlabelled_HigherSecondary_P02": {
-"box": [
-28,
-265,
-518,
-387
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/HigherSecondary/BdMO_2022_Regional_RegionUnlabelled_HigherSecondary.pdf",
-"reason": "starts with the end of problem 1 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-28,
-265,
-518,
-387
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Regional-RegionUnlabelled_Junior_P02": {
-"box": [
-28,
-248,
-518,
-392
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
-"reason": "starts with the end of problem 1 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-28,
-248,
-518,
-392
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Regional-RegionUnlabelled_Junior_P06": {
-"box": [
-28,
-364,
-518,
-585
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
-"reason": "starts with the end of problem 5, last line cut off (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-2,
-[
-28,
-364,
-518,
-585
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Regional-RegionUnlabelled_Primary_P03": {
-"box": [
-28,
-348,
-518,
-427
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Primary/BdMO_2022_Regional_RegionUnlabelled_Primary.pdf",
-"reason": "starts with the end of problem 2 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-28,
-348,
-518,
-427
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Regional-S_Secondary_P02": {
-"box": [
-28,
-265,
-518,
-387
-],
-"p": 8,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/_CategoryUnlabelledAtSource_or_AllCategories/2. BdMO-2022-Regional-Questions.pdf",
-"reason": "starts with the end of problem 1 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-8,
-[
-28,
-265,
-518,
-387
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Selection-RegionUnlabelled_Junior_P05": {
-"box": [
-28,
-372,
-518,
-500
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Junior/BdMO_2022_Selection_RegionUnlabelled_Junior.pdf",
-"reason": "starts with the end of problem 4 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-28,
-372,
-518,
-500
-],
-null,
-null
-]
-]
-},
-"BdMO_2022_Selection-RegionUnlabelled_Primary_P10": {
-"box": [
-28,
-155,
-518,
-260
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Primary/BdMO_2022_Selection_RegionUnlabelled_Primary.pdf",
-"reason": "starts with part of problem 9's figure (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-2,
-[
-28,
-155,
-518,
-260
-],
-null,
-null
-]
-]
-},
 "BdMO_2023_Regional-RegionUnlabelled02_Junior_P07": {
 "box": [
 38,
@@ -889,102 +481,6 @@ null
 ]
 ]
 },
-"BdMO_2023_Regional-RegionUnlabelled04_HigherSecondary_P06": {
-"box": [
-38,
-223,
-500,
-319
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled04_HigherSecondary.pdf",
-"reason": "starts with the end of problem 5 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-2,
-[
-38,
-223,
-500,
-319
-],
-null,
-null
-]
-]
-},
-"BdMO_2023_Regional-RegionUnlabelled04_Primary_P02": {
-"box": [
-38,
-445,
-478,
-522
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled04_Primary.pdf",
-"reason": "starts with the end of problem 1 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-38,
-445,
-478,
-522
-],
-null,
-null
-]
-]
-},
-"BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P06": {
-"box": [
-38,
-223,
-500,
-319
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled05_HigherSecondary.pdf",
-"reason": "starts with the end of problem 5 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-2,
-[
-38,
-223,
-500,
-319
-],
-null,
-null
-]
-]
-},
-"BdMO_2023_Regional-RegionUnlabelled05_Primary_P02": {
-"box": [
-38,
-445,
-478,
-522
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
-"reason": "starts with the end of problem 1 (merged text lines, 2026-12-04)",
-"rejected_boxes": [
-[
-1,
-[
-38,
-445,
-478,
-522
-],
-null,
-null
-]
-]
-},
 "BdMO_2023_Regional-RegionUnlabelled07_HigherSecondary_P07": {
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled07_HigherSecondary.pdf",
@@ -996,30 +492,6 @@ null
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Secondary/BdMO_2023_Regional_RegionUnlabelled07_Secondary.pdf",
 "reason": "table row continues on the next page: cut off mid-sentence",
 "rejected_boxes": []
-},
-"BdMO_2023_Regional-RegionUnlabelled18_Primary_P04": {
-"box": [
-38,
-663,
-478,
-750
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled18_Primary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-38,
-663,
-478,
-750
-],
-null,
-null
-]
-]
 },
 "BdMO_2023_Regional-RegionUnlabelled19_Junior_P01": {
 "box": [
@@ -1039,30 +511,6 @@ null
 363,
 478,
 459
-],
-null,
-null
-]
-]
-},
-"BdMO_2023_Regional-RegionUnlabelled19_Primary_P04": {
-"box": [
-38,
-663,
-478,
-750
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled19_Primary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-38,
-663,
-478,
-750
 ],
 null,
 null
@@ -1092,66 +540,6 @@ null
 "pdf": "D:/Olympiad/BdMO/Papers/2024/Regional/Junior/BdMO_2024_Regional_Narayanganj_Junior.pdf",
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
-},
-"BdMO_2026_Regional-Dinajpur_Secondary_P05": {
-"box": [
-50,
-626,
-546,
-740
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/Secondary/BdMO_2026_Regional_Dinajpur_Secondary.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-50,
-626,
-546,
-740
-],
-null,
-null
-]
-]
-},
-"BdMO_2026_Regional-MymensinghBarishal_HigherSecondary_P05": {
-"box": [
-50,
-706,
-544,
-745
-],
-"box2": [
-50,
-59,
-544,
-83
-],
-"p": 1,
-"p2": 2,
-"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/HigherSecondary/BdMO_2026_Regional_MymensinghBarishal_HigherSecondary.pdf",
-"reason": "held-back crop rejected: own line cut off, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-50,
-706,
-544,
-745
-],
-2,
-[
-50,
-59,
-544,
-83
-]
-]
-]
 },
 "BdMO_2026_Regional-MymensinghBarishal_Junior_P06": {
 "p": 1,
@@ -1216,6 +604,30 @@ null
 544,
 494
 ]
+]
+]
+},
+"BdPhO_2018_National_B_P02": {
+"box": [
+98,
+124,
+512,
+682
+],
+"p": 7,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/National/Category_B/1707913766_2018 National Cat-B.pdf",
+"reason": "held-back crop rejected by the owner: ends mid-sentence, cut off, ends mid sentence (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+7,
+[
+98,
+124,
+512,
+682
+],
+null,
+null
 ]
 ]
 },
@@ -1309,6 +721,54 @@ null
 96,
 583,
 346
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_C_P03": {
+"box": [
+36,
+569,
+560,
+663
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
+"reason": "held-back crop rejected by the owner: ink at top edge (after cut), cut off, figure cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+2,
+[
+36,
+569,
+560,
+663
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_C_P07": {
+"box": [
+36,
+227,
+569,
+395
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, figure cut off (review tool, Muntasir, 2026-12-14)",
+"rejected_boxes": [
+[
+4,
+[
+36,
+227,
+569,
+395
 ],
 null,
 null
@@ -1757,54 +1217,6 @@ null
 "pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_B/1728714326_Cat-B set-4.pdf",
 "reason": "needs a shared setup printed before it (does not stand alone)",
 "rejected_boxes": []
-},
-"BdPhO_2025_Regional-Set2_C_P04": {
-"box": [
-78,
-637,
-536,
-749
-],
-"p": 2,
-"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_C/1740149388_Cat-C Set-2.pdf",
-"reason": "held-back crop rejected: ink at bottom edge, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-2,
-[
-78,
-637,
-536,
-749
-],
-null,
-null
-]
-]
-},
-"BdPhO_2025_Regional-Set4_B_P11": {
-"box": [
-61,
-662,
-536,
-727
-],
-"p": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_B/1740149285_Cat-B Set-4.pdf",
-"reason": "held-back crop rejected: own line cut off, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-4,
-[
-61,
-662,
-536,
-727
-],
-null,
-null
-]
-]
 },
 "BdPhO_2025_Regional-Set4_D_P16": {
 "box": [

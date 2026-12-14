@@ -14868,6 +14868,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Jesssore_HigherSecondary.pdf",
 "w": 787
 },
+"BdMO_2008_Divisional-Jesssore_HigherSecondary_P04": {
+"box": [
+59,
+624,
+452,
+736
+],
+"f": "BdMO_2008_Divisional-Jesssore_HigherSecondary_P04.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 223,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/HigherSecondary/BdMO_2008_Divisional_Jesssore_HigherSecondary.pdf",
+"w": 787
+},
 "BdMO_2008_Divisional-Jesssore_HigherSecondary_P05": {
 "box": [
 59,
@@ -15997,20 +16012,6 @@
 ],
 "f": "BdMO_2008_Divisional-Khulna_Primary_P05.webp",
 "h": 94,
-"last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Khulna_Primary.pdf",
-"w": 777
-},
-"BdMO_2008_Divisional-Khulna_Primary_P06": {
-"box": [
-56,
-600,
-444,
-647
-],
-"f": "BdMO_2008_Divisional-Khulna_Primary_P06.webp",
-"h": 95,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Khulna_Primary.pdf",
@@ -23664,20 +23665,6 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2009/Divisional/Secondary/BdMO_2009_Divisional_Sylhet_Secondary.pdf",
 "w": 818
 },
-"BdMO_2009_National_HigherSecondary_P02": {
-"box": [
-38,
-318,
-336,
-377
-],
-"f": "BdMO_2009_National_HigherSecondary_P02.webp",
-"h": 118,
-"last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2009/National/HigherSecondary/2009_national_higher_secondary.pdf",
-"w": 595
-},
 "BdMO_2009_National_HigherSecondary_P03": {
 "box": [
 38,
@@ -24069,20 +24056,6 @@
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2009/National/Primary/2009_national_primary.pdf",
 "w": 946
-},
-"BdMO_2009_National_Secondary_P02": {
-"box": [
-38,
-318,
-336,
-377
-],
-"f": "BdMO_2009_National_Secondary_P02.webp",
-"h": 118,
-"last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2009/National/Secondary/2009_national_secondary.pdf",
-"w": 595
 },
 "BdMO_2009_National_Secondary_P03": {
 "box": [
@@ -24629,34 +24602,6 @@
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
 "w": 1029
-},
-"BdMO_2010_National_Secondary_P02": {
-"box": [
-45,
-272,
-560,
-379
-],
-"f": "BdMO_2010_National_Secondary_P02.webp",
-"h": 215,
-"last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
-"w": 1029
-},
-"BdMO_2010_National_Secondary_P03": {
-"box": [
-45,
-372,
-488,
-510
-],
-"f": "BdMO_2010_National_Secondary_P03.webp",
-"h": 277,
-"last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
-"w": 885
 },
 "BdMO_2010_National_Secondary_P04": {
 "box": [
@@ -37792,6 +37737,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/HigherSecondary/2013_chittagong_higher_secondary.pdf",
 "w": 899
 },
+"BdMO_2013_Regional-Chittagong_HigherSecondary_P05": {
+"box": [
+40,
+693,
+490,
+731
+],
+"f": "BdMO_2013_Regional-Chittagong_HigherSecondary_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 76,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/HigherSecondary/2013_chittagong_higher_secondary.pdf",
+"w": 899
+},
 "BdMO_2013_Regional-Chittagong_HigherSecondary_P06": {
 "box": [
 40,
@@ -38705,6 +38665,21 @@
 "f": "BdMO_2013_Regional-Dhaka1_Secondary_P05.webp",
 "h": 121,
 "last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Secondary/2013_dhaka-1_secondary.pdf",
+"w": 898
+},
+"BdMO_2013_Regional-Dhaka1_Secondary_P06": {
+"box": [
+40,
+670,
+489,
+736
+],
+"f": "BdMO_2013_Regional-Dhaka1_Secondary_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 132,
+"last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Secondary/2013_dhaka-1_secondary.pdf",
 "w": 898
@@ -43908,6 +43883,28 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Dhaka_Question.pdf",
 "w": 899
 },
+"BdMO_2014_Regional-Dhaka_Junior_P06": {
+"box": [
+40,
+645,
+565,
+738
+],
+"box2": [
+40,
+124,
+565,
+156
+],
+"f": "BdMO_2014_Regional-Dhaka_Junior_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 268,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Dhaka_Question.pdf",
+"w": 1050
+},
 "BdMO_2014_Regional-Dhaka_Junior_P07": {
 "box": [
 40,
@@ -45241,6 +45238,21 @@
 "f": "BdMO_2014_Regional-Mymensingh_Secondary_P06.webp",
 "h": 125,
 "last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Secondary/2014_Secondary_Mymensingh_Question.pdf",
+"w": 899
+},
+"BdMO_2014_Regional-Mymensingh_Secondary_P07": {
+"box": [
+40,
+651,
+490,
+736
+],
+"f": "BdMO_2014_Regional-Mymensingh_Secondary_P07.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 171,
+"last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2014/_RoundUnlabelledAtSource/Secondary/2014_Secondary_Mymensingh_Question.pdf",
 "w": 899
@@ -61919,6 +61931,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Junior/BdMO_2017_Regional_Barisal_Junior.pdf",
 "w": 899
 },
+"BdMO_2017_Regional-Barisal_Junior_P05": {
+"box": [
+40,
+665,
+490,
+789
+],
+"f": "BdMO_2017_Regional-Barisal_Junior_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 247,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Junior/BdMO_2017_Regional_Barisal_Junior.pdf",
+"w": 899
+},
 "BdMO_2017_Regional-Barisal_Junior_P06": {
 "box": [
 40,
@@ -64243,6 +64270,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Cox's Bazar.pdf",
 "w": 899
 },
+"BdMO_2017_Regional-CoxSBazar_Secondary_P09": {
+"box": [
+40,
+638,
+490,
+789
+],
+"f": "BdMO_2017_Regional-CoxSBazar_Secondary_P09.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 302,
+"last": 1,
+"p": 5,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Cox's Bazar.pdf",
+"w": 899
+},
 "BdMO_2017_Regional-CoxSBazar_Secondary_P10": {
 "box": [
 40,
@@ -65863,6 +65905,21 @@
 "f": "BdMO_2017_Regional-Feni_Secondary_P08.webp",
 "h": 112,
 "last": 0,
+"p": 5,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Feni.pdf",
+"w": 899
+},
+"BdMO_2017_Regional-Feni_Secondary_P09": {
+"box": [
+40,
+638,
+490,
+789
+],
+"f": "BdMO_2017_Regional-Feni_Secondary_P09.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 302,
+"last": 1,
 "p": 5,
 "pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Feni.pdf",
 "w": 899
@@ -69185,6 +69242,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Mymensingh.pdf",
 "w": 899
 },
+"BdMO_2017_RoundUnlabelled-Mymensingh_Secondary_P05": {
+"box": [
+40,
+593,
+490,
+781
+],
+"f": "BdMO_2017_RoundUnlabelled-Mymensingh_Secondary_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 376,
+"last": 1,
+"p": 5,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Question_Mymensingh.pdf",
+"w": 899
+},
 "BdMO_2017_RoundUnlabelled-Mymensingh_Secondary_P06": {
 "box": [
 40,
@@ -69576,6 +69648,28 @@
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2018/National/_Combined_Secondary+HigherSecondary/Questions - BdMO 2018 National Secondary And Higher Secondary.pdf",
 "w": 644
+},
+"BdMO_2018_National_HigherSecondary_P07": {
+"box": [
+71,
+678,
+480,
+741
+],
+"box2": [
+71,
+52,
+480,
+112
+],
+"f": "BdMO_2018_National_HigherSecondary_P07.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 267,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2018/National/_Combined_Secondary+HigherSecondary/Questions - BdMO 2018 National Secondary And Higher Secondary.pdf",
+"w": 817
 },
 "BdMO_2018_National_HigherSecondary_P08": {
 "box": [
@@ -71078,6 +71172,21 @@
 "f": "BdMO_2018_Regional-Set3_HigherSecondary_P07.webp",
 "h": 169,
 "last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2018/Regional/HigherSecondary/BdMO_2018_Regional_Set3_HigherSecondary.pdf",
+"w": 899
+},
+"BdMO_2018_Regional-Set3_HigherSecondary_P08": {
+"box": [
+40,
+701,
+490,
+788
+],
+"f": "BdMO_2018_Regional-Set3_HigherSecondary_P08.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 174,
+"last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2018/Regional/HigherSecondary/BdMO_2018_Regional_Set3_HigherSecondary.pdf",
 "w": 899
@@ -73394,6 +73503,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/Junior/BdMO_2019_Regional_Barisal_Junior.pdf",
 "w": 955
 },
+"BdMO_2019_Regional-Barisal_Junior_P07": {
+"box": [
+37,
+647,
+500,
+783
+],
+"f": "BdMO_2019_Regional-Barisal_Junior_P07.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 271,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/Junior/BdMO_2019_Regional_Barisal_Junior.pdf",
+"w": 926
+},
 "BdMO_2019_Regional-Barisal_Junior_P08": {
 "f": "BdMO_2019_Regional-Barisal_Junior_P08.webp",
 "from": "handover 2026-12-04 (our cutter)",
@@ -75075,6 +75199,21 @@
 "p": 5,
 "pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/_CategoryUnlabelledAtSource_or_AllCategories/BdMO 2019 - Dhaka_question.pdf",
 "w": 955
+},
+"BdMO_2019_Regional-Dhaka_Secondary_P09": {
+"box": [
+37,
+741,
+500,
+781
+],
+"f": "BdMO_2019_Regional-Dhaka_Secondary_P09.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 79,
+"last": 1,
+"p": 5,
+"pdf": "D:/Olympiad/BdMO/Papers/2019/Regional/_CategoryUnlabelledAtSource_or_AllCategories/BdMO 2019 - Dhaka_question.pdf",
+"w": 926
 },
 "BdMO_2019_Regional-Dhaka_Secondary_P10": {
 "box": [
@@ -80483,6 +80622,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
 "w": 880
 },
+"BdMO_2021_Regional_HigherSecondary_P06": {
+"box": [
+39,
+523,
+556,
+606
+],
+"f": "BdMO_2021_Regional_HigherSecondary_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 166,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
+"w": 1035
+},
 "BdMO_2021_Regional_HigherSecondary_P07": {
 "box": [
 39,
@@ -81100,6 +81254,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
 "w": 979
 },
+"BdMO_2022_Divisional-Isional_Junior_P04": {
+"box": [
+28,
+366,
+518,
+490
+],
+"f": "BdMO_2022_Divisional-Isional_Junior_P04.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 247,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
+"w": 979
+},
 "BdMO_2022_Divisional-Isional_Junior_P05": {
 "box": [
 28,
@@ -81179,6 +81348,21 @@
 ],
 "f": "BdMO_2022_Divisional-Isional_Junior_P10.webp",
 "h": 72,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
+"w": 979
+},
+"BdMO_2022_Divisional-Isional_Junior_P11": {
+"box": [
+28,
+542,
+518,
+667
+],
+"f": "BdMO_2022_Divisional-Isional_Junior_P11.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 250,
 "last": 0,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Divisional/Junior/BdMO_2022_Divisional_Isional_Junior.pdf",
@@ -81765,6 +81949,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/HigherSecondary/BdMO_2022_Regional_RegionUnlabelled_HigherSecondary.pdf",
 "w": 979
 },
+"BdMO_2022_Regional-RegionUnlabelled_HigherSecondary_P02": {
+"box": [
+28,
+295,
+518,
+384
+],
+"f": "BdMO_2022_Regional-RegionUnlabelled_HigherSecondary_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 177,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/HigherSecondary/BdMO_2022_Regional_RegionUnlabelled_HigherSecondary.pdf",
+"w": 979
+},
 "BdMO_2022_Regional-RegionUnlabelled_HigherSecondary_P03": {
 "box": [
 28,
@@ -81863,6 +82062,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
 "w": 979
 },
+"BdMO_2022_Regional-RegionUnlabelled_Junior_P02": {
+"box": [
+28,
+278,
+518,
+389
+],
+"f": "BdMO_2022_Regional-RegionUnlabelled_Junior_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 222,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
+"w": 979
+},
 "BdMO_2022_Regional-RegionUnlabelled_Junior_P03": {
 "box": [
 28,
@@ -81900,6 +82114,21 @@
 ],
 "f": "BdMO_2022_Regional-RegionUnlabelled_Junior_P05.webp",
 "h": 567,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
+"w": 979
+},
+"BdMO_2022_Regional-RegionUnlabelled_Junior_P06": {
+"box": [
+28,
+394,
+518,
+604
+],
+"f": "BdMO_2022_Regional-RegionUnlabelled_Junior_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 421,
 "last": 0,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Junior/BdMO_2022_Regional_RegionUnlabelled_Junior.pdf",
@@ -81956,6 +82185,21 @@
 ],
 "f": "BdMO_2022_Regional-RegionUnlabelled_Primary_P02.webp",
 "h": 157,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Primary/BdMO_2022_Regional_RegionUnlabelled_Primary.pdf",
+"w": 981
+},
+"BdMO_2022_Regional-RegionUnlabelled_Primary_P03": {
+"box": [
+28,
+370,
+518,
+424
+],
+"f": "BdMO_2022_Regional-RegionUnlabelled_Primary_P03.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 108,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/Primary/BdMO_2022_Regional_RegionUnlabelled_Primary.pdf",
@@ -82026,6 +82270,21 @@
 ],
 "f": "BdMO_2022_Regional-S_Secondary_P01.webp",
 "h": 149,
+"last": 0,
+"p": 8,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/_CategoryUnlabelledAtSource_or_AllCategories/2. BdMO-2022-Regional-Questions.pdf",
+"w": 979
+},
+"BdMO_2022_Regional-S_Secondary_P02": {
+"box": [
+28,
+295,
+518,
+384
+],
+"f": "BdMO_2022_Regional-S_Secondary_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 177,
 "last": 0,
 "p": 8,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Regional/_CategoryUnlabelledAtSource_or_AllCategories/2. BdMO-2022-Regional-Questions.pdf",
@@ -82269,6 +82528,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Junior/BdMO_2022_Selection_RegionUnlabelled_Junior.pdf",
 "w": 979
 },
+"BdMO_2022_Selection-RegionUnlabelled_Junior_P05": {
+"box": [
+28,
+401,
+518,
+518
+],
+"f": "BdMO_2022_Selection-RegionUnlabelled_Junior_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 234,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Junior/BdMO_2022_Selection_RegionUnlabelled_Junior.pdf",
+"w": 979
+},
 "BdMO_2022_Selection-RegionUnlabelled_Junior_P06": {
 "box": [
 28,
@@ -82465,6 +82739,21 @@
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Primary/BdMO_2022_Selection_RegionUnlabelled_Primary.pdf",
 "w": 947
+},
+"BdMO_2022_Selection-RegionUnlabelled_Primary_P10": {
+"box": [
+28,
+176,
+518,
+260
+],
+"f": "BdMO_2022_Selection-RegionUnlabelled_Primary_P10.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 168,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/Selection/Primary/BdMO_2022_Selection_RegionUnlabelled_Primary.pdf",
+"w": 979
 },
 "BdMO_2022_Selection-RegionUnlabelled_Secondary_P01": {
 "box": [
@@ -84498,6 +84787,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled04_HigherSecondary.pdf",
 "w": 922
 },
+"BdMO_2023_Regional-RegionUnlabelled04_HigherSecondary_P06": {
+"box": [
+38,
+250,
+500,
+322
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled04_HigherSecondary_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 144,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled04_HigherSecondary.pdf",
+"w": 922
+},
 "BdMO_2023_Regional-RegionUnlabelled04_HigherSecondary_P07": {
 "box": [
 38,
@@ -84647,6 +84951,21 @@
 ],
 "f": "BdMO_2023_Regional-RegionUnlabelled04_Primary_P01.webp",
 "h": 167,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled04_Primary.pdf",
+"w": 879
+},
+"BdMO_2023_Regional-RegionUnlabelled04_Primary_P02": {
+"box": [
+38,
+470,
+478,
+519
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled04_Primary_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 98,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled04_Primary.pdf",
@@ -84905,6 +85224,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled05_HigherSecondary.pdf",
 "w": 922
 },
+"BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P06": {
+"box": [
+38,
+250,
+500,
+322
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 144,
+"last": 0,
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/HigherSecondary/BdMO_2023_Regional_RegionUnlabelled05_HigherSecondary.pdf",
+"w": 922
+},
 "BdMO_2023_Regional-RegionUnlabelled05_HigherSecondary_P07": {
 "box": [
 38,
@@ -85054,6 +85388,21 @@
 ],
 "f": "BdMO_2023_Regional-RegionUnlabelled05_Primary_P01.webp",
 "h": 167,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
+"w": 879
+},
+"BdMO_2023_Regional-RegionUnlabelled05_Primary_P02": {
+"box": [
+38,
+470,
+478,
+519
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled05_Primary_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 98,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
@@ -90567,6 +90916,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled18_Primary.pdf",
 "w": 879
 },
+"BdMO_2023_Regional-RegionUnlabelled18_Primary_P04": {
+"box": [
+38,
+663,
+478,
+774
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled18_Primary_P04.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 223,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled18_Primary.pdf",
+"w": 879
+},
 "BdMO_2023_Regional-RegionUnlabelled18_Primary_P05": {
 "box": [
 38,
@@ -90969,6 +91333,21 @@
 "f": "BdMO_2023_Regional-RegionUnlabelled19_Primary_P03.webp",
 "h": 188,
 "last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled19_Primary.pdf",
+"w": 879
+},
+"BdMO_2023_Regional-RegionUnlabelled19_Primary_P04": {
+"box": [
+38,
+663,
+478,
+774
+],
+"f": "BdMO_2023_Regional-RegionUnlabelled19_Primary_P04.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 223,
+"last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled19_Primary.pdf",
 "w": 879
@@ -101581,6 +101960,21 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/Secondary/BdMO_2026_Regional_Dinajpur_Secondary.pdf",
 "w": 990
 },
+"BdMO_2026_Regional-Dinajpur_Secondary_P05": {
+"box": [
+50,
+626,
+546,
+756
+],
+"f": "BdMO_2026_Regional-Dinajpur_Secondary_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 259,
+"last": 1,
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/Secondary/BdMO_2026_Regional_Dinajpur_Secondary.pdf",
+"w": 990
+},
 "BdMO_2026_Regional-Dinajpur_Secondary_P06": {
 "box": [
 50,
@@ -102100,6 +102494,28 @@
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/HigherSecondary/BdMO_2026_Regional_MymensinghBarishal_HigherSecondary.pdf",
 "w": 990
+},
+"BdMO_2026_Regional-MymensinghBarishal_HigherSecondary_P05": {
+"box": [
+50,
+706,
+544,
+784
+],
+"box2": [
+50,
+59,
+544,
+83
+],
+"f": "BdMO_2026_Regional-MymensinghBarishal_HigherSecondary_P05.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 224,
+"last": 1,
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/HigherSecondary/BdMO_2026_Regional_MymensinghBarishal_HigherSecondary.pdf",
+"w": 988
 },
 "BdMO_2026_Regional-MymensinghBarishal_HigherSecondary_P07": {
 "box": [
@@ -114128,6 +114544,21 @@
 "pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_C/1740149388_Cat-C Set-2.pdf",
 "w": 914
 },
+"BdPhO_2025_Regional-Set2_C_P04": {
+"box": [
+78,
+637,
+536,
+766
+],
+"f": "BdPhO_2025_Regional-Set2_C_P04.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 259,
+"last": 1,
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_C/1740149388_Cat-C Set-2.pdf",
+"w": 916
+},
 "BdPhO_2025_Regional-Set2_C_P05": {
 "box": [
 78,
@@ -115976,6 +116407,21 @@
 "p": 4,
 "pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_B/1740149285_Cat-B Set-4.pdf",
 "w": 956
+},
+"BdPhO_2025_Regional-Set4_B_P11": {
+"box": [
+61,
+662,
+536,
+754
+],
+"f": "BdPhO_2025_Regional-Set4_B_P11.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-14",
+"h": 185,
+"last": 1,
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_B/1740149285_Cat-B Set-4.pdf",
+"w": 949
 },
 "BdPhO_2025_Regional-Set4_B_P13": {
 "box": [
