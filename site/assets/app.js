@@ -165,7 +165,7 @@ addEventListener('resize', () => $$('.seg').forEach(s => placeThumb(s, false)));
 const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
-const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq'];
+const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'settings'];
 // The study plan is shown only on the staging deployment (Vercel's branch URL contains "-git-staging-")
 // and when the site is opened locally; the production site leaves it out.
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
@@ -193,12 +193,14 @@ function route() {
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
+  if (view === 'settings') syncThemeSeg();
+  pmHere(view);
   if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic charts', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic charts', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
@@ -1051,22 +1053,76 @@ function renderAbout() {
 }
 
 /* ============================================================ theme switch */
-// The page is white paper by default, whatever the device's setting; dark only when chosen here. A click saves the choice.
-(function () {
-  var btn = document.getElementById('theme-btn'); if (!btn) return;
-  function current() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
-  function label() {
-    var next = current() === 'dark' ? 'light' : 'dark', txt = 'Switch to ' + next + ' theme';
-    btn.setAttribute('aria-label', txt); btn.title = txt;
+// The page is white paper by default, whatever the device's setting; dark only when chosen, with the moon button
+// in the header or on the Settings page. The choice is saved in this browser.
+const themeBtn = $('#theme-btn'), themeSeg = $('#set-theme');
+const themeNow = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+function syncThemeSeg() {
+  if (!themeSeg) return;
+  $$('button[data-v]', themeSeg).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === themeNow())));
+  placeThumb(themeSeg, false);
+}
+function themeLabel() {
+  if (!themeBtn) return;
+  const txt = 'Switch to ' + (themeNow() === 'dark' ? 'light' : 'dark') + ' theme';
+  themeBtn.setAttribute('aria-label', txt); themeBtn.title = txt;
+}
+function setTheme(next) {
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('theme-v2', next); } catch (e) {}
+  themeLabel(); syncThemeSeg();
+}
+if (themeBtn) themeBtn.addEventListener('click', () => setTheme(themeNow() === 'dark' ? 'light' : 'dark'));
+if (themeSeg) bindSeg(themeSeg, v => setTheme(v));
+themeLabel(); syncThemeSeg();
+
+/* ============================================================ the page menu in the margin square */
+// Opens while the pointer rests on it (on devices that hover), and on click, tap, Enter or Space.
+// Escape, a click elsewhere, moving focus away or choosing a page closes it.
+const pm = $('#pagemenu'), pmBtn = $('#pm-btn'), pmList = $('#pm-list');
+let pmTimer = 0;
+function pmOpen(open, focusFirst) {
+  clearTimeout(pmTimer);
+  pmList.hidden = !open; pmBtn.setAttribute('aria-expanded', String(open)); pm.classList.toggle('open', open);
+  if (open && focusFirst) { const a = pmList.querySelector('a'); if (a) a.focus(); }
+}
+function pmHere(view) { pmBtn.classList.toggle('here', !!pmList.querySelector('[data-nav="' + view + '"]')); }
+// e.detail is 0 when the button was pressed from the keyboard: then focus goes into the menu
+pmBtn.addEventListener('click', e => pmOpen(pmList.hidden, e.detail === 0));
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  pm.addEventListener('mouseenter', () => pmOpen(true));
+  pm.addEventListener('mouseleave', () => { pmTimer = setTimeout(() => pmOpen(false), 180); });
+}
+pmList.addEventListener('click', e => { if (e.target.closest('a')) pmOpen(false); });
+document.addEventListener('click', e => { if (!pmList.hidden && !pm.contains(e.target)) pmOpen(false); });
+pm.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !pmList.hidden) { pmOpen(false); pmBtn.focus(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (pmList.hidden) pmOpen(true);
+    const links = $$('a', pmList), i = links.indexOf(document.activeElement);
+    const next = e.key === 'ArrowDown' ? (i + 1) % links.length : (i <= 0 ? links.length - 1 : i - 1);
+    links[next].focus(); e.preventDefault();
   }
-  btn.addEventListener('click', function () {
-    var next = current() === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('theme-v2', next); } catch (e) {}
-    label();
+});
+pm.addEventListener('focusout', e => { if (e.relatedTarget && !pm.contains(e.relatedTarget)) pmOpen(false); });
+
+/* ============================================================ Settings: send us a message */
+// The site stores no message: the form only fills in an email in the visitor's own email app,
+// to the contact address published on the About page.
+const CONTACT = 'mdmuntasir.2029@gmail.com';
+const msgForm = $('#msgform');
+if (msgForm) {
+  const kindNow = () => (msgForm.querySelector('input[name=msgkind]:checked') || {}).value || 'other';
+  msgForm.addEventListener('change', () => { $('#secnote').hidden = kindNow() !== 'security'; });
+  msgForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('#msgtext').value.trim(), status = $('#msgstatus');
+    if (!text) { status.textContent = 'Please write your message first.'; $('#msgtext').focus(); return; }
+    const subject = { suggestion: 'Suggestion', security: 'Security problem', other: 'Message' }[kindNow()] + ' for the Olympiad Paper Archive';
+    location.href = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+    status.textContent = 'Your email app should open with the message. Send it from there.';
   });
-  label();
-})();
+}
 
 /* ============================================================ start */
 // cms.js fetches published menus and settings, and (for signed-in staff only) the admin-only notes.

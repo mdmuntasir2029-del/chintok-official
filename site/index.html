@@ -14,19 +14,30 @@
 <a class="sr" href="#main">Skip to content</a>
 
 <header class="nav" id="nav">
+  <!-- the square where the two margin lines meet: a menu of the archive's pages; it opens on hover, click, tap or keyboard -->
+  <div class="pagemenu" id="pagemenu">
+    <button class="pm-btn" id="pm-btn" type="button" aria-expanded="false" aria-controls="pm-list" aria-label="Archive pages" title="Archive pages">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+    <nav class="pm-list" id="pm-list" aria-label="Archive pages" hidden>
+      <a href="#papers" data-nav="papers">Papers</a>
+      <a href="#problems" data-nav="problems">Problems by topic</a>
+      <a href="#topics" data-nav="topics">Topic charts</a>
+      <a href="#study-plan" data-nav="study-plan">Study plan</a>
+    </nav>
+  </div>
   <div class="wrap">
     <a class="brand" href="#home" aria-label="Olympiad Paper Archive, home">
       <i class="logo" aria-hidden="true"></i>
       <span>Olympiad Paper Archive</span>
     </a>
     <nav class="navlinks" aria-label="Main">
-      <a href="#papers" data-nav="papers">Papers</a>
-      <a href="#problems" data-nav="problems">Problems<span class="long"> by topic</span></a>
-      <a href="#topics" data-nav="topics">Topic<span class="long"> chart</span>s</a>
-      <a href="#study-plan" data-nav="study-plan">Study plan</a>
       <a href="#about" data-nav="about">About</a>
       <a href="#faq" data-nav="faq">FAQ</a>
     </nav>
+    <a class="icon-btn" href="#settings" data-nav="settings" aria-label="Settings and help" title="Settings and help">
+      <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    </a>
     <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
       <svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -302,12 +313,54 @@
   </div>
 </section>
 
+<!-- ================================================================ SETTINGS AND HELP -->
+<section class="view" id="v-settings" aria-labelledby="h-settings">
+  <div class="wrap viewhead">
+    <h1 class="title" id="h-settings">Settings and help</h1>
+    <p class="lede">Choose how the pages look, send a suggestion, or tell us privately about a security problem.</p>
+  </div>
+  <div class="wrap setgrid">
+    <div class="setblock">
+      <h2 class="h3">Appearance</h2>
+      <p class="small muted sub">Saved in this browser.</p>
+      <div class="seg" role="group" aria-label="Theme" id="set-theme"><span class="thumb" aria-hidden="true"></span><button type="button" class="pressable" data-v="light" aria-pressed="true">Light</button><button type="button" class="pressable" data-v="dark" aria-pressed="false">Dark</button></div>
+    </div>
+
+    <div class="setblock">
+      <h2 class="h3">Send us a message</h2>
+      <p class="small muted sub">Writing opens your email app with the message ready to send. Nothing is sent until you send it there.</p>
+      <form class="msgform" id="msgform" novalidate>
+        <fieldset><legend>What is it about?</legend>
+          <label><input type="radio" name="msgkind" value="suggestion" checked> A suggestion or idea</label>
+          <label><input type="radio" name="msgkind" value="security"> A security problem</label>
+          <label><input type="radio" name="msgkind" value="other"> Something else</label>
+        </fieldset>
+        <div class="note warn secnote" id="secnote" hidden><strong>Please keep it private.</strong> If you found a way into the admin panel, to see data you should not, or to change the site, describe it here and not in a public post or comment. Say what you did, step by step, so it can be repeated and fixed.</div>
+        <label class="msgtext"><span>Your message</span><textarea id="msgtext" rows="6" maxlength="4000" required></textarea></label>
+        <div class="repacts"><button type="submit" class="btn pressable">Open in my email app</button></div>
+        <p class="repmsg" id="msgstatus" role="status" aria-live="polite"></p>
+        <p class="small muted">If no email app opens, write to <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a>.</p>
+      </form>
+    </div>
+
+    <div class="setblock">
+      <h2 class="h3">Help</h2>
+      <ul class="helplist">
+        <li><strong>Finding papers and problems:</strong> open the menu in the top-left corner, at the square where the red margin lines meet.</li>
+        <li><strong>A picture of a problem looks wrong:</strong> use "Report a wrong picture" under that problem.</li>
+        <li><strong>A paper is missing:</strong> the <a href="#about">About page</a> lists the ones the archive knows about.</li>
+        <li><strong>Where the papers come from and how topics were tagged:</strong> see the <a href="#faq">FAQ</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 </main>
 
 <footer>
   <div class="wrap cols">
     <p class="disclaimer"><strong>Independent archive, not an official site.</strong> This site is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad (BdMO), the Bangladesh Physics Olympiad (BdPhO) or their organising committees. Papers remain the work of their setters and organisers.</p>
-    <p>Official sites: matholympiad.org.bd and bdpho.org.<br><a href="#about">About</a> and <a href="#faq">FAQ</a></p>
+    <p>Official sites: matholympiad.org.bd and bdpho.org.<br><a href="#about">About</a>, <a href="#faq">FAQ</a> and <a href="#settings">Settings and help</a></p>
   </div>
 </footer>
 
