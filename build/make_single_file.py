@@ -9,8 +9,8 @@ html = read('index.html')
 html = html.replace('<link rel="stylesheet" href="assets/site.css">', '<style>\n' + read('assets/site.css').replace('url("fonts/', 'url("assets/fonts/') + '\n</style>', 1)   # fonts stay files beside the page
 # the logo is small, so it goes inside the page
 logo = base64.b64encode(open(os.path.join(SITE, 'assets', 'logo.png'), 'rb').read()).decode()
-assert 'url(logo.png)' in html, 'the logo is no longer where this script looks for it'
-html = html.replace('url(logo.png)', 'url(data:image/png;base64,' + logo + ')')
+assert 'src="assets/logo.png"' in html, 'the logo is no longer where this script looks for it'
+html = html.replace('src="assets/logo.png"', 'src="data:image/png;base64,' + logo + '"')
 html = html.replace('<script src="data/archive.js" defer></script>', '<script>\n' + read('data/archive.js').replace('</', '<\\/') + '\n</script>', 1)
 # the admin panel's content needs the live site's API, which a file opened from disk does not have
 html = html.replace('<script src="assets/cms.js" defer></script>\n', '', 1)

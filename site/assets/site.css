@@ -97,9 +97,10 @@ p { margin: 0 0 14px; }
 .nav::after { display: none; }
 .nav .wrap { display: flex; align-items: stretch; gap: 4px; min-height: var(--mx); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 18px; margin-right: auto; padding: 0; min-height: var(--mx); white-space: nowrap; text-decoration: none; }
-/* the owner's logo, a hand-written wordmark, beside the name in the header (the margin square stays empty); painted in the theme's ink, the PNG is only its shape */
-.brand .logo { flex: none; height: 30px; aspect-ratio: 250 / 133; background: var(--navy); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
-@media (max-width: 760px) { .brand .logo { height: 24px; } }
+/* the owner's logo, a hand-written wordmark beside the name in the header (the margin square holds the page menu).
+   Shown as drawn, in its own colours: the PNG is the owner's file with only its empty border trimmed. */
+.brand .logo { flex: none; height: 34px; width: auto; }
+@media (max-width: 760px) { .brand .logo { height: 28px; } }
 .navlinks { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
 .navlinks::-webkit-scrollbar { display: none; }
 .navlinks .long { white-space: pre; }
