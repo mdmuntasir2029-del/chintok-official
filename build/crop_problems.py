@@ -29,7 +29,7 @@ SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
 OUT = os.path.join(SITE, 'crops')
 SCALE = 2.0                      # 144 dpi: sharp on phones, small files
 BN = str.maketrans('\u09e6\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee\u09ef', '0123456789')
-MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09cd\u09af\u09be|\u09b8\u09ae\u09b8\u09be|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8)\s*)?([0-9\u09e6-\u09ef]{1,2})(\s*(?:[):\u0964]|\.(?!\d))|\s+(?=\S)|\s*$)')   # "Problem 5" may stand alone on its line; "1.3m/s" is no number
+MARK = re.compile(r'^(?:(?:Problem|Prob\.?|Q\.?|Question|\u09b8\u09ae\u09b8\u09cd\u09af\u09be|\u09b8\u09ae\u09b8\u09be|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8)\s*)?([0-9\u09e6-\u09ef]{1,2})(\s*(?:[)\u0964]|:(?!\d)|\.(?!\d))|\s+(?=\S)|\s*$)')   # "Problem 5" may stand alone on its line; "1.3m/s" is no number
 
 scope = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'national'
 limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
@@ -137,6 +137,10 @@ def markers(lines, H):
             if re.match(r'^সমস\S{0,3}া\s*\S{1,2}\s*:', s): out.append((y0, None, i))
             continue
         punct = m.group(2).strip() != ''
+        # a wrapped line that happens to start with a number ("10), then her average mark ...", after "if she scores
+        # 10(out of"): indented into the text column, right under a line at the same indent that ends mid-sentence
+        _pv = [o for o in lines if o[3] <= y0 + 2 and y0 - o[3] < 8 and abs(o[0] - x0) <= 4]
+        if x0 > left + 20 and _pv and not re.search(r'[.?!:;।|]\s*$', max(_pv, key=lambda o: o[3])[4]): continue
         labelled = not s[0].isdigit() and not ('\u09e6' <= s[0] <= '\u09ef')
         # a bare "7 ..." counts only when it hangs clearly left of the text, at the page's left margin
         if not (punct or labelled or (x0 < body_x - 12 and x0 <= left + 6)): continue
@@ -214,6 +218,9 @@ MONTHS = re.compile(r'(?i)\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|
 def is_footer(l, H, lines=None):
     """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
     if l[1] < H * 0.86: return False
+    # the 2006 divisional papers' footer in the old Bijoy font: "3 †dªe“qvwi, 2006| e¸ov wRjv ¯‹zj, e¸ov| 7" (day, month,
+    # year, venue, then "| page number"): its words are font gibberish, so the tests below can't read it (2026-12-15)
+    if l[1] > H * 0.92 and re.match(r'^\s*\d{1,2}\s', l[4]) and re.search(r'(?<!\d)(19|20)\d\d(?!\d)', l[4]) and re.search(r'\|\s*\d{1,3}\s*$', l[4]): return True
     # not footers (2026-12-14, held-back crops a reviewer rejected as cut off): a question ("... the 2019th letter?"),
     # a sentence of English words with no month name, and a number standing level with a line of text (the
     # denominator of N/24 extracted as its own line) all belong to the problem
@@ -389,6 +396,15 @@ ROWNO = re.compile(r'^\s*([\u09e6-\u09ef]{1,2})(?:\s|[.)\u0964]|$)')   # a table
 BNCH = re.compile('(?:[ঀ-৿][^ঀ-৿]{0,2}){3}')   # Unicode Bangla text (some files put marks between letters)
 SOLN = re.compile(r'\(Ans\)|\((?:EASY|MEDIUM|HARD)\s*[,)]')
 ans_cache = {}
+# a line that is only a printed answer, "Ans : (c)", "Answer: 4 kg" (BdPhO 2021-23 selection and regional papers)
+TICK = re.compile('[\u2713\u2714\u2705\u2611\u2612\u2717\u2718\u274c\u274e]')
+ANSLINE = re.compile(r'(?i)^\s*(ans|answer|correct answer)\s*[:.=\-]')
+def ans_lines_only(pdf, page):
+    """True if every answer the page prints is a short line of its own starting "Ans"/"Answer" (no "(Ans)" marks,
+    no answer inside a sentence): then a problem can be cut ending above its answer line (added 2026-12-15)."""
+    lines, _ = lines_of(pdf, page)
+    return all(ANSLINE.match(l[4]) and len(l[4].strip()) <= 40 for l in lines if ANS.search(l[4]) or SOLN.search(l[4]))
+
 def has_answers(pdf, page=None):
     """Does this page print an answer ("Ans: C", a marking key)? Then none of its problems gets a picture.
     Checked per page since 2026-12-14 (handover plan, step 2): the BdPhO 2021-23 files print "Ans:" under some
@@ -600,7 +616,8 @@ common_ph = _Counter(p for t in texts.values() for p in set(phrases(t)))
 for pid, pdf, page, no in jobs:
     tally.cur = pid; tally.ctx = {'pdf': os.path.relpath(pdf, ROOT), 'page': page, 'no': no}
     lines, (W, H) = lines_of(pdf, page)
-    if has_answers(pdf, page): tally['file prints answers'] += 1; continue
+    _pg_ans = has_answers(pdf, page)
+    if _pg_ans and not ans_lines_only(pdf, page): tally['file prints answers'] += 1; continue
     soft = None    # a judgement-style rejection: the crop is still finished and kept for a person to review (see below)
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
@@ -700,9 +717,17 @@ for pid, pdf, page, no in jobs:
         if mine[0][1] is not None and before and before[-1][1] is None and own - before[-1][0] < 160: start = before[-1][0]
         if page > 1 and start == own:                       # does the problem already begin on the page before?
             pl, (pw, pH) = lines_of(pdf, page - 1)
-            if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 for m in markers(pl, pH)):
+            # only when that number is the last on its page: one followed by a later number there ended on that page
+            # (files that hold every category: the Junior part's "1." to "4." on the page before; added 2026-12-15)
+            _pm = markers(pl, pH)
+            if any((m[1] == no or m[1] is None) and m[0] > pH * 0.4 and not any(q[0] > m[0] + 4 and q[1] is not None and q[1] > (m[1] or 0) for q in _pm) for m in _pm):
                 tally['starts on previous page'] += 1; continue
         nxt = [m for m in ms if m[0] > own + 4 and (m[1] == no + 1 or m[1] is None) and same_kind(lines, mine[0], m)]
+        if not nxt:
+            # the very next number, written the same way, may sit a little further off the column than a list item could
+            # (2008 Comilla and Faridpur divisional: "6." and "7." 10 pt apart; added 2026-12-15)
+            nxt = [m for m in ms if m[0] > own + 4 and m[1] == no + 1 and style(lines[m[2]][4]) == style(lines[mine[0][2]][4]) != 'x'
+                   and abs(lines[m[2]][0] - lines[mine[0][2]][0]) <= 16]
         if nxt:
             # up to the next number's line (figures included); text that dips lower may go to its middle, no further
             ny0 = nxt[0][0]; nl_ = lines[nxt[0][2]]; nmid = (nl_[1] + nl_[3]) / 2
@@ -731,6 +756,19 @@ for pid, pdf, page, no in jobs:
                 fm_no = next((m[1] for m in nm if m[0] == first_marker), None)
                 own_last = max((l for l in lines if l[1] >= start - 1 and l[1] < H * 0.93 and not is_footer(l, H, lines)), key=lambda l: l[1], default=None)
                 if (fm_no == 1 and no != 1) or (own_last and MARKS_END.search(own_last[4])): body = []
+                elif not body:
+                    # nothing read as carried over, but the next page's table opens with an unnumbered row holding text
+                    # above its first number: the rest of this problem (2009 Dhaka divisional P6, whose series is on the
+                    # next page; the line repeats in the file's other categories, so it read as boilerplate). No picture
+                    _tn = table_rows(pdf, page + 1); _carried = False
+                    if _tn:
+                        _c0, _c1 = _tn['numcol']
+                        for _r, _n in zip(_tn['rows'], _tn['numbered']):
+                            if first_marker is not None and _r[0] >= first_marker - 2: break
+                            _cg = doc(pdf)[page].render(scale=SCALE, crop=(_c0 + 2.5, H2 - (_r[1] - 1.5), W2 - (_c1 - 2.5), _r[0] + 1.5)).to_pil().convert('L')
+                            if _n or sum(_cg.histogram()[:150]) > 6: continue      # a numbered row or the header ("নং")
+                            if any(l[1] >= _r[0] - 1 and l[3] <= _r[1] + 1 and re.search(r'\w', l[4]) for l in nl): _carried = True; break
+                    if _carried: tally['continues on next page'] += 1; continue
                 if body and (first_marker is None or body[0][1] < first_marker - 4):
                     # the rest is joined below this page's part; it must end on that page, before the next problem.
                     # in a ruled table, the carried-over part is the unnumbered rows above the first number
@@ -793,6 +831,18 @@ for pid, pdf, page, no in jobs:
             else:
                 top = max(0, top - 12) + max(cand) / SCALE
                 tally.ctx['top2'] = round(top, 1)
+    _ans_end = None
+    if _pg_ans:
+        # the page prints each answer on a line of its own after the options: end the cut above the problem's answer
+        # line. Only when nothing but answer lines lies between it and the problem's end (added 2026-12-15)
+        _al = [l for l in lines if l[1] >= top - 1 and l[3] <= end + 2 and ANSLINE.match(l[4])]
+        if _al:
+            _a0 = min(l[1] for l in _al)
+            if any(l[1] >= _a0 - 1 and l[3] <= end + 2 and not ANSLINE.match(l[4]) for l in lines):
+                tally['answer line inside the problem'] += 1; continue
+            if any(l[1] < _a0 - 1 < l[3] for l in lines): tally['answer line inside the problem'] += 1; continue
+            end = _ans_end = _a0 - 2; tally.ctx['ans_trim'] = round(end, 1)
+        elif not nxt: tally['file prints answers'] += 1; continue   # its answer may be on the next page
     # a size outside 18-700 pt is suspicious, not impossible: a person may judge it (a whole-page problem is 700-800 pt)
     if not 18 <= end - top <= 700:
         if 8 <= end - top <= 820: soft = soft or 'implausible size'
@@ -808,7 +858,12 @@ for pid, pdf, page, no in jobs:
     if ph and not any(p in inside for p in ph): tally[soft or 'own text not inside'] += 1; continue
     x0, x1 = 0, W                       # full width, so figures beside the text are kept; blank sides are trimmed below
     img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - end, W - x1, top)).to_pil().convert('RGB')
-    if nxt:
+    if nxt and _ans_end is not None:
+        # ends above its answer line: the picture's bottom rows must be blank (nothing of the answer line shows)
+        _gb = img.convert('L')
+        if sum(_gb.crop((0, max(0, _gb.height - 3), _gb.width, _gb.height)).histogram()[:170]) > 4:
+            tally[soft or 'answer line inside the problem'] += 1; continue
+    elif nxt:
         # cut only along a fully blank row right beside the next number; nothing is ever discarded to make a cut fit
         lo, hi = max(ny0 - 14, own + 8), nmid
         img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - hi, W - x1, top)).to_pil().convert('RGB')
@@ -895,6 +950,8 @@ for pid, pdf, page, no in jobs:
             yellow = 0; tally.ctx['number_highlight'] = True
     _ct = coloured_text(doc(pdf)[page - 1], H, top, min(end, top + img.height / SCALE))
     _ans = bool(re.search(r'\bAns(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]\b', ' '.join(l[4] for l in lines if l[1] >= start - 1 and l[3] <= end + 2)))
+    # a tick printed after the right option (BdPhO 2023 selection papers: "b. 340 m/s✅") is an answer shown (2026-12-15)
+    if any(TICK.search(l[4]) for l in lines if l[3] >= top - 1 and l[1] <= end + 2): _ans = True
     # a file that prints answers on some pages also marks them in other ways (a small yellow highlight on one option,
     # BdPhO 2022 Regional A P04; sample of 2026-12-14): there, any colour on a text line counts
     _strict = has_answers(pdf)
@@ -935,7 +992,7 @@ for pid, pdf, page, no in jobs:
             if r_ > 225 and g_ > 215 and b_ < 120: yellow += 1
             elif r_ > 190 and g_ < 110 and b_ < 110: red += 1
         txt2 = ' '.join(l[4] for l in nl2 if l[1] >= t2 - 1 and l[3] <= e2 + 1)
-        if coloured_text(doc(pdf)[p2 - 1], H2, t2, e2) or yellow > (3 if _strict else 60) or red > (3 if _strict else 25) or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', txt2): tally[soft or 'answer may be visible'] += 1; continue
+        if coloured_text(doc(pdf)[p2 - 1], H2, t2, e2) or yellow > (3 if _strict else 60) or red > (3 if _strict else 25) or re.search(r'Ans(wer)?\s*[:.=-]\s*\(?[A-Ea-e0-9]', txt2) or TICK.search(txt2): tally[soft or 'answer may be visible'] += 1; continue
         if MARKUP.search(txt2): tally[soft or 'forum markup inside'] += 1; continue
         # join: the next page's part under this one, with a faint line where the page turns
         gap = int(10 * SCALE); jw = max(img.width, img2.width)
@@ -959,6 +1016,7 @@ for pid, pdf, page, no in jobs:
     if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: soft = soft or 'ink at top edge (after cut)'
     limit_y = (ny0 if nxt else (end if trow else H)) if _merged_pg else (nxt[0][0] if nxt else (end if trow else H))
     if _ruled_end is not None: limit_y = min(limit_y, _ruled_end)   # nothing below the next row's rule is this problem's
+    if _ans_end is not None: limit_y = min(limit_y, _ans_end + 2)  # its printed answer line, and below, is not shown
     mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H, lines))]
     if mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
         # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
@@ -982,6 +1040,11 @@ for pid, pdf, page, no in jobs:
     if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
     _bot = top + h1 / SCALE
+    # in a numbered table row, only the number column holds problem numbers: digits in the problem's own figure or text
+    # column ("2 3 / 6 5 4" of a number triangle, a magic square's "20 a 22") are its content (added 2026-12-15)
+    if trow is not None and tally.ctx.get('table_row'):
+        _nc0, _nc1 = tb['numcol']
+        ms = [m for m in ms if m[1] is None or _nc0 - 3 <= lines[m[2]][0] <= _nc1 + 1]
     if _merged_pg:
         # merged lines start above their number: place each number by its own glyph
         def _ny(l):
