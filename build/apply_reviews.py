@@ -1,53 +1,63 @@
 """Apply the decisions made in review_tool.py (build/review/decisions/*.csv). The latest decision per picture counts.
 
-  site picture marked Wrong   -> listed in crops_rejected.txt, its file and its crops.json entry removed
+  site picture marked Wrong   -> listed in crops_rejected.txt, its file and its crops.json entry removed; its box is
+                                 recorded in review/rejected.json
   held-back crop Accepted     -> copied to ../site/crops and added to crops.json (it is now a site picture)
-  held-back crop Rejected     -> listed in crops_rejected.txt (joins "Rejected by hand")
+  held-back crop Rejected     -> listed in crops_rejected.txt (joins "Rejected by hand"), its box recorded
   scanned row Accepted        -> as a held-back crop; its entry says the number was checked by a person, so
                                  crop_scanned.py leaves it alone
   scanned row Rejected        -> as a held-back crop
+  held for the owner          -> an accepted held-back crop found faulty when checked on its page (review/hold.txt).
+                                 The reviewer's Accept is not applied; the owner's decision in the "Held for the owner"
+                                 queue is: Accept publishes it anyway (and takes it off hold.txt), Reject rejects it
+  re-cut Accepted             -> a rejected problem cut again by crop_problems.py (review/recuts/): published, and
+                                 taken off crops_rejected.txt and review/rejected.json
+  re-cut Rejected             -> stays rejected; its box is added to review/rejected.json, so the same cut is not
+                                 offered again
   site picture marked OK      -> nothing changes; the decision is kept as the record that it was looked at
 
-A decision made on an older cut of a picture (recut since) is not applied. An accepted crop listed in
-review/hold.txt (id, tab, reason) is not published: it was found faulty when checked on its page (a line or figure
-cut off, an answer showing) and waits for the owner. Without --yes this only prints what it
+A decision made on an older cut of a picture (recut since) is not applied. Without --yes this only prints what it
 would do. Then run build_data.py --with-papers, verify_papers.py, check_site.py and make_single_file.py.
 
 Usage: python apply_reviews.py [--yes]
 """
-import csv, json, os, shutil, sys, time
+import json, os, shutil, sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from review_tool import DEC_DIR, REV, CAND_DIR, SCAN_DIR, SITE_CROPS, decisions, sig
+from review_tool import DEC_DIR, REV, CAND_DIR, SCAN_DIR, RECUT_DIR, SITE_CROPS, HOLD_P, REJ_P, decisions, sig, read_hold
 
 yes = '--yes' in sys.argv
 crops_p = os.path.join(HERE, 'crops.json'); cand_p = os.path.join(REV, 'candidates.json'); rej_p = os.path.join(HERE, 'crops_rejected.txt')
 crops = json.load(open(crops_p))
-cands = json.load(open(cand_p, encoding='utf-8')) if os.path.exists(cand_p) else {}
-scan_p = os.path.join(REV, 'scan_candidates.json')
-scans = json.load(open(scan_p, encoding='utf-8')) if os.path.exists(scan_p) else {}
-QUEUE = {'candidates': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR)}
+def jload(p): return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+cands = jload(cand_p)
+scan_p = os.path.join(REV, 'scan_candidates.json'); scans = jload(scan_p)
+recut_p = os.path.join(REV, 'recuts.json'); recuts = jload(recut_p)
+rej_rec = jload(REJ_P)
+QUEUE = {'candidates': (cands, CAND_DIR), 'held': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR), 'recuts': (recuts, RECUT_DIR)}
 rejected = {l.split('\t')[0].strip() for l in open(rej_p, encoding='utf-8') if l.strip() and not l.startswith('#')}
-today = time.strftime('%Y-%m-%d')
-hold_p = os.path.join(REV, 'hold.txt')
-hold = {l.split('\t')[0].strip(): l.split('\t', 1)[1].strip() for l in open(hold_p, encoding='utf-8')
-        if '\t' in l and not l.startswith('#')} if os.path.exists(hold_p) else {}
+hold = read_hold()
 
+dec = decisions()
 wrong, accept, reject, held, stale, ok = [], [], [], [], 0, 0
-for (mode, pid), d in sorted(decisions().items()):
-    if mode not in ('pictures', 'candidates', 'scans'): continue
+for (mode, pid), d in sorted(dec.items()):
+    if mode not in ('pictures', 'candidates', 'held', 'scans', 'recuts'): continue
     src = crops if mode == 'pictures' else QUEUE[mode][0]
     v = src.get(pid)
     if not v: continue                       # already applied, or no longer there
+    if mode == 'held' and pid not in hold: continue
+    if mode == 'candidates' and pid in hold:
+        if ('held', pid) not in dec and d['decision'] == 'accept': held.append(pid)
+        if d['decision'] == 'accept' or ('held', pid) in dec: continue        # the owner's decision on it counts
     if d['sig'] != sig(v): stale += 1; continue
     if mode == 'pictures' and d['decision'] == 'wrong': wrong.append((pid, d))
     elif mode == 'pictures' and d['decision'] == 'ok': ok += 1
-    elif d['decision'] == 'accept' and pid in hold: held.append(pid)
     elif d['decision'] == 'accept': accept.append((pid, d, mode))
     elif d['decision'] == 'reject': reject.append((pid, d, mode))
 
-print(f'site pictures: {ok} OK, {len(wrong)} wrong; held-back crops and scanned rows: {len(accept)} accepted, {len(reject)} rejected, {len(held)} accepted but held (review/hold.txt); {stale} decisions on older cuts skipped')
+print(f'site pictures: {ok} OK, {len(wrong)} wrong; queues: {len(accept)} accepted, {len(reject)} rejected, '
+      f'{len(held)} accepted but held for the owner (review/hold.txt); {stale} decisions on older cuts skipped')
 for pid, d in wrong: print('  take down', pid, '-', d['kind'], d['note'])
 for pid, d, m in accept: print('  publish  ', pid, '(' + m + ')')
 for pid in held: print('  held     ', pid, '-', hold[pid])
@@ -58,31 +68,55 @@ if not yes:
 def why(d, extra=''):
     t = ', '.join(x for x in (extra, d['kind'], d['note']) if x)
     return f"{t} (review tool, {d['reviewer']}, {d['time'][:10]})"
+def record(pid, v, reason):
+    """Keep the rejected cut's box, so the Rejected view can show it and a re-cut must differ from it."""
+    r = rej_rec.setdefault(pid, {'rejected_boxes': []})
+    r.update({k: v[k] for k in ('pdf', 'p', 'box', 'p2', 'box2') if k in v}); r['reason'] = reason
+    r['pdf'] = r.get('pdf', '').replace('\\', '/')
+    if v.get('box'): r['rejected_boxes'].append([v.get('p'), v.get('box'), v.get('p2'), v.get('box2')])
+WHAT = {'candidates': 'held-back crop rejected: ', 'held': 'held-back crop rejected by the owner: ', 'scans': 'scanned row rejected: ',
+        'recuts': 're-cut rejected: '}
 with open(rej_p, 'a', encoding='utf-8', newline='\n') as f:
     for pid, d in wrong:
-        if pid not in rejected: f.write(f"{pid}\t{why(d, 'site picture marked wrong')}\n")
+        reason = why(d, 'site picture marked wrong')
+        if pid not in rejected: f.write(f"{pid}\t{reason}\n")
+        record(pid, crops[pid], reason)
         fn = os.path.join(SITE_CROPS, crops[pid]['f'])
         if os.path.exists(fn): os.remove(fn)
         del crops[pid]
     for pid, d, m in reject:
         q, qdir = QUEUE[m]
-        what = 'held-back crop rejected: ' if m == 'candidates' else 'scanned row rejected: '
-        if pid not in rejected: f.write(f"{pid}\t{why(d, what + q[pid].get('why', ''))}\n")
+        reason = why(d, WHAT[m] + q[pid].get('why', ''))
+        if pid not in rejected: f.write(f"{pid}\t{reason}\n")
+        if m != 'scans': record(pid, q[pid], reason)       # a scan's box is approximate
         fn = os.path.join(qdir, q[pid]['f'])
         if os.path.exists(fn): os.remove(fn)
         del q[pid]
+unrej = set()
 for pid, d, m in accept:
     q, qdir = QUEUE[m]
     v = q.pop(pid)
     shutil.copyfile(os.path.join(qdir, v['f']), os.path.join(SITE_CROPS, v['f']))
-    if m == 'candidates':
-        e = {k: v[k] for k in ('f', 'w', 'h', 'p', 'box', 'pdf', 'last', 'p2', 'box2') if k in v}
-        e['from'] = f"held back ({v.get('why')}), accepted in review by {d['reviewer']} {d['time'][:10]}"
-    else:   # a scan's box is only approximate (the page was straightened): kept out of the entry
+    if os.path.exists(os.path.join(qdir, v['f'])): os.remove(os.path.join(qdir, v['f']))
+    if m == 'scans':    # a scan's box is only approximate (the page was straightened): kept out of the entry
         e = {k: v[k] for k in ('f', 'w', 'h', 'p', 'pdf', 'p2') if k in v}
         e['from'] = f"scan row numbered by position, number checked in review by {d['reviewer']} {d['time'][:10]}"
+    else:
+        e = {k: v[k] for k in ('f', 'w', 'h', 'p', 'box', 'pdf', 'last', 'p2', 'box2') if k in v}
+        e['from'] = {'candidates': f"held back ({v.get('why')}), accepted in review by {d['reviewer']} {d['time'][:10]}",
+                     'held': f"held back ({v.get('why')}), found faulty ({hold.get(pid)}), published by the owner's decision ({d['reviewer']} {d['time'][:10]})",
+                     'recuts': f"re-cut after a rejection, accepted in review by {d['reviewer']} {d['time'][:10]}"}[m]
     crops[pid] = e
+    if m == 'recuts': unrej.add(pid); rej_rec.pop(pid, None)
+hold_out = {p for p in hold if p not in cands}          # decided (published or rejected): off the hold list
+if hold_out and os.path.exists(HOLD_P):
+    keep = [l for l in open(HOLD_P, encoding='utf-8') if l.split('\t')[0].strip() not in hold_out]
+    open(HOLD_P, 'w', encoding='utf-8', newline='\n').writelines(keep)
+if unrej:
+    keep = [l for l in open(rej_p, encoding='utf-8') if l.split('\t')[0].strip() not in unrej]
+    open(rej_p, 'w', encoding='utf-8', newline='\n').writelines(keep)
 json.dump(crops, open(crops_p, 'w'), indent=0, sort_keys=True)
 json.dump(cands, open(cand_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
-if os.path.exists(scan_p) or scans: json.dump(scans, open(scan_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
+for p, obj in ((scan_p, scans), (recut_p, recuts), (REJ_P, rej_rec)):
+    if os.path.exists(p) or obj: json.dump(obj, open(p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
 print('applied. Now rebuild: build_data.py --with-papers, verify_papers.py, check_site.py, make_single_file.py')
