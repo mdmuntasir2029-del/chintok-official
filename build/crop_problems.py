@@ -64,6 +64,11 @@ jobs = []; tally0 = Counter(); siblings = {}
 # pictures a person found faulty (crops_rejected.txt: problem id, tab, reason): not cut again
 _rj = os.path.join(HERE, 'crops_rejected.txt')
 rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else set()
+# re-cuts (2026-12-14): a rejected problem whose rejected cut is recorded (review/rejected.json) is cut again each run;
+# a cut that passes every check and differs from every rejected one goes to review/recuts/ for a person, never to the site
+_rjj = os.path.join(HERE, 'review', 'rejected.json')
+rej_rec = json.load(open(_rjj, encoding='utf-8')) if os.path.exists(_rjj) else {}
+recut_ids = {k for k in rejected if rej_rec.get(k, {}).get('rejected_boxes')}
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
 cat_of = {}
 rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
@@ -86,7 +91,7 @@ for o in ['BdMO', 'BdPhO']:
         if scope == 'national' and not r['round'].startswith('National'): continue
         if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: continue   # forum transcriptions show raw markup
         if scope == 'new' and r['problem_id'] in existing: continue
-        if r['problem_id'] in rejected: tally0['rejected by a person'] += 1; continue
+        if r['problem_id'] in rejected and r['problem_id'] not in recut_ids: tally0['rejected by a person'] += 1; continue
         cand_rows.append((r['problem_id'], _pdf, _pg, int(_no)))
 
 # position numbers count only in files whose positions run 1, 2, 3 ... in the archive's order with none missing
@@ -205,9 +210,22 @@ def has_drawing(pg, H, top, end):
         if H - t >= top - 4 and H - b <= end + 4 and (r - l) > 25 and (t - b) > 18: return True
     return False
 
-def is_footer(l, H):
+MONTHS = re.compile(r'(?i)\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b')
+def is_footer(l, H, lines=None):
     """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
     if l[1] < H * 0.86: return False
+    # not footers (2026-12-14, held-back crops a reviewer rejected as cut off): a question ("... the 2019th letter?"),
+    # a sentence of English words with no month name, and a number standing level with a line of text (the
+    # denominator of N/24 extracted as its own line) all belong to the problem
+    if re.search(r'\?\s*$', l[4]): return False
+    if len(re.findall(r'[A-Za-z]{2,}', l[4])) >= 5 and not MONTHS.search(l[4]): return False
+    if len(re.findall(r'[A-Za-z]{2,}', l[4])) >= 9: return False      # a date and venue line is shorter than a sentence
+    if lines is not None and any(o is not l and o[1] < l[3] - 1 and o[3] > l[1] + 1 and len(re.findall(r'[^\W\d_]', o[4])) >= 3
+                                 and not re.search(r'(?<![0-9০-৯])(20[0-2][0-9]|২০[০-২][০-৯])(?![0-9০-৯])', o[4]) for o in lines): return False
+    # a footer is the last text on its page: an English sentence below (the problem's English half under a Bangla line
+    # that holds "2026") means this line is the problem's own
+    if lines is not None and any(o[1] > l[3] - 1 and len(re.findall(r'[A-Za-z]{2,}', o[4])) >= 4 and not MONTHS.search(o[4])
+                                 and not re.search(r'(?<![0-9০-৯])(20[0-2][0-9]|২০[০-২][০-৯])(?![0-9০-৯])', o[4]) for o in lines): return False
     # not footers (2026-12-14, BdMO 2006 divisional P09, whose last line was dropped as one):
     # a line of separate small digits ("2 2 2") is a row of superscripts extracted on their own, not a page number;
     # a line holding six digits in a row ("200520042003 - ...") is a number, not a date
@@ -572,6 +590,8 @@ result, tally = {}, Tally()
 # crops kept for review (see `soft` below): build/review/candidates/, listed in build/review/candidates.json
 CAND_OUT = os.path.join(DRY_OUT if dry else os.path.join(HERE, 'review'), 'candidates'); os.makedirs(CAND_OUT, exist_ok=True)
 candidates = {}
+RECUT_OUT = os.path.join(DRY_OUT if dry else os.path.join(HERE, 'review'), 'recuts'); os.makedirs(RECUT_OUT, exist_ok=True)
+recuts = {}
 # how many problems' archive texts carry each phrase: a paper's instructions box copied into the archive text
 # ("... have to be written on the specified ...") is in 25 to 87 of them, generic openers in 28-31; a problem reused
 # across regional papers is in at most 19 (2026-12-06). Phrases in 25 or more identify no problem.
@@ -709,7 +729,7 @@ for pid, pdf, page, no in jobs:
                 body = lead_lines(pdf, page + 1, H2, nl, first_marker)
                 # not carried over: the next page opens with problem 1 (a new paper), or this problem ends with its marks
                 fm_no = next((m[1] for m in nm if m[0] == first_marker), None)
-                own_last = max((l for l in lines if l[1] >= start - 1 and l[1] < H * 0.93 and not is_footer(l, H)), key=lambda l: l[1], default=None)
+                own_last = max((l for l in lines if l[1] >= start - 1 and l[1] < H * 0.93 and not is_footer(l, H, lines)), key=lambda l: l[1], default=None)
                 if (fm_no == 1 and no != 1) or (own_last and MARKS_END.search(own_last[4])): body = []
                 if body and (first_marker is None or body[0][1] < first_marker - 4):
                     # the rest is joined below this page's part; it must end on that page, before the next problem.
@@ -739,10 +759,10 @@ for pid, pdf, page, no in jobs:
             if content_end(lines, H, start) is None: tally['no content'] += 1; continue
             end = H * 0.93                      # to the foot of the content area; blank space is trimmed below
             # text printed lower than that (options near the page foot) still belongs to the problem, footers excepted
-            _low = [l[3] for l in lines if l[1] > start + 4 and l[1] < H - 12 and not is_footer(l, H)]
+            _low = [l[3] for l in lines if l[1] > start + 4 and l[1] < H - 12 and not is_footer(l, H, lines)]
             if _low and max(_low) + 2 > end: end = min(H - 6, max(_low) + 2)
             # stop above a footer only when it is unmistakable (losing a line of the question is far worse than keeping a footer)
-            foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H)]
+            foot = [l[1] for l in lines if l[1] > start + 4 and is_footer(l, H, lines)]
             if foot: end = min(end, min(foot) - 2)
         # lines above the start, including one that overlaps a tall number line by a few points (the previous problem's last line)
         prev = [l[3] for l in lines if l[3] <= start + 8 and l[1] < start - 2]
@@ -893,7 +913,7 @@ for pid, pdf, page, no in jobs:
         if cont['rows2']: t2, e2 = cont['rows2']
         else:
             t2 = max(b0 - 6, max((l[3] + 0.5 for l in nl2 if l[3] <= b0 + 1 and l[1] < b0 - 2), default=0))
-            stops = [l[1] for l in nl2 if l[1] > body[-1][1] + 1 and (is_footer(l, H2) or LEAD_SKIP.search(l[4]) or HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35))]
+            stops = [l[1] for l in nl2 if l[1] > body[-1][1] + 1 and (is_footer(l, H2, nl2) or LEAD_SKIP.search(l[4]) or HEAD.search(l[4]) or (NEW_PART.search(l[4]) and l[1] < H2 * 0.35))]
             # an answer line or the rough-sheet label ends the problem, even where the skipped boilerplate ran past it
             stops += [l[1] for l in nl2 if l[1] > body[0][1] + 1 and (LEAD_SKIP.search(l[4]) or re.match(r'\s*Rough\s+Sheet\s*$', l[4], re.I))]
             e2 = min([H2 * 0.93] + stops + ([fm] if fm is not None else [])) - 1
@@ -939,11 +959,11 @@ for pid, pdf, page, no in jobs:
     if not trow and not ruled_top and sum(1 for y in (0, 1) for x, v in enumerate(gg.tobytes()[y * gg.width:(y + 1) * gg.width]) if v < 130 and x not in _rc) > 16: soft = soft or 'ink at top edge (after cut)'
     limit_y = (ny0 if nxt else (end if trow else H)) if _merged_pg else (nxt[0][0] if nxt else (end if trow else H))
     if _ruled_end is not None: limit_y = min(limit_y, _ruled_end)   # nothing below the next row's rule is this problem's
-    mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H))]
+    mine_lines = [l for l in lines if l[1] >= start - 1 and (l[1] + l[3]) / 2 < limit_y - 2 and len(re.findall(r'[^\W\d_]', l[4])) >= 2 and (nxt or not is_footer(l, H, lines))]
     if mine_lines and any(l[3] - l[1] > 40 for l in mine_lines):
         # merged lines report bottoms far below their text: ask the glyphs whether any of this problem lies below the cut
         # the last problem on a page: its letters end above the footer (school name, date), which is not its text
-        _lim = limit_y if nxt else min([limit_y] + [l[1] for l in lines if is_footer(l, H) and l[1] > start])
+        _lim = limit_y if nxt else min([limit_y] + [l[1] for l in lines if is_footer(l, H, lines) and l[1] > start])
         if letters_below(doc(pdf)[page - 1], H, start, _lim, top + h1 / SCALE): soft = soft or 'own line cut off'
     elif mine_lines and top + h1 / SCALE < max(l[3] for l in mine_lines) - 4:
         _lo = max(mine_lines, key=lambda l: l[3])
@@ -982,6 +1002,15 @@ for pid, pdf, page, no in jobs:
     if _strict and (not nxt or cont): soft = soft or 'last on its page, in a file that prints answers'
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
     _box = [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)]
+    if pid in recut_ids:
+        # a re-cut of a rejected problem: only a whole cut, unlike every rejected one, goes to a person
+        def _same(rb): return rb[0] == page and rb[1] and all(abs(a - b) <= 2 for a, b in zip(rb[1], _box))
+        if soft or any(_same(rb) for rb in rej_rec[pid]['rejected_boxes']): tally['re-cut: no better than the rejected cut'] += 1; continue
+        img.save(os.path.join(RECUT_OUT, name), 'WEBP', quality=72, method=6)
+        recuts[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': _box, 'pdf': pdf, 'last': 0 if nxt else 1,
+                       'why': 're-cut; the earlier cut was rejected: ' + rej_rec[pid].get('reason', ''), 'text': (texts.get(pid) or '')[:900]}
+        if cont: recuts[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
+        tally['re-cut, for review'] += 1; continue
     if soft:
         # handover plan, step 1 (2026-12-14): a crop stopped only by a judgement-style check (edge ink, size, a figure
         # mentioned, mid-sentence end, a line cut off) passed every hard rule above (answers, other numbers, headings).
@@ -999,7 +1028,17 @@ for pid, pdf, page, no in jobs:
     if only: print(pid, 'cut', result[pid]['box'], tally.ctx)
 
 for d in docs.values(): d.close()
-json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)   # why each problem got no picture
+for k in recut_ids: tally.why.pop(k, None)          # still rejected by a person, whatever the re-cut did
+json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)
+# the re-cut queue, like the review queue: this run's re-cuts replace the old ones of every problem it looked at
+_rq_p = os.path.join(os.path.dirname(RECUT_OUT), 'recuts.json')
+_rq = json.load(open(_rq_p, encoding='utf-8')) if os.path.exists(_rq_p) else {}
+for pid, *_ in jobs: _rq.pop(pid, None)
+_rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected}
+json.dump(_rq, open(_rq_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
+for fn in os.listdir(RECUT_OUT):
+    if fn not in {v['f'] for v in _rq.values()}: os.remove(os.path.join(RECUT_OUT, fn))
+print('re-cuts of rejected problems for review:', len(recuts), '(queue now', len(_rq), ')')   # why each problem got no picture
 # the review queue: this run's candidates replace the old ones for every problem this run looked at
 _cj = os.path.join(os.path.dirname(CAND_OUT), 'candidates.json')
 _cq = json.load(open(_cj, encoding='utf-8')) if os.path.exists(_cj) else {}

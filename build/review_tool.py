@@ -8,6 +8,12 @@ Two queues:
   scans       rows of scanned table papers whose number could not be read, numbered by their position
               (build/review/scan_candidates.json, written by crop_scanned.py): Accept only when the number printed
               in the row is the one proposed
+  held        held-back crops a reviewer accepted that were then found faulty on their page (build/review/hold.txt,
+              with the fault): for the owner, Accept publishes anyway, Reject rejects
+  recuts      problems a person rejected, cut again by crop_problems.py with a different box (build/review/recuts.json):
+              Accept or Reject
+  rejected    every rejected problem (build/crops_rejected.txt) on its page with the rejected box, where one is
+              recorded (build/review/rejected.json), and the reason: to look at only
 
 Decisions are saved as you go, one file per reviewer: build/review/decisions/<name>.csv. Several people can share
 the work: each picks "part k of n" (the papers are split into n parts of about equal size). Nothing on the site
@@ -31,8 +37,13 @@ SITE_CROPS = os.path.normpath(os.path.join(HERE, '..', 'site', 'crops'))
 REV = os.path.join(HERE, 'review')
 CAND_DIR = os.path.join(REV, 'candidates')
 SCAN_DIR = os.path.join(REV, 'scan_candidates')
+RECUT_DIR = os.path.join(REV, 'recuts')
+HOLD_P = os.path.join(REV, 'hold.txt')
+REJ_P = os.path.join(REV, 'rejected.json')
 MODES = {'pictures': (os.path.join(HERE, 'crops.json'), SITE_CROPS), 'candidates': (os.path.join(REV, 'candidates.json'), CAND_DIR),
-         'scans': (os.path.join(REV, 'scan_candidates.json'), SCAN_DIR)}
+         'scans': (os.path.join(REV, 'scan_candidates.json'), SCAN_DIR), 'held': (os.path.join(REV, 'candidates.json'), CAND_DIR),
+         'recuts': (os.path.join(REV, 'recuts.json'), RECUT_DIR), 'rejected': (REJ_P, None)}
+DECIDE = ('pictures', 'candidates', 'scans', 'held', 'recuts')      # "rejected" is to look at only
 DEC_DIR = os.path.join(REV, 'decisions')
 CACHE = os.path.join(REV, 'cache')
 SCALE = 1.6
@@ -49,10 +60,23 @@ def sig(v):
     """What was looked at: a recut picture (other file, box or size) needs a new look."""
     return hashlib.sha1(json.dumps([v.get('f'), v.get('box'), v.get('box2'), v.get('w'), v.get('h')]).encode()).hexdigest()[:12]
 
+def read_hold():
+    """build/review/hold.txt: problem id, tab, the fault found on its page."""
+    if not os.path.exists(HOLD_P): return {}
+    return {l.split('\t')[0].strip(): l.split('\t', 1)[1].strip() for l in open(HOLD_P, encoding='utf-8') if '\t' in l and not l.startswith('#')}
+
 def load(mode):
     path = MODES[mode][0]
     if not os.path.exists(path): return {}
-    return json.load(open(path, encoding='utf-8'))
+    d = json.load(open(path, encoding='utf-8'))
+    if mode == 'held':
+        h = read_hold()
+        d = {k: dict(v, why=f"{h[k]} (first held back because: {v.get('why')})") for k, v in d.items() if k in h}
+    elif mode == 'rejected':
+        rj = os.path.join(HERE, 'crops_rejected.txt')
+        reason = {l.split('\t')[0].strip(): (l.split('\t', 1) + [''])[1].strip() for l in open(rj, encoding='utf-8') if l.strip() and not l.startswith('#')}
+        d = {k: dict(d.get(k, {}), why=r, f='') for k, r in reason.items()}
+    return d
 
 def risk(v):
     """Rough order for 'riskiest first': no box to check against, joined over two pages, tall, the last on a page."""
@@ -61,8 +85,8 @@ def risk(v):
 def items(mode):
     out = []
     for pid, v in load(mode).items():
-        out.append({'id': pid, 'f': v['f'], 'p': v.get('p'), 'p2': v.get('p2'), 'box': v.get('box'), 'box2': v.get('box2'),
-                    'paper': os.path.relpath(norm_pdf(v['pdf']), ROOT).replace('\\', '/'), 'sig': sig(v), 'risk': risk(v),
+        out.append({'id': pid, 'f': v.get('f'), 'p': v.get('p'), 'p2': v.get('p2'), 'box': v.get('box'), 'box2': v.get('box2'),
+                    'paper': os.path.relpath(norm_pdf(v['pdf']), ROOT).replace('\\', '/') if v.get('pdf') else '', 'sig': sig(v), 'risk': risk(v),
                     'why': v.get('why'), 'text': v.get('text'), 'from': v.get('from'), 'guess': v.get('guess')})
     out.sort(key=lambda r: (r['paper'], r['id']))
     return out
@@ -120,15 +144,15 @@ class H(BaseHTTPRequestHandler):
                 d = dec.get(it['id'])
                 if d: it['dec'] = {'decision': d['decision'], 'kind': d['kind'], 'note': d['note'], 'by': d['reviewer'], 'stale': d['sig'] != it['sig']}
             return self.send(200, json.dumps({'items': its, 'kinds': KINDS}, ensure_ascii=False))
-        m = re.fullmatch(r'/crop/(pictures|candidates|scans)/([A-Za-z0-9_\-]+\.webp)', path)
+        m = re.fullmatch(r'/crop/(pictures|candidates|scans|held|recuts)/([A-Za-z0-9_\-]+\.webp)', path)
         if m:
             fn = os.path.join(MODES[m.group(1)][1], m.group(2))
             if not os.path.exists(fn): return self.send(404, '{}')
             return self.send(200, open(fn, 'rb').read(), 'image/webp')
-        m = re.fullmatch(r'/page/(pictures|candidates|scans)/([^/]+)/([12])\.png', path)
+        m = re.fullmatch(r'/page/(pictures|candidates|scans|held|recuts|rejected)/([^/]+)/([12])\.png', path)
         if m:
             v = load(m.group(1)).get(unquote(m.group(2)))
-            if not v: return self.send(404, '{}')
+            if not v or not v.get('pdf'): return self.send(404, '{}')
             second = m.group(3) == '2'
             p = v.get('p2') if second else v.get('p')
             if not p: return self.send(404, '{}')
@@ -145,7 +169,7 @@ class H(BaseHTTPRequestHandler):
         try: b = json.loads(self.rfile.read(n))
         except ValueError: return self.send(400, '{}')
         name = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('reviewer', '')))[:30]
-        if not name or b.get('mode') not in MODES or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
+        if not name or b.get('mode') not in DECIDE or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
             return self.send(400, json.dumps({'error': 'reviewer, mode and decision are needed'}))
         v = load(b['mode']).get(b.get('problem_id'))
         if not v: return self.send(404, json.dumps({'error': 'no such picture'}))
@@ -195,7 +219,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option></select></label>
+ <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="rejected">Rejected (to look at only)</option></select></label>
  <label>Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
  <label>Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label>Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option></select></label>
@@ -222,9 +246,10 @@ function partOf(){ // split by paper into n parts of about equal size
 // The list always holds every picture of the part (or, with "Show: wrong", every one marked wrong), so Back (K) can
 // return to any picture, also one marked in an earlier session. "To do" only decides where you start and makes
 // Next/Skip pass over pictures already marked.
-const todo=x=>!x.dec||x.dec.stale;
+const todo=x=>$('#mode').value!=='rejected'&&(!x.dec||x.dec.stale);
 function nextIdx(from){if($('#show').value!=='todo') return Math.min(LIST.length,from);let j=from;while(j<LIST.length&&!todo(LIST[j])) j++;return j}
 function counts(){const mine=partOf(),done=mine.filter(x=>!todo(x)).length;
+  if($('#mode').value==='rejected'){$('#bar i').style.width='0';$('#count').textContent=`${mine.length} rejected problems in this part (${mine.filter(x=>x.box).length} with the rejected cut recorded)`;return}
   $('#bar i').style.width=(mine.length?100*done/mine.length:0)+'%';
   $('#count').textContent=`${done} of ${mine.length} reviewed in this part · ${mine.length-done} to do`}
 function build(reset){
@@ -236,14 +261,24 @@ function build(reset){
 }
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function show1(){
-  const it=LIST[i],mode=$('#mode').value,cand=mode!=='pictures',scan=mode==='scans';
+  const it=LIST[i],mode=$('#mode').value,cand=mode!=='pictures',scan=mode==='scans',rej=mode==='rejected';
+  if(rej&&it){$('#main').innerHTML=`<div class="card"><h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)}${it.p?' · page '+it.p+(it.p2?' and '+it.p2:''):' · page not known'} · ${i+1} of ${LIST.length}</p>
+   <div class="why">Rejected: <b>${esc(it.why)}</b></div>
+   <div class="why">${it.box?'The red box on the page is the cut that was rejected. A better cut, when the cutter finds one, goes to “Re-cuts of rejected problems”.':'No cut is recorded for this problem (a picture handed over without a box, or one rejected before boxes were kept): only the page is shown, and it is not cut again.'}</div>
+   <div class="acts"><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Next <kbd>L</kbd></button></div>
+   <div class="keys">This list is to look at only. <kbd>K</kbd> back · <kbd>L</kbd> next · <kbd>Z</kbd> zoom page</div></div>
+   <div class="card" id="pages">${it.p?`<img id="pg1" src="/page/rejected/${encodeURIComponent(it.id)}/1.png" alt="page ${it.p}">${it.p2?`<img src="/page/rejected/${encodeURIComponent(it.id)}/2.png" alt="page ${it.p2}">`:''}`:'<div class="empty">No page recorded.</div>'}</div>`;
+   $('#bback').onclick=()=>go(-1);$('#bskip').onclick=()=>go(1);
+   if($('#pg1')) $('#pg1').onload=()=>{if(it.box){const im=$('#pg1'),s=im.clientWidth/im.naturalWidth*1.6;$('#pages').scrollTop=Math.max(0,it.box[1]*s-80)}};return}
   if(!it){$('#main').innerHTML=`<div class="empty">${LIST.length?'Nothing left to do here. <kbd>K</kbd> goes back to the last picture; c':'Nothing here. C'}hange “Show” or the part to see more.</div>`;return}
   const d=it.dec&&!it.dec.stale?it.dec:null;
   const pg=`/page/${mode}/${encodeURIComponent(it.id)}/`;
   $('#main').innerHTML=`<div class="card">
    <h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)} · page ${it.p}${it.p2?' and '+it.p2:''} · ${i+1} of ${LIST.length}${it.from?' · '+esc(it.from):''}</p>
    <img id="crop" src="/crop/${mode}/${it.f}" alt="the picture">
-   ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">Held back because: <b>${esc(it.why)}</b></div>`:''}
+   ${mode==='held'?`<div class="rule">For the owner. A reviewer accepted this crop, then it was found faulty on its page. Accept publishes it anyway; Reject rejects it.</div>`:''}
+   ${mode==='recuts'?`<div class="rule">This problem was rejected before; this is a new cut with a different box. Accept only if the whole problem is here and nothing else.</div>`:''}
+   ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">${mode==='recuts'?'Here because':mode==='held'?'Held because':'Held back because'}: <b>${esc(it.why)}</b></div>`:''}
    ${it.box||scan?'':'<div class="why">This picture has no recorded box: compare it with the page by eye.</div>'}
    <div class="rule">${cand?'Reject':'Wrong'} if any answer is visible, or any part of another problem, or any of this problem is missing.</div>
    ${it.text?`<details><summary>The archive's text for this problem (machine-extracted, for checking only)</summary><pre>${esc(it.text)}</pre></details>`:''}
@@ -275,6 +310,7 @@ document.addEventListener('keydown',e=>{
   if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value!=='pictures'?'reject':'wrong',KINDS[+k-1]);return}
   if(typing){if(e.key==='Escape') $('#kinds').classList.remove('on');return}
   if(e.target.tagName==='SELECT') return;
+  if($('#mode').value==='rejected'&&(k==='j'||k==='f'||k==='enter')) return;
   if(k==='j'||k==='enter'){e.preventDefault();decide($('#mode').value!=='pictures'?'accept':'ok')}
   else if(k==='f'){e.preventDefault();$('#kinds').classList.add('on')}
   else if(k==='k') go(-1); else if(k==='l') go(1);
