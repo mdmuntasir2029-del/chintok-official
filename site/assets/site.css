@@ -92,13 +92,14 @@ p { margin: 0 0 14px; }
 .prose li { margin-bottom: 8px; }
 
 /* ---------- the header: the top margin of the khata page, plain paper with no ruling; its foot is the red top-margin line.
-   The logo sits in the square where that line meets the left margin line. */
+   The square where that line meets the left margin line is left empty. */
 .nav { position: sticky; top: 0; z-index: 50; background: var(--margin-line), var(--bg); color: var(--ink); padding-top: env(safe-area-inset-top); border-bottom: 2px solid var(--mrule); }
 .nav::after { display: none; }
 .nav .wrap { display: flex; align-items: stretch; gap: 4px; min-height: var(--mx); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 18px; margin-right: auto; padding: 0; min-height: var(--mx); white-space: nowrap; text-decoration: none; }
-/* the owner's logo, a hand-written wordmark, in the ink colour of the theme (the PNG is only its shape) */
-.brand .logo { flex: none; position: absolute; width: calc(var(--mx) - 8px); aspect-ratio: 250 / 133; left: 4px; top: calc(env(safe-area-inset-top) + var(--mx) / 2); transform: translateY(-50%); background: var(--navy); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
+/* the owner's logo, a hand-written wordmark, beside the name in the header (the margin square stays empty); painted in the theme's ink, the PNG is only its shape */
+.brand .logo { flex: none; height: 30px; aspect-ratio: 250 / 133; background: var(--navy); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
+@media (max-width: 760px) { .brand .logo { height: 24px; } }
 .navlinks { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
 .navlinks::-webkit-scrollbar { display: none; }
 .navlinks .long { white-space: pre; }
@@ -106,12 +107,48 @@ p { margin: 0 0 14px; }
 .navlinks a:hover { background: var(--bg2); }
 /* the current page: navy, bold, underlined in navy just above the red margin line */
 .navlinks a[aria-current="page"] { color: var(--navy); font-weight: 700; box-shadow: inset 0 -3px 0 var(--navy); }
-.theme-btn { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
-.theme-btn:hover { background: var(--bg2); }
-.theme-btn:focus-visible, .nav a:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.theme-btn, .icon-btn { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-btn:hover, .icon-btn:hover { background: var(--bg2); }
+.icon-btn[aria-current="page"] { color: var(--navy); box-shadow: inset 0 -3px 0 var(--navy); border-radius: 4px 4px 0 0; }
+.theme-btn:focus-visible, .nav a:focus-visible, .pm-btn:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 .theme-btn .i-sun { display: none; }
 :root[data-theme="dark"] .theme-btn .i-sun { display: block; }
 :root[data-theme="dark"] .theme-btn .i-moon { display: none; }
+
+/* the page menu: its button fills the square where the top and left margin lines meet; the list drops below it */
+.pagemenu { position: absolute; left: 0; top: env(safe-area-inset-top); width: calc(var(--mx) - 1px); height: var(--mx); z-index: 2; }
+.pm-btn { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.pm-btn:hover, .pagemenu.open .pm-btn { background: var(--bg2); }
+/* on one of the menu's pages the button is navy, so the visitor can see where they are */
+.pm-btn.here { color: var(--navy); }
+.pm-btn.here svg path { stroke-width: 2.4; }
+.pm-list { position: absolute; left: 0; top: 100%; min-width: 220px; margin-top: 2px; padding: 6px 0; background: var(--bg); border: 1.5px solid var(--navy); border-radius: 0 var(--radius) var(--radius) var(--radius); box-shadow: 0 10px 28px rgba(17, 26, 58, 0.16); display: grid; }
+.pm-list[hidden] { display: none; }
+.pm-list a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; color: var(--ink); font-size: 16px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.pm-list a:hover { background: var(--bg2); }
+.pm-list a[aria-current="page"] { color: var(--navy); font-weight: 700; box-shadow: inset 3px 0 0 var(--navy); }
+.pm-list a:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pm-list:not([hidden]) { animation: pm-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: top left; }
+  @keyframes pm-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+
+/* ---------- Settings and help */
+.setgrid { display: grid; gap: clamp(28px, 4vw, 44px); padding-bottom: clamp(36px, 5.5vw, 72px); }
+.setblock { max-width: 72ch; }
+.setblock .h3 { margin: 0; }
+.setblock .sub { margin: 4px 0 14px; }
+.msgform { display: grid; gap: 14px; }
+.msgform fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.msgform legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.msgform label { display: flex; gap: 10px; align-items: baseline; }
+.msgform .msgtext { display: grid; gap: 6px; font-weight: 600; }
+.msgform textarea { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; color: var(--ink); background: var(--bg); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: var(--radius); resize: vertical; }
+.msgform textarea:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.msgform .repacts, .msgform .repmsg { margin: 0; }
+.msgform .repmsg:empty { display: none; }
+.msgform p.small { margin: 0; }
+.helplist { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
 @media (max-width: 760px) {
   .nav .wrap { flex-wrap: wrap; padding-bottom: 0; }
   .navlinks { width: 100%; order: 2; margin: 0 -8px; }
