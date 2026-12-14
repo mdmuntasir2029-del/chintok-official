@@ -1,14 +1,9 @@
 # Accepted in review but not published: found faulty when checked as a box on the full page (2026-12-14).
 # apply_reviews.py skips these. The owner decides: delete a line to publish it anyway, or reject it in review_tool.py.
-BdMO_2008_National_HigherSecondary_P02	last line cut off ("to make sure that we have at least 10 coins of one type?")
-BdMO_2008_National_Secondary_P02	last line cut off ("to make sure that we have at least 10 coins of one type?")
 BdMO_2022_National_Primary_P02	figure left out: it is printed at the top of the next page
 BdMO_2022_National_Junior_P07	figure left out: it is printed at the top of the next page
 BdMO_2026_Regional-KushtiaRajshahiRangpur_HigherSecondary_P05	figure left out: it is printed at the top of the next page
 BdMO_2026_Regional-Sylhet_Primary_P05	figure left out: it is printed at the top of the next page
-BdPhO_2018_National_B_P02	cut off: the problem goes on over the next page
-BdPhO_2018_Regional-Set2_C_P03	figure left out: it is printed above the problem
-BdPhO_2018_Regional-Set2_C_P07	figure left out: it is printed above the problem
 BdPhO_2020_Regional-Set1_C_P08	answer showing (option e printed in bold); figure left out
 BdPhO_2020_Regional-Set1_C_P10	answer showing (option c printed in bold); figure left out
 BdPhO_2020_Regional-Set2_A_P10	figures left out: Figures 1 and 2 are printed above problem 9

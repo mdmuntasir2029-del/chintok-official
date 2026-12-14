@@ -9,7 +9,8 @@ Two queues:
               (build/review/scan_candidates.json, written by crop_scanned.py): Accept only when the number printed
               in the row is the one proposed
   held        held-back crops a reviewer accepted that were then found faulty on their page (build/review/hold.txt,
-              with the fault): for the owner, Accept publishes anyway, Reject rejects
+              with the fault): for the owner, Reject rejects; Accept publishes anyway only on the owner's
+              go-ahead (apply_reviews.py --held), never when an answer shows
   recuts      problems a person rejected, cut again by crop_problems.py with a different box (build/review/recuts.json):
               Accept or Reject
   rejected    every rejected problem (build/crops_rejected.txt) on its page with the rejected box, where one is
@@ -276,7 +277,7 @@ function show1(){
   $('#main').innerHTML=`<div class="card">
    <h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)} · page ${it.p}${it.p2?' and '+it.p2:''} · ${i+1} of ${LIST.length}${it.from?' · '+esc(it.from):''}</p>
    <img id="crop" src="/crop/${mode}/${it.f}" alt="the picture">
-   ${mode==='held'?`<div class="rule">For the owner. A reviewer accepted this crop, then it was found faulty on its page. Accept publishes it anyway; Reject rejects it.</div>`:''}
+   ${mode==='held'?`<div class="rule">For the owner. A reviewer accepted this crop, then it was found faulty on its page. Reject rejects it. Accept publishes it anyway, but only once the owner gives the go-ahead, and never if the answer shows.</div>`:''}
    ${mode==='recuts'?`<div class="rule">This problem was rejected before; this is a new cut with a different box. Accept only if the whole problem is here and nothing else.</div>`:''}
    ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">${mode==='recuts'?'Here because':mode==='held'?'Held because':'Held back because'}: <b>${esc(it.why)}</b></div>`:''}
    ${it.box||scan?'':'<div class="why">This picture has no recorded box: compare it with the page by eye.</div>'}

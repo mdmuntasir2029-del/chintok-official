@@ -9,7 +9,8 @@
   scanned row Rejected        -> as a held-back crop
   held for the owner          -> an accepted held-back crop found faulty when checked on its page (review/hold.txt).
                                  The reviewer's Accept is not applied; the owner's decision in the "Held for the owner"
-                                 queue is: Accept publishes it anyway (and takes it off hold.txt), Reject rejects it
+                                 queue is: Reject rejects it; Accept publishes it anyway (and takes it off hold.txt) only when the owner
+                                 runs this with --held, and never for one whose fault is an answer showing
   re-cut Accepted             -> a rejected problem cut again by crop_problems.py (review/recuts/): published, and
                                  taken off crops_rejected.txt and review/rejected.json
   re-cut Rejected             -> stays rejected; its box is added to review/rejected.json, so the same cut is not
@@ -19,7 +20,7 @@
 A decision made on an older cut of a picture (recut since) is not applied. Without --yes this only prints what it
 would do. Then run build_data.py --with-papers, verify_papers.py, check_site.py and make_single_file.py.
 
-Usage: python apply_reviews.py [--yes]
+Usage: python apply_reviews.py [--yes] [--held]
 """
 import json, os, shutil, sys
 sys.dont_write_bytecode = True
@@ -28,6 +29,7 @@ sys.path.insert(0, HERE)
 from review_tool import DEC_DIR, REV, CAND_DIR, SCAN_DIR, RECUT_DIR, SITE_CROPS, HOLD_P, REJ_P, decisions, sig, read_hold
 
 yes = '--yes' in sys.argv
+held_ok = '--held' in sys.argv        # the owner's go-ahead to publish held crops accepted in review
 crops_p = os.path.join(HERE, 'crops.json'); cand_p = os.path.join(REV, 'candidates.json'); rej_p = os.path.join(HERE, 'crops_rejected.txt')
 crops = json.load(open(crops_p))
 def jload(p): return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
@@ -47,6 +49,10 @@ for (mode, pid), d in sorted(dec.items()):
     v = src.get(pid)
     if not v: continue                       # already applied, or no longer there
     if mode == 'held' and pid not in hold: continue
+    if mode == 'held' and d['decision'] == 'accept':
+        # Held crops have a hard fault; publishing one anyway is the owner's call, given on the command line
+        # (--held). One showing its answer is never published (hard rule).
+        if 'answer showing' in hold[pid] or not held_ok: held.append(pid); continue
     if mode == 'candidates' and pid in hold:
         if ('held', pid) not in dec and d['decision'] == 'accept': held.append(pid)
         if d['decision'] == 'accept' or ('held', pid) in dec: continue        # the owner's decision on it counts
