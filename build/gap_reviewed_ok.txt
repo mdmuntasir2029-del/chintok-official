@@ -66,3 +66,5 @@ BdMO_2021_Selection-OCR_Junior_P05
 BdMO_2021_Selection-OCR_Primary_P03
 BdMO_2021_Selection-OCR_Primary_P05
 BdMO_2021_Selection-OCR_Secondary_P05
+# 2026-12-14: the text under P06 is problem 7 (number printed in Bangla), which has no picture yet
+BdMO_2012_RoundUnlabelled-Khagrachori_Secondary_P06
