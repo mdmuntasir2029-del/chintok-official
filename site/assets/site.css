@@ -97,7 +97,8 @@ p { margin: 0 0 14px; }
 .nav::after { display: none; }
 .nav .wrap { display: flex; align-items: stretch; gap: 4px; min-height: var(--mx); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 18px; margin-right: auto; padding: 0; min-height: var(--mx); white-space: nowrap; text-decoration: none; }
-.brand svg { flex: none; position: absolute; width: 28px; height: 30px; left: calc((var(--mx) - 28px) / 2); top: calc(env(safe-area-inset-top) + (var(--mx) - 30px) / 2); }
+/* the owner's logo, a hand-written wordmark, in the ink colour of the theme (the PNG is only its shape) */
+.brand .logo { flex: none; position: absolute; width: calc(var(--mx) - 8px); aspect-ratio: 250 / 133; left: 4px; top: calc(env(safe-area-inset-top) + var(--mx) / 2); transform: translateY(-50%); background: var(--navy); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
 .navlinks { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
 .navlinks::-webkit-scrollbar { display: none; }
 .navlinks .long { white-space: pre; }

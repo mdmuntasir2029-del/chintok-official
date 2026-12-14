@@ -12,7 +12,7 @@ Read [README.md](README.md) first. It is the single source of truth for what the
 3. **Never invent numbers.** Use only the archive's figures, or clearly labelled placeholders.
 4. **No garbled text anywhere.** "Mostly clean is not good enough." `check_site.py` must pass.
 5. **Never show machine-extracted problem text** on the site. Problems are pictures cut from the papers, plus links.
-6. **No logos, nothing official-looking.** The footer says the site is independent and not affiliated.
+6. **No BdMO/BdPhO logos, nothing official-looking.** The site's own logo (`site/assets/logo.png`, the owner's, 2026-12-14) is fine. The footer says the site is independent and not affiliated.
 7. **Paper PDFs:** the organisers allowed them to be published (owner, 2026-12-05). They deploy with the site.
 8. **Report honestly.** Never call a crop "complete" or a sample "clean" without having looked at it on its full page.
 9. **Commit email:** commits must use the GitHub noreply address set in this repo's git config, or Vercel blocks the deploy ("couldn't find a Git account for the commit author").
