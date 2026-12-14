@@ -8,7 +8,9 @@
   scanned row Rejected        -> as a held-back crop
   site picture marked OK      -> nothing changes; the decision is kept as the record that it was looked at
 
-A decision made on an older cut of a picture (recut since) is not applied. Without --yes this only prints what it
+A decision made on an older cut of a picture (recut since) is not applied. An accepted crop listed in
+review/hold.txt (id, tab, reason) is not published: it was found faulty when checked on its page (a line or figure
+cut off, an answer showing) and waits for the owner. Without --yes this only prints what it
 would do. Then run build_data.py --with-papers, verify_papers.py, check_site.py and make_single_file.py.
 
 Usage: python apply_reviews.py [--yes]
@@ -28,8 +30,11 @@ scans = json.load(open(scan_p, encoding='utf-8')) if os.path.exists(scan_p) else
 QUEUE = {'candidates': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR)}
 rejected = {l.split('\t')[0].strip() for l in open(rej_p, encoding='utf-8') if l.strip() and not l.startswith('#')}
 today = time.strftime('%Y-%m-%d')
+hold_p = os.path.join(REV, 'hold.txt')
+hold = {l.split('\t')[0].strip(): l.split('\t', 1)[1].strip() for l in open(hold_p, encoding='utf-8')
+        if '\t' in l and not l.startswith('#')} if os.path.exists(hold_p) else {}
 
-wrong, accept, reject, stale, ok = [], [], [], 0, 0
+wrong, accept, reject, held, stale, ok = [], [], [], [], 0, 0
 for (mode, pid), d in sorted(decisions().items()):
     if mode not in ('pictures', 'candidates', 'scans'): continue
     src = crops if mode == 'pictures' else QUEUE[mode][0]
@@ -38,12 +43,14 @@ for (mode, pid), d in sorted(decisions().items()):
     if d['sig'] != sig(v): stale += 1; continue
     if mode == 'pictures' and d['decision'] == 'wrong': wrong.append((pid, d))
     elif mode == 'pictures' and d['decision'] == 'ok': ok += 1
+    elif d['decision'] == 'accept' and pid in hold: held.append(pid)
     elif d['decision'] == 'accept': accept.append((pid, d, mode))
     elif d['decision'] == 'reject': reject.append((pid, d, mode))
 
-print(f'site pictures: {ok} OK, {len(wrong)} wrong; held-back crops and scanned rows: {len(accept)} accepted, {len(reject)} rejected; {stale} decisions on older cuts skipped')
+print(f'site pictures: {ok} OK, {len(wrong)} wrong; held-back crops and scanned rows: {len(accept)} accepted, {len(reject)} rejected, {len(held)} accepted but held (review/hold.txt); {stale} decisions on older cuts skipped')
 for pid, d in wrong: print('  take down', pid, '-', d['kind'], d['note'])
 for pid, d, m in accept: print('  publish  ', pid, '(' + m + ')')
+for pid in held: print('  held     ', pid, '-', hold[pid])
 for pid, d, m in reject: print('  reject   ', pid, '(' + m + ') -', QUEUE[m][0][pid].get('why'), d['kind'], d['note'])
 if not yes:
     print('nothing changed: run again with --yes to apply'); sys.exit(0)
