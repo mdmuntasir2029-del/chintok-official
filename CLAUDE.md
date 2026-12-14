@@ -24,6 +24,7 @@ Read [README.md](README.md) first. It is the single source of truth for what the
 From `build/`, run:
 ```
 python crop_problems.py new
+python crop_scanned.py            # scanned table papers; also fills the scan queue
 python audit_crops.py
 python audit_foreign.py
 python audit_gaps.py
@@ -38,7 +39,7 @@ Look only at what the audits flag, plus a small random sample.
 - **How to look:** judge each cut as a box on its full page, never the picture alone.
 - **Faulty pictures:** add them to `build/crops_rejected.txt` (id, tab, reason), delete their file and their `crops.json` entry, then rebuild.
 - **A new kind of defect:** add a rule for it to `crop_problems.py`, so the next run catches it unattended.
-- **Held-back crops:** `crop_problems.py` keeps crops stopped only by a judgement-style check in `build/review/candidates/` for a person to accept or reject in `review_tool.py`. Never accept them yourself: the person decides. Check a sample of a new queue for hard-rule faults (an answer, another problem) and fix the rule if any slipped in.
+- **Held-back crops:** `crop_problems.py` keeps crops stopped only by a judgement-style check in `build/review/candidates/` for a person to accept or reject in `review_tool.py`. Never accept them yourself: the person decides. Check a sample of a new queue for hard-rule faults (an answer, another problem) and fix the rule if any slipped in. `crop_scanned.py` does the same for scanned rows whose number was not read (`build/review/scan_candidates/`, numbered by their place): look at every new one on its page, as a wrong place gives a wrong problem.
 
 ### 2. Tag check
 

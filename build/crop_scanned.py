@@ -34,6 +34,10 @@ EDGE = int(os.environ.get('SCAN_EDGE', 10 ** 9))
 dry = '--dry' in sys.argv
 OUT = os.path.join(HERE, '..', 'dry_crops_scan' if dry else 'site/crops')
 os.makedirs(OUT, exist_ok=True)
+# the scan queue (owner, 2026-12-14): rows whose number was not read, numbered by their position, for a person to check
+# in review_tool.py ("Scanned rows"). Never published by this script.
+SCANQ = os.path.join(OUT, 'scan_candidates') if dry else os.path.join(HERE, 'review', 'scan_candidates')
+os.makedirs(SCANQ, exist_ok=True)
 
 existing = json.load(open(os.path.join(HERE, 'crops.json')))
 _rj = os.path.join(HERE, 'crops_rejected.txt')
@@ -282,7 +286,13 @@ def confirm(nums):
         if not r['trusted']: r['n'] = None
     return sum(r['trusted'] for r in nums)
 
-tally, result, why = Counter(), {}, {}
+tally, result, why, scanq = Counter(), {}, {}, {}
+def join(parts):
+    """A row picture, with the rest of the problem from the next page below it."""
+    if len(parts) == 1: return parts[0]
+    img = Image.new('RGB', (max(p.width for p in parts), sum(p.height for p in parts)), 'white'); y = 0
+    for p in parts: img.paste(p, (0, y)); y += p.height
+    return img
 files, cells, cells2 = [], {}, {}
 for pdf, rows in sorted(rows_by_file.items()):
     if not any(r['problem_id'] in wanted for r in rows): continue
@@ -301,7 +311,8 @@ for pdf, rows in sorted(rows_by_file.items()):
         if err: seq.append({'page': i + 1, 'kind': 'no table'}); continue
         rgb, (left, numr, x1, right), prow = got
         for j, r in enumerate(prow):
-            r.update(page=i + 1, box=rgb.crop((left - 2, r['y0'] - 2, x1 + 2, r['y1'] + 3)))
+            r.update(page=i + 1, box=rgb.crop((left - 2, r['y0'] - 2, x1 + 2, r['y1'] + 3)),
+                     pt=[round(v / SCALE, 1) for v in (left - 2, r['y0'] - 2, x1 + 2, r['y1'] + 3)])   # on the straightened page
             if r['kind'] == 'num':
                 r['key'] = f'f{len(files)}_r{len(seq)}'
                 cb = (left + 5, r['y0'] + 5, numr - 4, r['y1'] - 4)
@@ -341,6 +352,7 @@ for pdf, rows, seq, skip in files:
     # (always last) can be told. Rows outside the archive's category for this file are left out.
     tr = [r for r in nums if r['trusted']]
     starts = [tr[k]['page'] for k in range(1, len(tr)) if tr[k]['n'] < tr[k - 1]['n']]
+    part_cat, lo, hi = None, 1, 10 ** 6
     if starts:
         cats = {x['category'] for x in rows if x['problem_id'] in wanted}
         order = ['Primary', 'Junior', 'Secondary', 'HigherSecondary']
@@ -353,6 +365,7 @@ for pdf, rows, seq, skip in files:
             elif c == 'Primary': part = 0
             elif c == 'HigherSecondary': part = len(bounds) - 1
         if part is None: skip('numbers start again (several categories), category part not known'); continue
+        part_cat = c
         lo, hi = bounds[part], (bounds[part + 1] if part + 1 < len(bounds) else 10 ** 6)
         for r in nums:
             if not lo <= r['page'] < hi: r['n'] = None
@@ -361,62 +374,103 @@ for pdf, rows, seq, skip in files:
         if len(pn) > 1 and pn[0]['n'] is None and pn[1]['n'] == 2 and pn[1]['trusted']: pn[0]['n'] = 1; pn[0]['filled'] = True
     ns =[r['n'] for r in seq if r['n'] is not None]
     if ns != sorted(set(ns)): skip('numbers read out of order or twice'); continue
-    accepted, rowwhy = {}, {}
+    # the scan queue: the papers number their rows 1, 2, 3 ... in order. When the file (or its category part) has
+    # exactly as many numbered rows as its last problem's number, and every number read or filled equals its row's
+    # place, a row whose number was not read takes its place as number, if the archive has that problem. A rule the
+    # reader missed (two problems in one row) leaves a row too few, so the count catches it; a guessed row must also
+    # have a single line in its number cell (checked below). The archive's count is no guide (it can lack a problem,
+    # as 2009 Sylhet Primary has no 7); its last number is. Only ever a candidate: a person checks the printed number.
+    # (Trial 2026-12-14: placing rows from the reads on one side only gave 10 wrong rows in 48, all after a missed rule.)
+    cats_f = {x['category'] for x in rows}
+    cat = part_cat if starts else (next(iter(cats_f)) if len(cats_f) == 1 else None)
+    if cat is not None:
+        arch = {int(x['problem_no']) for x in rows if x['category'] == cat and x['problem_no'].isdigit()}
+        pn = [r for r in nums if lo <= r['page'] < hi]
+        nread = sum(r['n'] is not None for r in pn)
+        if arch and len(pn) == max(arch) and nread >= 3 and all(r['n'] is None or r['n'] == j + 1 for j, r in enumerate(pn)):
+            for j, r in enumerate(pn):
+                if r['n'] is None and (j + 1) in arch: r['guess'] = j + 1; r['pos'] = (j + 1, len(pn))
+        elif os.environ.get('SCANQ_DEBUG') and any(r['n'] is None for r in pn):
+            print('no guess:', os.path.basename(pdf), cat, 'rows', len(pn), 'last no', max(arch, default=None), 'read', [r['n'] for r in pn])
+    accepted, rowwhy, queued = {}, {}, {}
     arch_nos = {int(x['problem_no']) for x in rows if x['problem_no'].isdigit()}
     for k, r in enumerate(seq):
-        n = r['n']
+        n = r['n']; guessed = False
+        if n is None and r.get('guess'): n = r['guess']; guessed = True
         if n is None: continue
-        if not r['walled']: rowwhy[n] = 'left rule not along the whole row'; continue
-        if r['numtop'] is None or r['numtop'] > 22: rowwhy[n] = 'number not at the top of its cell'; continue
-        if r['a_ink'] > 40: rowwhy[n] = 'ink in the answer cell'; continue
-        if r['edge'] > EDGE: rowwhy[n] = 'text touches the row rule'; continue
+        # a guessed row checks its neighbours by their guessed numbers too; a read row exactly as before
+        nv = (lambda q: q['n'] if q.get('n') is not None else q.get('guess')) if guessed else (lambda q: q.get('n'))
+        pre = 'number not read, and ' if guessed else ''
+        if guessed and r.get('below', 0) > 30: rowwhy[n] = pre + 'number cell holds a second line'; continue
+        if not r['walled']: rowwhy[n] = pre + 'left rule not along the whole row'; continue
+        if r['numtop'] is None or r['numtop'] > 22: rowwhy[n] = pre + 'number not at the top of its cell'; continue
+        if r['a_ink'] > 40: rowwhy[n] = pre + 'ink in the answer cell'; continue
+        if r['edge'] > EDGE: rowwhy[n] = pre + 'text touches the row rule'; continue
         parts = [r['box']]
         # what follows on the same page: the next problem's row, or the end of the table
         nxt = next((q for q in seq[k + 1:] if q.get('kind') != 'empty' or q['page'] != r['page']), None)
         if nxt is not None and nxt['page'] == r['page']:
-            if nxt['kind'] != 'num': rowwhy[n] = 'next row unnumbered'; continue   # not sure where it ends
+            if nxt['kind'] != 'num': rowwhy[n] = pre + 'next row unnumbered'; continue   # not sure where it ends
             # the next row's number, when read, must be n + 1 (else a row is missing, or two rows were merged)
             # (some papers skip a number, as 2007 Junior goes 3, 5: allowed when the archive has none of the numbers
             # skipped either, and the number cell holds nothing else)
-            if nxt['n'] is not None and nxt['n'] != n + 1:
-                skipped = set(range(n + 1, nxt['n']))
-                if not (nxt['n'] > n + 1 and skipped and not (skipped & arch_nos) and r.get('below', 0) <= 30):
-                    rowwhy[n] = 'next row is not the next number'; continue
+            if nv(nxt) is not None and nv(nxt) != n + 1:
+                skipped = set(range(n + 1, nv(nxt)))
+                if not (nv(nxt) > n + 1 and skipped and not (skipped & arch_nos) and r.get('below', 0) <= 30):
+                    rowwhy[n] = pre + 'next row is not the next number'; continue
             # a second line in the number cell may be the next problem's number (a rule between two rows missed):
             # allowed only when the next row is confirmed as n + 1 (the papers' stray marks also land there)
-            if nxt['n'] is None and r.get('below', 0) > 30: rowwhy[n] = 'number cell holds a second line'; continue
+            if nv(nxt) is None and r.get('below', 0) > 30: rowwhy[n] = pre + 'number cell holds a second line'; continue
         elif nxt is not None:
             # last row of its page: the next page must start with the next number, or with the rest of this problem
             # and then the next number
             later = [q for q in seq[k + 1:] if q['page'] == nxt['page'] and q['kind'] not in ('empty', 'head')]
-            if not later: rowwhy[n] = 'next page has no rows'; continue
-            if r.get('bottom_gap') or later[0].get('top_gap', True): rowwhy[n] = 'page end or next page top not read'; continue
+            if not later: rowwhy[n] = pre + 'next page has no rows'; continue
+            if r.get('bottom_gap') or later[0].get('top_gap', True): rowwhy[n] = pre + 'page end or next page top not read'; continue
             # a heading row taller than one line may hold the rest of this problem (a missed rule below the heading)
             if any(q['kind'] == 'head' and q['y1'] - q['y0'] > 70 for q in seq[k + 1:] if q['page'] == nxt['page'] and q.get('y0', 0) < later[0].get('y0', 0)):
-                rowwhy[n] = 'next page heading row may hold the rest'; continue
-            if later[0]['kind'] == 'cont' and later[0]['edge'] > EDGE: rowwhy[n] = 'rest on the next page touches a rule'; continue
-            if later[0]['kind'] == 'cont' and later[0]['walled'] and len(later) > 1 and later[1]['n'] == n + 1:
+                rowwhy[n] = pre + 'next page heading row may hold the rest'; continue
+            if later[0]['kind'] == 'cont' and later[0]['edge'] > EDGE: rowwhy[n] = pre + 'rest on the next page touches a rule'; continue
+            if later[0]['kind'] == 'cont' and later[0]['walled'] and len(later) > 1 and nv(later[1]) == n + 1:
                 parts.append(later[0]['box'])
-            elif not (later[0]['kind'] == 'num' and later[0]['n'] == n + 1): rowwhy[n] = 'next page does not go on with the next number'; continue
-        if nxt is None and r.get('bottom_gap'): rowwhy[n] = 'table end not read'; continue
-        accepted[n] = (r['page'], parts, r.get('filled'))
+            elif not (later[0]['kind'] == 'num' and nv(later[0]) == n + 1): rowwhy[n] = pre + 'next page does not go on with the next number'; continue
+        if nxt is None and r.get('bottom_gap'): rowwhy[n] = pre + 'table end not read'; continue
+        if guessed: queued[n] = (r['page'], parts, r['pos'], [r['pt']] + ([later[0]['pt']] if len(parts) > 1 else []),
+                                 [r['page']] + ([later[0]['page']] if len(parts) > 1 else []))
+        else: accepted[n] = (r['page'], parts, r.get('filled'))
+    for n_ in [x for x, w in rowwhy.items() if w.startswith('number not read, and ')]:
+        tally['(guessed row not queued: ' + rowwhy.pop(n_)[21:] + ')'] += 1   # its reason stays "number not read"
     for r in rows:
         if r['problem_id'] not in wanted: continue
         n = int(r['problem_no']) if r['problem_no'].isdigit() else None
         if n not in accepted:
-            w = 'row: ' + rowwhy.get(n, 'number not read'); why[r['problem_id']] = w; tally[w] += 1; continue
+            w = 'row: ' + rowwhy.get(n, 'number not read'); why[r['problem_id']] = w; tally[w] += 1
+            if n in queued:
+                page, parts, (pos, of), pts, pgs = queued[n]
+                if r['page'].isdigit() and int(r['page']) != page: continue
+                img = join(parts)
+                if img.height > 1500 or img.height < 30: continue
+                name = re.sub(r'[^A-Za-z0-9_-]', '_', r['problem_id']) + '.webp'
+                img.save(os.path.join(SCANQ, name), 'WEBP', quality=72, method=6)
+                e = {'f': name, 'w': img.width, 'h': img.height, 'p': pgs[0], 'box': pts[0], 'pdf': pdf, 'guess': n,
+                     'why': f'number not read: taken as problem {n} from its place, row {pos} of the {of} numbered rows, where every number read matches its row'}
+                if len(pgs) > 1: e.update(p2=pgs[1], box2=pts[1])
+                scanq[r['problem_id']] = e; tally['queued for review (number by position)'] += 1
+            continue
         page, parts, filled = accepted[n]
         if r['page'].isdigit() and int(r['page']) != page: why[r['problem_id']] = 'disagrees with recorded page'; tally['disagrees with recorded page'] += 1; continue
-        img = parts[0] if len(parts) == 1 else Image.new('RGB', (max(p.width for p in parts), sum(p.height for p in parts)), 'white')
-        if len(parts) > 1:
-            y = 0
-            for p in parts: img.paste(p, (0, y)); y += p.height
+        img = join(parts)
         if img.height > 1500 or img.height < 30: tally['implausible size'] += 1; why[r['problem_id']] = 'implausible size'; continue
         name = save(img, r['problem_id'])
         result[r['problem_id']] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'pdf': pdf,
                                    'from': 'scanned table 2026-12-12' + (' (joined over two pages)' if len(parts) > 1 else '') + (' (number from its neighbours)' if filled else '')}
         tally['cropped'] += 1
 print(dict(tally))
+# the scan queue is rebuilt whole each run; pictures no longer queued are removed
+for fn in os.listdir(SCANQ):
+    if fn.endswith('.webp') and fn not in {v['f'] for v in scanq.values()}: os.remove(os.path.join(SCANQ, fn))
+json.dump(scanq, open(os.path.join(os.path.dirname(SCANQ), 'scan_candidates.json'), 'w', encoding='utf-8'), indent=0, sort_keys=True)
+print('scan queue (number by position, for a person to check):', len(scanq))
 json.dump(why, open(os.path.join(HERE, 'scan_fails.json'), 'w'), indent=0, sort_keys=True)
 if dry: json.dump(result, open(os.path.join(OUT, 'dry.json'), 'w'), indent=0, sort_keys=True)
 dropped = [k for k, v in existing.items() if v.get('from', '').startswith('scanned table') and k not in result]

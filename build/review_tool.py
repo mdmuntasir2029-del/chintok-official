@@ -5,6 +5,9 @@ Two queues:
               hard to read, other)
   candidates  crops the cutter made but did not publish because a judgement-style check stopped them
               (build/review/candidates.json, written by crop_problems.py): Accept or Reject
+  scans       rows of scanned table papers whose number could not be read, numbered by their position
+              (build/review/scan_candidates.json, written by crop_scanned.py): Accept only when the number printed
+              in the row is the one proposed
 
 Decisions are saved as you go, one file per reviewer: build/review/decisions/<name>.csv. Several people can share
 the work: each picks "part k of n" (the papers are split into n parts of about equal size). Nothing on the site
@@ -27,6 +30,9 @@ ROOT = 'D:/Olympiad'
 SITE_CROPS = os.path.normpath(os.path.join(HERE, '..', 'site', 'crops'))
 REV = os.path.join(HERE, 'review')
 CAND_DIR = os.path.join(REV, 'candidates')
+SCAN_DIR = os.path.join(REV, 'scan_candidates')
+MODES = {'pictures': (os.path.join(HERE, 'crops.json'), SITE_CROPS), 'candidates': (os.path.join(REV, 'candidates.json'), CAND_DIR),
+         'scans': (os.path.join(REV, 'scan_candidates.json'), SCAN_DIR)}
 DEC_DIR = os.path.join(REV, 'decisions')
 CACHE = os.path.join(REV, 'cache')
 SCALE = 1.6
@@ -44,7 +50,7 @@ def sig(v):
     return hashlib.sha1(json.dumps([v.get('f'), v.get('box'), v.get('box2'), v.get('w'), v.get('h')]).encode()).hexdigest()[:12]
 
 def load(mode):
-    path = os.path.join(HERE, 'crops.json') if mode == 'pictures' else os.path.join(REV, 'candidates.json')
+    path = MODES[mode][0]
     if not os.path.exists(path): return {}
     return json.load(open(path, encoding='utf-8'))
 
@@ -57,7 +63,7 @@ def items(mode):
     for pid, v in load(mode).items():
         out.append({'id': pid, 'f': v['f'], 'p': v.get('p'), 'p2': v.get('p2'), 'box': v.get('box'), 'box2': v.get('box2'),
                     'paper': os.path.relpath(norm_pdf(v['pdf']), ROOT).replace('\\', '/'), 'sig': sig(v), 'risk': risk(v),
-                    'why': v.get('why'), 'text': v.get('text'), 'from': v.get('from')})
+                    'why': v.get('why'), 'text': v.get('text'), 'from': v.get('from'), 'guess': v.get('guess')})
     out.sort(key=lambda r: (r['paper'], r['id']))
     return out
 
@@ -107,19 +113,19 @@ class H(BaseHTTPRequestHandler):
         if path == '/': return self.send(200, PAGE, 'text/html; charset=utf-8')
         if path == '/api/items':
             mode = q.get('mode', ['pictures'])[0]
-            if mode not in ('pictures', 'candidates'): return self.send(400, '{}')
+            if mode not in MODES: return self.send(400, '{}')
             dec = {k[1]: v for k, v in decisions().items() if k[0] == mode}
             its = items(mode)
             for it in its:
                 d = dec.get(it['id'])
                 if d: it['dec'] = {'decision': d['decision'], 'kind': d['kind'], 'note': d['note'], 'by': d['reviewer'], 'stale': d['sig'] != it['sig']}
             return self.send(200, json.dumps({'items': its, 'kinds': KINDS}, ensure_ascii=False))
-        m = re.fullmatch(r'/crop/(pictures|candidates)/([A-Za-z0-9_\-]+\.webp)', path)
+        m = re.fullmatch(r'/crop/(pictures|candidates|scans)/([A-Za-z0-9_\-]+\.webp)', path)
         if m:
-            fn = os.path.join(SITE_CROPS if m.group(1) == 'pictures' else CAND_DIR, m.group(2))
+            fn = os.path.join(MODES[m.group(1)][1], m.group(2))
             if not os.path.exists(fn): return self.send(404, '{}')
             return self.send(200, open(fn, 'rb').read(), 'image/webp')
-        m = re.fullmatch(r'/page/(pictures|candidates)/([^/]+)/([12])\.png', path)
+        m = re.fullmatch(r'/page/(pictures|candidates|scans)/([^/]+)/([12])\.png', path)
         if m:
             v = load(m.group(1)).get(unquote(m.group(2)))
             if not v: return self.send(404, '{}')
@@ -139,7 +145,7 @@ class H(BaseHTTPRequestHandler):
         try: b = json.loads(self.rfile.read(n))
         except ValueError: return self.send(400, '{}')
         name = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('reviewer', '')))[:30]
-        if not name or b.get('mode') not in ('pictures', 'candidates') or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
+        if not name or b.get('mode') not in MODES or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
             return self.send(400, json.dumps({'error': 'reviewer, mode and decision are needed'}))
         v = load(b['mode']).get(b.get('problem_id'))
         if not v: return self.send(404, json.dumps({'error': 'no such picture'}))
@@ -170,6 +176,7 @@ main{display:grid;grid-template-columns:minmax(320px,44%) 1fr;gap:16px;padding:1
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
 #crop{max-width:100%;border:1px solid var(--line);display:block;background:#fff}
 h1{font-size:16px;margin:0 0 4px;word-break:break-all}.meta{font-size:13px;color:var(--mute);margin:0 0 10px}
+.ask{font-size:20px;margin:10px 0 4px}.ask b{font-size:26px;padding:0 8px;border:2px solid var(--ink);border-radius:6px}
 .why{background:#fff4e5;border:1px solid #f5d5a5;border-radius:6px;padding:6px 8px;font-size:13px;margin:8px 0}
 .rule{font-size:13px;color:var(--bad);margin:8px 0}
 details{font-size:13px;margin-top:10px}details pre{white-space:pre-wrap;font:13px/1.4 system-ui;background:var(--bg);padding:8px;border-radius:6px;max-height:220px;overflow:auto}
@@ -188,7 +195,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option></select></label>
+ <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option></select></label>
  <label>Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
  <label>Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label>Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option></select></label>
@@ -212,27 +219,32 @@ function partOf(){ // split by paper into n parts of about equal size
   for(const p of papers){const part=Math.min(n,Math.floor(acc/per)+1);if(part===k) take.add(p);acc+=cnt[p]}
   return ALL.filter(x=>take.has(x.paper));
 }
+// The list always holds every picture of the part (or, with "Show: wrong", every one marked wrong), so Back (K) can
+// return to any picture, also one marked in an earlier session. "To do" only decides where you start and makes
+// Next/Skip pass over pictures already marked.
+const todo=x=>!x.dec||x.dec.stale;
+function nextIdx(from){if($('#show').value!=='todo') return Math.min(LIST.length,from);let j=from;while(j<LIST.length&&!todo(LIST[j])) j++;return j}
+function counts(){const mine=partOf(),done=mine.filter(x=>!todo(x)).length;
+  $('#bar i').style.width=(mine.length?100*done/mine.length:0)+'%';
+  $('#count').textContent=`${done} of ${mine.length} reviewed in this part · ${mine.length-done} to do`}
 function build(reset){
   const mine=partOf(),show=$('#show').value;
-  LIST=mine.filter(x=>show==='all'||(show==='todo'&&(!x.dec||x.dec.stale))||(show==='wrong'&&x.dec&&!x.dec.stale&&(x.dec.decision==='wrong'||x.dec.decision==='reject')));
+  LIST=show==='wrong'?mine.filter(x=>!todo(x)&&(x.dec.decision==='wrong'||x.dec.decision==='reject')):mine.slice();
   if($('#order').value==='risk') LIST.sort((a,b)=>b.risk-a.risk||a.paper.localeCompare(b.paper)||a.id.localeCompare(b.id));
-  if(reset) i=0; i=Math.min(i,Math.max(0,LIST.length-1));
-  const done=mine.filter(x=>x.dec&&!x.dec.stale).length;
-  $('#bar i').style.width=(mine.length?100*done/mine.length:0)+'%';
-  $('#count').textContent=`${done} of ${mine.length} reviewed in this part · ${LIST.length} shown`;
-  show1();
+  if(reset) i=nextIdx(0); i=Math.min(i,LIST.length);
+  counts();show1();
 }
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function show1(){
-  const it=LIST[i],mode=$('#mode').value,cand=mode==='candidates';
-  if(!it){$('#main').innerHTML='<div class="empty">Nothing left here. Change “Show” or the part to see more.</div>';return}
+  const it=LIST[i],mode=$('#mode').value,cand=mode!=='pictures',scan=mode==='scans';
+  if(!it){$('#main').innerHTML=`<div class="empty">${LIST.length?'Nothing left to do here. <kbd>K</kbd> goes back to the last picture; c':'Nothing here. C'}hange “Show” or the part to see more.</div>`;return}
   const d=it.dec&&!it.dec.stale?it.dec:null;
   const pg=`/page/${mode}/${encodeURIComponent(it.id)}/`;
   $('#main').innerHTML=`<div class="card">
    <h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)} · page ${it.p}${it.p2?' and '+it.p2:''} · ${i+1} of ${LIST.length}${it.from?' · '+esc(it.from):''}</p>
    <img id="crop" src="/crop/${mode}/${it.f}" alt="the picture">
-   ${cand?`<div class="why">Held back because: <b>${esc(it.why)}</b></div>`:''}
-   ${it.box?'':'<div class="why">This picture has no recorded box: compare it with the page by eye.</div>'}
+   ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">Held back because: <b>${esc(it.why)}</b></div>`:''}
+   ${it.box||scan?'':'<div class="why">This picture has no recorded box: compare it with the page by eye.</div>'}
    <div class="rule">${cand?'Reject':'Wrong'} if any answer is visible, or any part of another problem, or any of this problem is missing.</div>
    ${it.text?`<details><summary>The archive's text for this problem (machine-extracted, for checking only)</summary><pre>${esc(it.text)}</pre></details>`:''}
    <div class="acts"><button class="ok" id="bok">${cand?'Accept':'OK'} <kbd>J</kbd></button><button class="bad" id="bbad">${cand?'Reject':'Wrong'} <kbd>F</kbd></button>
@@ -248,26 +260,22 @@ function show1(){
   document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>decide(cand?'reject':'wrong',b.dataset.k));
   const nx=LIST[i+1];if(nx){new Image().src=`/page/${mode}/${encodeURIComponent(nx.id)}/1.png`;new Image().src=`/crop/${mode}/${nx.f}`}
 }
-function go(d){i=Math.max(0,Math.min(LIST.length-1,i+d));show1()}
+function go(d){i=d>0?nextIdx(Math.min(LIST.length,i+1)):Math.max(0,i-1);show1()}   // LIST.length = the end screen
 async function decide(decision,kind=''){
   const who=$('#who').value.trim();if(!who){alert('Type your name in “Reviewer” first.');$('#who').focus();return}
-  const it=LIST[i],note=($('#note')||{}).value||'';
+  const it=LIST[i],note=($('#note')||{}).value||'';if(!it) return;
   const r=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reviewer:who,mode:$('#mode').value,problem_id:it.id,sig:it.sig,decision,kind,note})});
   if(!r.ok){const j=await r.json().catch(()=>({}));alert(j.error||'Could not save ('+r.status+')');return}
   it.dec={decision,kind,note,by:who.replace(/[^A-Za-z0-9_-]/g,''),stale:false};
-  const show=$('#show').value;const keep=show==='all'||(show==='wrong'&&(decision==='wrong'||decision==='reject'));
-  if(keep) i++; else LIST.splice(i,1);
-  const mine=partOf(),done=mine.filter(x=>x.dec&&!x.dec.stale).length;
-  $('#bar i').style.width=(100*done/mine.length)+'%';$('#count').textContent=`${done} of ${mine.length} reviewed in this part · ${LIST.length} shown`;
-  i=Math.min(i,Math.max(0,LIST.length-1));show1();
+  i=nextIdx(i+1);counts();show1();
 }
 document.addEventListener('keydown',e=>{
   if(e.target.id==='who') return;
   const typing=e.target.id==='note';const k=e.key.toLowerCase();
-  if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value==='candidates'?'reject':'wrong',KINDS[+k-1]);return}
+  if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value!=='pictures'?'reject':'wrong',KINDS[+k-1]);return}
   if(typing){if(e.key==='Escape') $('#kinds').classList.remove('on');return}
   if(e.target.tagName==='SELECT') return;
-  if(k==='j'||k==='enter'){e.preventDefault();decide($('#mode').value==='candidates'?'accept':'ok')}
+  if(k==='j'||k==='enter'){e.preventDefault();decide($('#mode').value!=='pictures'?'accept':'ok')}
   else if(k==='f'){e.preventDefault();$('#kinds').classList.add('on')}
   else if(k==='k') go(-1); else if(k==='l') go(1);
   else if(k==='z') $('#pages').classList.toggle('zoom');
