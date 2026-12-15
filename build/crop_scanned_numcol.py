@@ -20,15 +20,18 @@ finds the problems by their printed numbers instead of by the rules:
 A person sees every new picture on its page before it is committed (CLAUDE.md). Problems that already have a picture,
 rejected ones, and those the archive marks unreadable are left alone.
 Reads D:/Olympiad only. Writes ../site/crops/<problem_id>.webp and adds to build/crops.json (with --dry: ../dry_crops_numcol/).
-Usage: python crop_scanned_numcol.py [--dry] [--only id-substring,...]
+With --loose (for crop_loose.py): cuts, with the same checks, only the problems the archive marks unreadable, into
+build/review/loose_numcol/ (dry.json lists them) for the owner's best-effort queue; never the site.
+Usage: python crop_scanned_numcol.py [--dry] [--loose] [--only id-substring,...]
 """
 import json, os, re, sys
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-dry = '--dry' in sys.argv
+loose = '--loose' in sys.argv
+dry = '--dry' in sys.argv or loose
 only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-OUT = os.path.join(HERE, '..', 'dry_crops_numcol' if dry else 'site/crops')
+OUT = os.path.join(HERE, 'review', 'loose_numcol') if loose else os.path.join(HERE, '..', 'dry_crops_numcol' if dry else 'site/crops')
 os.makedirs(OUT, exist_ok=True)
 
 # crop_scanned.py's readers (read_page, number_image, read_numbers, cell_lines, read_bangla, scanned, count_ink) and its
@@ -44,6 +47,10 @@ from PIL import Image
 pdfium, SCALE = cs['pdfium'], cs['SCALE']
 existing = json.load(open(os.path.join(HERE, 'crops.json'), encoding='utf-8'))
 wanted = {p for p in cs['wanted'] if p not in existing}
+if loose:
+    _rj = {l.split('\t')[0].strip() for l in open(os.path.join(HERE, 'crops_rejected.txt'), encoding='utf-8') if l.strip() and not l.startswith('#')}
+    wanted = {r['problem_id'] for rs in cs['rows_by_file'].values() for r in rs if r['text_status'] == 'unreadable'
+              and r['problem_no'].isdigit() and r['problem_id'] not in existing and r['problem_id'] not in _rj}
 if only: wanted = {p for p in wanted if any(o in p for o in only)}
 FROM = 'scanned number column 2026-12-15'
 

@@ -809,7 +809,7 @@ for pid, pdf, page, no in jobs:
     if len(lines) < 3: tally['no text layer'] += 1; continue
     ms = markers(lines, H)
     mine = [m for m in ms if m[1] == no]
-    trow = None; cont = None; ruled_top = False; _merged_pg = False; _ruled_end = None
+    trow = None; _ol = None; cont = None; ruled_top = False; _merged_pg = False; _ruled_end = None
     # bilingual table rows (BdMO 2021; 2015 regionals' first row under a Bangla heading): the Bangla version sits above
     # the number's line. In a ruled table the problem is then the one row that holds its number (added 2026-12-14)
     _bvrow = None
@@ -1300,6 +1300,12 @@ for pid, pdf, page, no in jobs:
     if trow is not None and tally.ctx.get('table_row'):
         _nc0, _nc1 = tb['numcol']
         ms = [m for m in ms if m[1] is None or _nc0 - 3 <= lines[m[2]][0] <= _nc1 + 1]
+    # outside a table row: a number indented clearly right of this problem's own number (and left of the page's middle,
+    # so not a second column) is a list item or option of this problem ("1. 2U  2. U/2", "1. Haloom has ..."), not
+    # another problem (added 2026-12-15)
+    if trow is None and _ol is not None and not cont:
+        _ox = _ol[0]
+        ms = [m for m in ms if m[1] is None or m[0] <= own + 2 or not (_ox + 10 <= lines[m[2]][0] < W / 2 - 10)]
     if _merged_pg:
         # merged lines start above their number: place each number by its own glyph
         def _ny(l):

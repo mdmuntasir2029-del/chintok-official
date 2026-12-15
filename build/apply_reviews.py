@@ -16,28 +16,37 @@
   re-cut Rejected             -> stays rejected; its box is added to review/rejected.json, so the same cut is not
                                  offered again
   site picture marked OK      -> nothing changes; the decision is kept as the record that it was looked at
+  best-effort cut Accepted    -> (review/loose/, crop_loose.py: problems the cutter refused or never tried, for the owner)
+                                 published only when the owner runs this with --loose; one whose group is "answer could
+                                 show", "file prints the answers" or "forum transcription" only with --loose-risky
+                                 (each of those breaks a hard rule, so the owner confirms them separately)
+  best-effort cut Rejected    -> nothing changes: the decision is kept, and the problem stays off the site
   tag check packets           -> only listed: how many are tagged blind or decided. The decisions are written to
                                  tag_checks/<b>/tag_corrections_<b>.csv by the tool, and applied to the archive by hand
 
 A decision made on an older cut of a picture (recut since) is not applied. Without --yes this only prints what it
 would do. Then run build_data.py --with-papers, verify_papers.py, check_site.py and make_single_file.py.
 
-Usage: python apply_reviews.py [--yes] [--held]
+Usage: python apply_reviews.py [--yes] [--held] [--loose] [--loose-risky]
 """
 import json, os, shutil, sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from review_tool import DEC_DIR, REV, CAND_DIR, SCAN_DIR, RECUT_DIR, SITE_CROPS, HOLD_P, REJ_P, decisions, sig, read_hold
+from review_tool import LOOSE_DIR, DEC_DIR, REV, CAND_DIR, SCAN_DIR, RECUT_DIR, SITE_CROPS, HOLD_P, REJ_P, decisions, sig, read_hold
 
 yes = '--yes' in sys.argv
 held_ok = '--held' in sys.argv        # the owner's go-ahead to publish held crops accepted in review
+loose_ok = '--loose' in sys.argv or '--loose-risky' in sys.argv     # the owner's go-ahead for accepted best-effort cuts
+loose_risky = '--loose-risky' in sys.argv                          # ... including those showing answers or forum markup
 crops_p = os.path.join(HERE, 'crops.json'); cand_p = os.path.join(REV, 'candidates.json'); rej_p = os.path.join(HERE, 'crops_rejected.txt')
 crops = json.load(open(crops_p))
 def jload(p): return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
 cands = jload(cand_p)
 scan_p = os.path.join(REV, 'scan_candidates.json'); scans = jload(scan_p)
 recut_p = os.path.join(REV, 'recuts.json'); recuts = jload(recut_p)
+loose_p = os.path.join(REV, 'loose.json'); loose = jload(loose_p)
+RISKY = {'answer could show', 'file prints the answers', 'forum transcription'}
 rej_rec = jload(REJ_P)
 # tag check packets: decided in review_tool.py, never applied here (the archive's tags are corrected by hand)
 from review_tool import tc_batches, tc_blind, tc_rev, TC
@@ -46,14 +55,16 @@ for _b in tc_batches():
     if _rv is None: print(f'tag check {_b}: {sum(i["done"] for i in tc_blind(_b))} of {len(tc_blind(_b))} tagged blind')
     else: print(f'tag check {_b}: {sum(i["done"] for i in _rv)} of {len(_rv)} disagreements decided'
                 + (f' -> {os.path.join(TC, _b, "tag_corrections_" + _b + ".csv")}, to apply to the archive by hand' if any(i["done"] for i in _rv) else ''))
-QUEUE = {'candidates': (cands, CAND_DIR), 'held': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR), 'recuts': (recuts, RECUT_DIR)}
+QUEUE = {'candidates': (cands, CAND_DIR), 'held': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR), 'recuts': (recuts, RECUT_DIR),
+         'loose': (loose, LOOSE_DIR)}
 rejected = {l.split('\t')[0].strip() for l in open(rej_p, encoding='utf-8') if l.strip() and not l.startswith('#')}
 hold = read_hold()
 
 dec = decisions()
 wrong, accept, reject, held, stale, ok = [], [], [], [], 0, 0
+loose_wait, loose_rej = [], 0
 for (mode, pid), d in sorted(dec.items()):
-    if mode not in ('pictures', 'candidates', 'held', 'scans', 'recuts'): continue
+    if mode not in ('pictures', 'candidates', 'held', 'scans', 'recuts', 'loose'): continue
     src = crops if mode == 'pictures' else QUEUE[mode][0]
     v = src.get(pid)
     if not v: continue                       # already applied, or no longer there
@@ -66,6 +77,9 @@ for (mode, pid), d in sorted(dec.items()):
         if ('held', pid) not in dec and d['decision'] == 'accept': held.append(pid)
         if d['decision'] == 'accept' or ('held', pid) in dec: continue        # the owner's decision on it counts
     if d['sig'] != sig(v): stale += 1; continue
+    if mode == 'loose':
+        if d['decision'] == 'reject': loose_rej += 1; continue
+        if not loose_ok or (v.get('group') in RISKY and not loose_risky): loose_wait.append(pid); continue
     if mode == 'pictures' and d['decision'] == 'wrong': wrong.append((pid, d))
     elif mode == 'pictures' and d['decision'] == 'ok': ok += 1
     elif d['decision'] == 'accept': accept.append((pid, d, mode))
@@ -73,6 +87,10 @@ for (mode, pid), d in sorted(dec.items()):
 
 print(f'site pictures: {ok} OK, {len(wrong)} wrong; queues: {len(accept)} accepted, {len(reject)} rejected, '
       f'{len(held)} accepted but held for the owner (review/hold.txt); {stale} decisions on older cuts skipped')
+if loose_wait or loose_rej:
+    print(f'best-effort cuts: {loose_rej} rejected (they stay off the site); {len(loose_wait)} accepted, waiting for the owner\'s go-ahead '
+          f'(--loose; --loose-risky for answers and forum markup)')
+    for pid in loose_wait: print('  waiting  ', pid, '-', loose[pid].get('group'))
 for pid, d in wrong: print('  take down', pid, '-', d['kind'], d['note'])
 for pid, d, m in accept: print('  publish  ', pid, '(' + m + ')')
 for pid in held: print('  held     ', pid, '-', hold[pid])
@@ -120,7 +138,8 @@ for pid, d, m in accept:
         e = {k: v[k] for k in ('f', 'w', 'h', 'p', 'box', 'pdf', 'last', 'p2', 'box2') if k in v}
         e['from'] = {'candidates': f"held back ({v.get('why')}), accepted in review by {d['reviewer']} {d['time'][:10]}",
                      'held': f"held back ({v.get('why')}), found faulty ({hold.get(pid)}), published by the owner's decision ({d['reviewer']} {d['time'][:10]})",
-                     'recuts': f"re-cut after a rejection, accepted in review by {d['reviewer']} {d['time'][:10]}"}[m]
+                     'recuts': f"re-cut after a rejection, accepted in review by {d['reviewer']} {d['time'][:10]}",
+                     'loose': f"best-effort cut ({v.get('why')}), approved by the owner in review ({d['reviewer']} {d['time'][:10]})"}[m]
     crops[pid] = e
     if m == 'recuts': unrej.add(pid); rej_rec.pop(pid, None)
 hold_out = {p for p in hold if p not in cands}          # decided (published or rejected): off the hold list
@@ -132,6 +151,6 @@ if unrej:
     open(rej_p, 'w', encoding='utf-8', newline='\n').writelines(keep)
 json.dump(crops, open(crops_p, 'w'), indent=0, sort_keys=True)
 json.dump(cands, open(cand_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
-for p, obj in ((scan_p, scans), (recut_p, recuts), (REJ_P, rej_rec)):
+for p, obj in ((scan_p, scans), (recut_p, recuts), (REJ_P, rej_rec), (loose_p, loose)):
     if os.path.exists(p) or obj: json.dump(obj, open(p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
 print('applied. Now rebuild: build_data.py --with-papers, verify_papers.py, check_site.py, make_single_file.py')
