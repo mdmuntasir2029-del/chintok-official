@@ -393,7 +393,7 @@ Then: tag check ([section 10](#10-tag-check)), commit, push `main`, and bring `s
 
 **`check_site.py`** fails on any garbled or non-ASCII visible text (the middle dot is the one allowed extra).
 
-**Git:** the repository is `github.com/mdmuntasir2029-del/oly-maestro`, with branches `main` and `staging`. Vercel deploys from it.
+**Git:** the repository is `github.com/mdmuntasir2029-del/chintok-official` (renamed from `oly-maestro` on 2026-12-15; GitHub redirects the old name), with branches `main` and `staging`. Vercel deploys from it to chintok.vercel.app; the Vercel project itself is still named `oly-maestro`, and the old address oly-maestro.vercel.app redirects to the new one.
 
 ## 12. The archive's maintenance folder
 
