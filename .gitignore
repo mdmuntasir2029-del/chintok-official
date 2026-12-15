@@ -27,4 +27,8 @@ build/review/candidates/
 build/review/candidates.json
 build/review/recuts/
 build/review/recuts.json
+build/review/loose/
+build/review/loose.json
+build/review/loose_fails.json
+build/review/loose_numcol/
 dry_new/

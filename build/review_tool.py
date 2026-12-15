@@ -15,6 +15,9 @@ Two queues:
               Accept or Reject
   rejected    every rejected problem (build/crops_rejected.txt) on its page with the rejected box, where one is
               recorded (build/review/rejected.json), and the reason: to look at only
+  loose       for the owner: best-effort cuts of problems the cutter refused or never tried (build/review/loose.json,
+              written by crop_loose.py), answer-showing ones and forum transcriptions included. Accept publishes only on
+              the owner's go-ahead (apply_reviews.py --loose, --loose-risky); Reject keeps it off the site
   tag-<b>     tag check packet <b> (tag_check.py packet <b>), tagged blind: only a code, the olympiad and the picture
               are shown, never the paper or the present tags. Answers go to tag_checks/<b>/answers.csv; when the
               last one is saved, the compare runs (tag_check.compare)
@@ -44,12 +47,14 @@ REV = os.path.join(HERE, 'review')
 CAND_DIR = os.path.join(REV, 'candidates')
 SCAN_DIR = os.path.join(REV, 'scan_candidates')
 RECUT_DIR = os.path.join(REV, 'recuts')
+LOOSE_DIR = os.path.join(REV, 'loose')
 HOLD_P = os.path.join(REV, 'hold.txt')
 REJ_P = os.path.join(REV, 'rejected.json')
 MODES = {'pictures': (os.path.join(HERE, 'crops.json'), SITE_CROPS), 'candidates': (os.path.join(REV, 'candidates.json'), CAND_DIR),
          'scans': (os.path.join(REV, 'scan_candidates.json'), SCAN_DIR), 'held': (os.path.join(REV, 'candidates.json'), CAND_DIR),
-         'recuts': (os.path.join(REV, 'recuts.json'), RECUT_DIR), 'rejected': (REJ_P, None)}
-DECIDE = ('pictures', 'candidates', 'scans', 'held', 'recuts')      # "rejected" is to look at only
+         'recuts': (os.path.join(REV, 'recuts.json'), RECUT_DIR), 'loose': (os.path.join(REV, 'loose.json'), LOOSE_DIR),
+         'rejected': (REJ_P, None)}
+DECIDE = ('pictures', 'candidates', 'scans', 'held', 'recuts', 'loose')      # "rejected" is to look at only
 DEC_DIR = os.path.join(REV, 'decisions')
 CACHE = os.path.join(REV, 'cache')
 SCALE = 1.6
@@ -95,7 +100,7 @@ def items(mode):
     for pid, v in load(mode).items():
         out.append({'id': pid, 'f': v.get('f'), 'p': v.get('p'), 'p2': v.get('p2'), 'box': v.get('box'), 'box2': v.get('box2'),
                     'paper': os.path.relpath(norm_pdf(v['pdf']), ROOT).replace('\\', '/') if v.get('pdf') else '', 'sig': sig(v), 'risk': risk(v),
-                    'why': v.get('why'), 'text': v.get('text'), 'from': v.get('from'), 'guess': v.get('guess')})
+                    'why': v.get('why'), 'text': v.get('text'), 'from': v.get('from'), 'guess': v.get('guess'), 'group': v.get('group')})
     out.sort(key=lambda r: (r['paper'], r['id']))
     return out
 
@@ -254,12 +259,12 @@ class H(BaseHTTPRequestHandler):
                 d = dec.get(it['id'])
                 if d: it['dec'] = {'decision': d['decision'], 'kind': d['kind'], 'note': d['note'], 'by': d['reviewer'], 'stale': d['sig'] != it['sig']}
             return self.send(200, json.dumps({'items': its, 'kinds': KINDS}, ensure_ascii=False))
-        m = re.fullmatch(r'/crop/(pictures|candidates|scans|held|recuts)/([A-Za-z0-9_\-]+\.webp)', path)
+        m = re.fullmatch(r'/crop/(pictures|candidates|scans|held|recuts|loose)/([A-Za-z0-9_\-]+\.webp)', path)
         if m:
             fn = os.path.join(MODES[m.group(1)][1], m.group(2))
             if not os.path.exists(fn): return self.send(404, '{}')
             return self.send(200, open(fn, 'rb').read(), 'image/webp')
-        m = re.fullmatch(r'/page/(pictures|candidates|scans|held|recuts|rejected)/([^/]+)/([12])\.png', path)
+        m = re.fullmatch(r'/page/(pictures|candidates|scans|held|recuts|loose|rejected)/([^/]+)/([12])\.png', path)
         if m:
             v = load(m.group(1)).get(unquote(m.group(2)))
             if not v or not v.get('pdf'): return self.send(404, '{}')
@@ -383,10 +388,10 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="rejected">Rejected (to look at only)</option></select></label>
+ <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="rejected">Rejected (to look at only)</option></select></label>
  <label id="lpart">Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
  <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
- <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option></select></label>
+ <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option><option value="group">By group</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
@@ -422,6 +427,7 @@ function counts(){const mine=partOf(),done=mine.filter(x=>!todo(x)).length;
 function build(reset){
   const mine=partOf(),show=$('#show').value;
   LIST=show==='wrong'?mine.filter(x=>!todo(x)&&(x.dec.decision==='wrong'||x.dec.decision==='reject')):mine.slice();
+  if($('#order').value==='group') LIST.sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.paper.localeCompare(b.paper)||a.id.localeCompare(b.id));
   if($('#order').value==='risk') LIST.sort((a,b)=>b.risk-a.risk||a.paper.localeCompare(b.paper)||a.id.localeCompare(b.id));
   if(reset) i=nextIdx(0); i=Math.min(i,LIST.length);
   counts();show1();
@@ -444,8 +450,9 @@ function show1(){
    <h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)} · page ${it.p}${it.p2?' and '+it.p2:''} · ${i+1} of ${LIST.length}${it.from?' · '+esc(it.from):''}</p>
    <img id="crop" src="/crop/${mode}/${it.f}" alt="the picture">
    ${mode==='held'?`<div class="rule">For the owner. A reviewer accepted this crop, then it was found faulty on its page. Reject rejects it. Accept publishes it anyway, but only once the owner gives the go-ahead, and never if the answer shows.</div>`:''}
+   ${mode==='loose'?`<div class="rule">For the owner. The cutter refused this problem, or never tried it, so this is a best-effort cut that no check has passed. Accept publishes it as it is, but only once the owner runs apply_reviews.py --loose (and --loose-risky for one showing an answer or forum markup). Reject keeps it off the site.</div>`:''}
    ${mode==='recuts'?`<div class="rule">This problem was rejected before; this is a new cut with a different box. Accept only if the whole problem is here and nothing else.</div>`:''}
-   ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">${mode==='recuts'?'Here because':mode==='held'?'Held because':'Held back because'}: <b>${esc(it.why)}</b></div>`:''}
+   ${scan?`<div class="ask">Is the number printed in this row <b>${esc(it.guess)}</b>?</div><div class="why">The scan's number could not be read, so the row was numbered by its place in the table (${esc(it.why)}). Accept only if the row's own printed number is ${esc(it.guess)}, the whole problem is there, and nothing of another problem or an answer is. The red box on the page is approximate: the scan was straightened before cutting.</div>`:cand?`<div class="why">${mode==='recuts'||mode==='loose'?'Here because':mode==='held'?'Held because':'Held back because'}: <b>${esc(it.why)}</b></div>`:''}
    ${it.box||scan?'':'<div class="why">This picture has no recorded box: compare it with the page by eye.</div>'}
    <div class="rule">${cand?'Reject':'Wrong'} if any answer is visible, or any part of another problem, or any of this problem is missing.</div>
    ${it.text?`<details><summary>The archive's text for this problem (machine-extracted, for checking only)</summary><pre>${esc(it.text)}</pre></details>`:''}
