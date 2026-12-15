@@ -69,6 +69,20 @@ rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.s
 _rjj = os.path.join(HERE, 'review', 'rejected.json')
 rej_rec = json.load(open(_rjj, encoding='utf-8')) if os.path.exists(_rjj) else {}
 recut_ids = {k for k in rejected if rej_rec.get(k, {}).get('rejected_boxes')}
+# owner, 2026-12-15: "if a figure is missing, that's the question setter's fault. Keep it in the archive." A problem
+# rejected only because its figure, printed elsewhere, was not in its picture (the cutter's "figure mentioned, none
+# inside", and no answer showing) is cut again like any other problem; a whole cut is published and its line leaves
+# crops_rejected.txt (see the end of this script)
+_rj_why = {l.split('\t')[0].strip(): (l.split('\t', 1) + [''])[1] for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else {}
+fig_rej = {k for k, w in _rj_why.items() if 'figure mentioned, none inside' in w and 'answer' not in w.lower()}
+rejected -= fig_rej; recut_ids -= fig_rej
+# rejected problems with no recorded cut (rejected before cuts were kept) are cut again too, and a whole cut goes to the
+# re-cut queue for a person like any other re-cut (owner, 2026-12-15: work the rejected list down by script). Not those
+# rejected for an answer showing or printed in the file ("avoid it for now"), nor forum transcriptions
+recut_ids |= {k for k, w in _rj_why.items() if k in rejected and not re.search(r'(?i)answer|forum|markup', w)}
+# a rejection for a misread row layout (the number centred beside a figure, the next problem's text taken in; 2021
+# bilingual rows) is not fixed by cutting again: the same reading gives the same wrong rows
+recut_ids -= {k for k, w in _rj_why.items() if re.search(r'(?i)number centred|takes the next problem', w)}
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
 cat_of = {}
 rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
@@ -214,6 +228,85 @@ def has_drawing(pg, H, top, end):
         if H - t >= top - 4 and H - b <= end + 4 and (r - l) > 25 and (t - b) > 18: return True
     return False
 
+def fig_boxes(pg, H, top, end):
+    """[(x0, y0, x1, y1)] (top-origin) of drawings that lie wholly between top and end and are figure-sized (as
+    has_drawing), not full-page scan images."""
+    out = []
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        if H - t >= top - 4 and H - b <= end + 4 and (r - l) > 25 and (t - b) > 18 and (t - b) < H * 0.8: out.append((l, H - t, r, H - b))
+    return out
+
+def drawing_across(pg, H, top, bot, x0=None, x1=None):
+    """A drawing (path or image, larger than a rule's speck) that lies partly inside top..bot and partly outside: a
+    figure the picture's edge cuts through. Thin rules (under 3 pt tall) and full-page scan images are not figures."""
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        y0, y1 = H - t, H - b
+        if (t - b) < 3 or (r - l) < 8 or (y1 - y0) > H * 0.8: continue
+        if (y0 < top - 2 < y1 - 2 and y1 > top + 2) or (y0 + 2 < bot + 2 < y1 and y0 < bot - 2): return True
+    return False
+
+def figure_cut_ink(pg, box):
+    """A figure the picture's top or bottom edge cuts through, confirmed by ink: a drawing (not a rule, not a page-wide
+    or half-page-tall object, not touching the page's edges) that reaches 8 pt past the edge on both sides, with ink in
+    the strips just inside and just outside the edge over its width. Straight lines that run on through the edge (table
+    frames, a figure's vertical side alone) are left out. This finds both a figure of this problem cut in half and the
+    top or foot of the next or previous problem's figure inside the picture (BdPhO 2018 Set 2 A P01, 2025 Set 4 D P02,
+    BdMO 2017 Regional Primary P09; owner's audit, 2026-12-15)."""
+    W, H = pg.get_size()
+    bx0, top, bx1, bot = box
+    im = None
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        y0, y1 = H - t, H - b
+        if (t - b) < 3 or (r - l) < 8 or (y1 - y0) > H * 0.5 or (r - l) > W * 0.6: continue
+        if r < bx0 + 2 or l > bx1 - 2 or l < 5 or r > W - 5 or y1 > H - 5 or y0 < 5: continue
+        # a raster image mostly inside the picture whose ink goes on past an edge, by any amount: its foot or head is
+        # cut (BdMO 2024 Regional Primary P04: the labels "A" and "C" under the triangle, cut 3 pt above the row rule)
+        if ob.type == 3 and (y1 - y0) > 20 and (r - l) <= W * 0.6:
+            for e, a, c in ((bot, bot + 1, min(y1, bot + 8)), (top, max(y0, top - 8), top - 1)):
+                _in = min(y1, bot) - max(y0, top)
+                if c - a < 1.5 or _in < (y1 - y0) * 0.5: continue
+                if im is None: im = pg.render(scale=2.0).to_pil().convert('L')
+                xa, xb = int(max(l, bx0) * 2) + 1, int(min(r, bx1) * 2) - 1
+                if xb - xa < 4: continue
+                # the first 1.5 pt past the edge (3 pixel rows), leaving out a rule across the image (a table's row line
+                # under it): ink there runs straight across the edge
+                ys = range(0, 3) if e == bot else range(int(c * 2) - int(a * 2) - 3, int(c * 2) - int(a * 2))
+                px = im.crop((xa, int(a * 2), xb, int(c * 2))).load(); _w = xb - xa
+                rows = [y for y in ys if 0 <= y < int(c * 2) - int(a * 2) and sum(1 for x in range(_w) if px[x, y] < 140) < _w * 0.5]
+                if sum(1 for x in range(_w) if any(px[x, y] < 140 for y in rows)) >= 5: return True
+        for e in (top, bot):
+            if not (y0 < e - 8 and y1 > e + 8): continue
+            if im is None: im = pg.render(scale=2.0).to_pil().convert('L')
+            xa, xb = int(max(l, bx0) * 2) + 1, int(min(r, bx1) * 2) - 1
+            if xb - xa < 4: continue
+            def cols(a, c):
+                px = im.crop((xa, int(a * 2), xb, int(c * 2))).load(); h = int(c * 2) - int(a * 2)
+                out = {}
+                for x in range(xb - xa):
+                    n = sum(1 for y in range(h) if px[x, y] < 140)
+                    if n: out[x] = n
+                return out, h
+            ci, hi = cols(*((e - 7, e - 1) if e == bot else (e + 1, e + 7)))
+            co, ho = cols(*((e + 1, e + 7) if e == bot else (e - 7, e - 1)))
+            through = {x for x in co if co[x] >= ho - 1 and ci.get(x, 0) >= hi - 1}
+            near = lambda x: x in through or x - 1 in through or x + 1 in through
+            _i, _o = sum(1 for x in ci if not near(x)), sum(1 for x in co if not near(x))
+            # a raster image with 25 pt or more on each side of the edge is never a table frame: its straight lines
+            # through the edge count too (a tile grid, BdMO 2013 National Primary P06); a thinner sliver (a frame line
+            # of the next cell) or a blank margin past the edge with no ink there does not
+            if ob.type == 3 and min(e - y0, y1 - e) >= 25: _i, _o = max(_i, len(ci)), max(_o, len(co))
+            if _i >= 3 and _o >= 3: return True
+    return False
+
 MONTHS = re.compile(r'(?i)\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b')
 def is_footer(l, H, lines=None):
     """A lone page number, or a low line that carries a year and is set apart by position (date and venue)."""
@@ -225,6 +318,9 @@ def is_footer(l, H, lines=None):
     # a sentence of English words with no month name, and a number standing level with a line of text (the
     # denominator of N/24 extracted as its own line) all belong to the problem
     if re.search(r'\?\s*$', l[4]): return False
+    # maths is never a footer: "g(k) = gcd(k, 2026)" holds a year, "√x + y = 7" ends in a number (BdMO 2026 Sylhet
+    # Higher Secondary and Junior P05, their last lines dropped as footers; 2026-12-15)
+    if re.search(r'[=+<>≤≥√∑]', l[4]): return False
     if len(re.findall(r'[A-Za-z]{2,}', l[4])) >= 5 and not MONTHS.search(l[4]): return False
     if len(re.findall(r'[A-Za-z]{2,}', l[4])) >= 9: return False      # a date and venue line is shorter than a sentence
     if lines is not None and any(o is not l and o[1] < l[3] - 1 and o[3] > l[1] + 1 and len(re.findall(r'[^\W\d_]', o[4])) >= 3
@@ -240,6 +336,7 @@ def is_footer(l, H, lines=None):
     # date and venue in an unreadable font, then the page number. Not when a line of words follows: a problem's last
     # line can end in a number too ("... চকলেট গুলো 6", 2013 Mymensingh Junior P06, the footer right under it, 2026-12-15)
     if (l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]) and not re.search(r'[0-9]{6}', l[4])
+            and len(re.findall(r'[^\W\d_]', l[4])) >= 4
             and not (lines is not None and any(o[1] > l[3] - 1 and len(re.findall(r'[^\W\d_]', o[4])) >= 3 for o in lines))): return True
     # a year must stand alone: "200520042003" holds "2005"
     return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'(?<![0-9০-৯])(20[0-2][0-9]|২০[০-২][০-৯])(?![0-9০-৯])', l[4]) and l[1] > H * 0.88)
@@ -385,6 +482,10 @@ anscol_cache = {}
 def answer_column_x(lines, W):
     """x of an answer-column heading ("উত্তর" or "Answer") on the right of the page, or None."""
     xs = [l[0] for l in lines if l[0] > W * 0.55 and len(l[4]) <= 10 and ANSWER_HEAD.match(l[4])]
+    # a table heading read as one line, "নং সমস্যা উত্তর" (the 2008 divisional papers): its last word heads the column;
+    # its x is not known, so the line's right end stands for it
+    xs += [l[2] - 30 for l in lines if l[2] > W * 0.6 and len(l[4]) <= 40 and re.match(r'^\s*(নং|No\.?)\s', l[4])
+           and ANSWER_HEAD.match(l[4].split()[-1])]
     return min(xs) if xs else None
 
 def content_end(lines, H, after_y):
@@ -664,6 +765,14 @@ for pid, pdf, page, no in jobs:
             _oth = {q for s_ in siblings.get(pdf, []) if s_ != pid for q in phrases(texts.get(s_, ''))} - set(_ph)
             _hit = [m for m in _unk if any(q in _seg(m) for q in _ph)]
             if len(_hit) == 1 and not any(q in _seg(_hit[0]) for q in _oth): mine = _hit; tally.ctx['by_words'] = True
+    # the archive can record the page a problem ends on: when its number is not on that page but is the last number on
+    # the page before, it starts there and runs onto the recorded page (BdMO 2026 regionals, "Problem 5" at a page foot;
+    # 2026-12-15). Cut again from the earlier page, once
+    if not _bvrow and not mine and page > 1 and pid not in _from_prev:
+        _pl, (_pW, _pH) = lines_of(pdf, page - 1)
+        _pm = [m for m in markers(_pl, _pH) if m[1] is not None] if _pl else []
+        if _pm and max(_pm)[1] == no:
+            _from_prev.add(pid); jobs.append((pid, pdf, page - 1, no)); continue
     if _bvrow: pass      # its row is already set above
     elif not mine:
         # numbers not readable as text: in a ruled table, the problem's row is the one holding its own English words
@@ -939,6 +1048,16 @@ for pid, pdf, page, no in jobs:
             other = [l for l in lines if l[0] >= cx0 - 2 and l[1] >= top - 1 and l[3] <= _pb + 1 and re.search(r'\w', l[4])
                      and not (l[0] >= fx0 and l[2] <= fx1 and l[1] >= fy0 and l[3] <= fy1)]
             if other: tally[soft or 'last column holds a figure and text'] += 1; continue
+            # other rows' cells in that column hold text (a printed "3"): the column holds answers, and its "figure"
+            # is a typeset answer (2008 Faridpur Higher Secondary P09, "√3/2 m"; 2026-12-15)
+            if any(l[0] >= cx0 - 2 and l[2] <= cx1 + 4 and (l[3] < top - 1 or l[1] > _pb + 1) and re.search(r'\w', l[4])
+                   and not re.search(r'(?i)উত্তর|answer|ans\b', l[4]) and not is_footer(l, H, lines) for l in lines):
+                tally['answer column holds answers'] += 1; continue
+            # in a file whose table has an answer column (its heading read on some page), any text in the kept column
+            # is a typeset answer whose root sign and fraction bar are drawings ("√3/2 m"), not a figure's labels
+            if anscol_cache[pdf] is not None and any(l[0] >= cx0 - 2 and l[2] <= cx1 + 4 and l[1] >= top - 1 and l[3] <= _pb + 1
+                                                     and re.search(r'\w', l[4]) for l in lines):
+                tally['answer column holds answers'] += 1; continue
             tally.ctx['kept_answer_column'] = True
         else:
             img = img.crop((0, 0, rx[-2], img.height))
@@ -989,6 +1108,15 @@ for pid, pdf, page, no in jobs:
             # an answer line or the rough-sheet label ends the problem, even where the skipped boilerplate ran past it
             stops += [l[1] for l in nl2 if l[1] > body[0][1] + 1 and (LEAD_SKIP.search(l[4]) or re.match(r'\s*Rough\s+Sheet\s*$', l[4], re.I))]
             e2 = min([H2 * 0.93] + stops + ([fm] if fm is not None else [])) - 1
+            # a figure at the top of the next page, between the page head and the rest of the problem, is this
+            # problem's: the rest starts at the figure's top when nothing but the figure's own labels (short lines
+            # inside its frame) lies between them (BdPhO 2016 National C P03, 2020 Set 6 B P03; 2026-12-15)
+            _figs = fig_boxes(doc(pdf)[p2 - 1], H2, H2 * 0.04, b0 + 2)
+            if _figs:
+                _ft = min(f[1] for f in _figs)
+                def _in_fig(l): return any(f[0] - 30 <= l[0] and l[2] <= f[2] + 30 and f[1] - 14 <= l[1] and l[3] <= f[3] + 14 for f in _figs)
+                if _ft < t2 and all(_in_fig(l) and len(l[4].split()) <= 4 for l in nl2 if l[1] >= _ft - 1 and l[3] <= b0 - 1):
+                    t2 = _ft - 4; tally.ctx['fig2_top'] = round(_ft, 1)
         tally.ctx.update(p2=p2, top2=round(t2, 1), end2=round(e2, 1))
         if not 10 <= e2 - t2 <= 700: tally[soft or 'continuation: implausible size'] += 1; continue
         if any(m[1] not in (no, None) and t2 - 1 <= m[0] <= e2 - 1 for m in markers(nl2, H2)): tally[soft or 'continuation: another number inside'] += 1; continue
@@ -1043,7 +1171,26 @@ for pid, pdf, page, no in jobs:
         tally.ctx.update(pic_bottom=round(top + h1 / SCALE, 1), lost_line=[round(_lo[1], 1), round(_lo[3], 1), _lo[4][:60]], limit=round(limit_y, 1))
         soft = soft or 'own line cut off'
     whole = ' '.join(l[4] for l in mine_lines) + ' ' + texts.get(pid, '')
-    if figure_needed(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2)): soft = soft or 'figure mentioned, none inside'
+    # a figure mentioned but none in the problem's own region (to the next problem): it is printed elsewhere, and the
+    # picture goes out without it (owner, 2026-12-15: the setter's layout, not a cutting fault). A drawing crossing the
+    # picture's top or bottom edge is a figure cut in half: that still stops the cut
+    _nofig = figure_needed(whole) and not has_drawing(doc(pdf)[page - 1], H, top, end) and not (cont and has_drawing(doc(pdf)[p2 - 1], H2, t2, e2))
+    if _nofig and drawing_across(doc(pdf)[page - 1], H, top, top + h1 / SCALE): soft = soft or 'figure cut by the picture edge'
+    # a joined problem's figure printed at the top of the next page, above its rest, is in its own region: left out,
+    # that is a cutting fault (BdPhO 2016 National C P03, 2020 Set 6 B P03), not the setter's layout
+    if _nofig and cont and has_drawing(doc(pdf)[p2 - 1], H2, H2 * 0.04, t2): soft = soft or 'figure above the next-page part left out'
+    # no text line of the page may run across the picture's left or right edge (a side cut through the text or a
+    # table, BdPhO 2013 National C P06)
+    _bx0, _bx1 = x0, x0 + img.width / SCALE
+    # a figure printed beside the problem's text, level with it but outside the picture's sides, is left out: on pages
+    # without a table (whose cell frames are drawings too), that stops the cut (BdMO 2013 National Primary P06's
+    # "sample picture" grid; 2026-12-15)
+    if trow is None and not table_rows(pdf, page) and any(f[1] < top + h1 / SCALE - 4 and f[3] > top + 4 and (f[0] >= _bx1 - 2 or f[2] <= _bx0 + 2)
+                                                         for f in fig_boxes(doc(pdf)[page - 1], H, 0, H)):
+        soft = soft or 'figure beside the picture left out'
+    if any(l[1] >= top - 1 and (l[1] + l[3]) / 2 < top + h1 / SCALE and len(re.findall(r'[^\W\d_]', l[4])) >= 2
+           and ((l[0] < _bx0 - 3 and l[2] > _bx0 + 3) or (l[0] < _bx1 - 3 and l[2] > _bx1 + 3)) for l in lines):
+        tally['text cut at the picture side'] += 1; continue    # a hard fault, not a judgement: no person sees it
     # nothing but this problem (rules from tag check 01): no section heading, forum markup or next table row inside,
     # and a picture that ends at the page foot must not stop mid-sentence (a table row carried onto the next page)
     pic = sorted((l for l in lines if l[1] >= top - 1 and l[3] <= top + h1 / SCALE + 1), key=lambda l: l[1])
@@ -1052,7 +1199,7 @@ for pid, pdf, page, no in jobs:
     if any(MARKUP.search(l[4]) for l in pic): tally[soft or 'forum markup inside'] += 1; continue
     if any((m := ROWNO.match(t)) and int(m.group(1).translate(BN)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
     # a bare margin number before a capitalised word ("4 The distance ...", scanned BdPhO 2023 papers) is the next problem
-    if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
+    if any((m := re.match(r'(\d{1,2})\s+(?:[A-Z][a-z]|[অ-হ]|\d+\s+[অ-হ])', t)) and int(m.group(1)) == no + 1 for t in rest): tally[soft or 'next row number inside'] += 1; continue
     # any other problem's number inside the picture, above or below its own (a row label read as "unreadable" can pull the top up)
     _bot = top + h1 / SCALE
     # in a numbered table row, only the number column holds problem numbers: digits in the problem's own figure or text
@@ -1078,15 +1225,33 @@ for pid, pdf, page, no in jobs:
     # in a file that prints answers, only a problem that ends at the next one's number is cut unattended: one that runs
     # to the page foot or over a page took in the next, unnumbered problem (BdPhO 2018 Set 6 B P09, "Tuning a Harp")
     if _strict and (not nxt or cont): soft = soft or 'last on its page, in a file that prints answers'
+    # a figure cut by the picture's top or bottom edge (this problem's, or the edge of a neighbour's inside): a hard fault
+    if figure_cut_ink(doc(pdf)[page - 1], [x0, top, x0 + img.width / SCALE, top + h1 / SCALE]) or (
+            cont and figure_cut_ink(doc(pdf)[p2 - 1], [x0, t2, x0 + img.width / SCALE, t2 + (img.height - h1 - gap) / SCALE])):
+        tally['figure cut by the edge (ink on both sides)'] += 1; continue
+    # a figure's label (a short line, set in the picture's width) that the top or bottom edge cuts through, 3 pt or more
+    # on both sides (BdMO 2024 Regional Primary P04: "A" and "C" at the foot of the triangle)
+    _pt, _pb = top, top + h1 / SCALE
+    if any(l[3] - l[1] < 20 and l[2] > x0 + 2 and l[0] < x0 + img.width / SCALE - 2 and re.search(r'\w', l[4])
+           and any(l[1] < e - 3 and l[3] > e + 3 for e in (_pt, _pb)) for l in lines):
+        tally['a label cut by the picture edge'] += 1; continue
+    # the last problem on a page that runs into a titled, unnumbered problem ("Induction in a Circular Loop", a short
+    # centred heading with text below it; BdPhO 2018 Set 6 C P09): the title starts another problem
+    if not nxt:
+        _PW = doc(pdf)[page - 1].get_size()[0]
+        _tl = [i for i, l in enumerate(pic) if l[1] > own + 20 and i < len(pic) - 1 and 1 <= len(l[4].split()) <= 6
+               and abs((l[0] + l[2]) / 2 - _PW / 2) < _PW * 0.06 and re.match(r'[A-Z]', l[4].strip())
+               and not re.search(r'[.?!:;,)\]=]\s*$', l[4].strip()) and sum(w[:1].isupper() for w in l[4].split() if len(w) > 3) >= 2]
+        if _tl: tally['a titled problem inside'] += 1; continue
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
     _box = [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)]
     if pid in recut_ids:
         # a re-cut of a rejected problem: only a whole cut, unlike every rejected one, goes to a person
-        def _same(rb): return rb[0] == page and rb[1] and all(abs(a - b) <= 2 for a, b in zip(rb[1], _box))
-        if soft or any(_same(rb) for rb in rej_rec[pid]['rejected_boxes']): tally['re-cut: no better than the rejected cut'] += 1; continue
+        def _same(rb): return rb[0] == page and rb[1] and all(abs(a - b) <= 4 for a, b in zip(rb[1], _box))   # 4 pt: a 3 pt shift of one edge changes nothing (BdPhO 2018 Set 2 C P04)
+        if soft or any(_same(rb) for rb in rej_rec.get(pid, {}).get('rejected_boxes', [])): tally['re-cut: no better than the rejected cut'] += 1; continue
         img.save(os.path.join(RECUT_OUT, name), 'WEBP', quality=72, method=6)
         recuts[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': _box, 'pdf': pdf, 'last': 0 if nxt else 1,
-                       'why': 're-cut; the earlier cut was rejected: ' + rej_rec[pid].get('reason', ''), 'text': (texts.get(pid) or '')[:900]}
+                       'why': 're-cut; the earlier cut was rejected: ' + rej_rec.get(pid, {}).get('reason') or _rj_why.get(pid, '').strip(), 'text': (texts.get(pid) or '')[:900]}
         if cont: recuts[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
         tally['re-cut, for review'] += 1; continue
     if soft:
@@ -1101,6 +1266,7 @@ for pid, pdf, page, no in jobs:
     if dry: img.save(os.path.join(DRY_OUT, name), 'WEBP', quality=72, method=6)
     else: img.save(os.path.join(OUT, name), 'WEBP', quality=72, method=6)
     result[pid] = {'f': name, 'w': img.width, 'h': img.height, 'p': page, 'box': _box, 'pdf': pdf, 'last': 0 if nxt else 1}
+    if _nofig: result[pid]['nofig'] = 1      # its figure is printed elsewhere in the paper, not in this picture
     if cont: result[pid].update(p2=p2, box2=[round(x0), round(t2), round(x0 + img.width / SCALE), round(t2 + (img.height - h1 - gap) / SCALE)])
     tally['cropped'] += 1
     if only: print(pid, 'cut', result[pid]['box'], tally.ctx)
@@ -1131,6 +1297,12 @@ else:
     old = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
     old.update(result)
     json.dump(old, open(os.path.join(HERE, 'crops.json'), 'w'), indent=0, sort_keys=True)
+    # a problem rejected only for a figure printed elsewhere, now cut whole: off the rejected list (owner, 2026-12-15)
+    _back = fig_rej & set(result)
+    if _back:
+        _keep = [l for l in open(_rj, encoding='utf-8') if l.split('\t')[0].strip() not in _back]
+        open(_rj, 'w', encoding='utf-8', newline='').writelines(_keep)
+        print('back from the rejected list (figure printed elsewhere):', len(_back))
 if only: [print(k, v) for k, v in tally.why.items()]
 print('problems considered:', len(jobs)); print(dict(tally), dict(tally0))
 size = sum(os.path.getsize(os.path.join(DRY_OUT if dry else OUT, v['f'])) for v in result.values())

@@ -310,6 +310,102 @@ null
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
 },
+"BdMO_2017_Regional-Faridpur_Primary_P09": {
+"box": [
+40,
+276,
+476,
+448
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Faridpur_Primary.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+40,
+276,
+476,
+448
+],
+null,
+null
+]
+]
+},
+"BdMO_2017_Regional-Jassor_Primary_P09": {
+"box": [
+40,
+202,
+490,
+341
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Jassor_Primary.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+40,
+202,
+490,
+341
+],
+null,
+null
+]
+]
+},
+"BdMO_2017_Regional-Khulna_Primary_P09": {
+"box": [
+40,
+276,
+476,
+448
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Khulna_Primary.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+40,
+276,
+476,
+448
+],
+null,
+null
+]
+]
+},
+"BdMO_2017_Regional-Kustia_Primary_P09": {
+"box": [
+40,
+202,
+490,
+341
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Kustia_Primary.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+40,
+202,
+490,
+341
+],
+null,
+null
+]
+]
+},
 "BdMO_2017_Regional-Moulvibazar_Primary_P03": {
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/Primary/BdMO_2017_Regional_Moulvibazar_Primary.pdf",
@@ -703,6 +799,30 @@ null
 ]
 ]
 },
+"BdPhO_2018_Regional-Set2_A_P01": {
+"box": [
+36,
+68,
+574,
+217
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912547_Regional round Cat-A set-2.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+36,
+68,
+574,
+217
+],
+null,
+null
+]
+]
+},
 "BdPhO_2018_Regional-Set2_A_P02": {
 "box": [
 36,
@@ -799,6 +919,54 @@ null
 ]
 ]
 },
+"BdPhO_2018_Regional-Set2_B_P02": {
+"box": [
+36,
+202,
+569,
+422
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912796_Regional round Cat-B set-2.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+36,
+202,
+569,
+422
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_B_P03": {
+"box": [
+36,
+421,
+560,
+582
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912796_Regional round Cat-B set-2.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+36,
+421,
+560,
+582
+],
+null,
+null
+]
+]
+},
 "BdPhO_2018_Regional-Set2_C_P03": {
 "box": [
 36,
@@ -817,6 +985,54 @@ null
 569,
 560,
 663
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_C_P04": {
+"box": [
+36,
+68,
+560,
+309
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+36,
+68,
+560,
+309
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_C_P05": {
+"box": [
+36,
+304,
+556,
+521
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+36,
+304,
+556,
+521
 ],
 null,
 null
@@ -871,6 +1087,30 @@ null
 87,
 558,
 251
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set3_A_P02": {
+"box": [
+54,
+247,
+558,
+488
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912570_Regional round Cat-A set-3.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+54,
+247,
+558,
+488
 ],
 null,
 null
@@ -1225,6 +1465,42 @@ null
 ]
 ]
 },
+"BdPhO_2020_Regional-Set2_B_P03": {
+"box": [
+60,
+443,
+548,
+600
+],
+"box2": [
+60,
+82,
+548,
+370
+],
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_B/1701691591_Regional round Set 2 Cat-B.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+60,
+443,
+548,
+600
+],
+2,
+[
+60,
+82,
+548,
+370
+]
+]
+]
+},
 "BdPhO_2020_Regional-Set5_A_P05": {
 "box": [
 60,
@@ -1386,6 +1662,30 @@ null
 "reason": "ends with a strip of the next answer box",
 "rejected_boxes": []
 },
+"BdPhO_2024_Regional-Set1_B_P03": {
+"box": [
+41,
+202,
+568,
+375
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_B/1728713737_Cat-B set-1.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+4,
+[
+41,
+202,
+568,
+375
+],
+null,
+null
+]
+]
+},
 "BdPhO_2024_Regional-Set1_D_P08": {
 "p": 6,
 "pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_D/1728714671_Cat-D set-1.pdf",
@@ -1416,11 +1716,71 @@ null
 "reason": "holds the Part B heading and the next long problem",
 "rejected_boxes": []
 },
+"BdPhO_2024_Regional-Set4_A_P03": {
+"box": [
+30,
+57,
+565,
+468
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_A/1728713623_Cat-A set-4.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+4,
+[
+30,
+57,
+565,
+468
+],
+null,
+null
+]
+]
+},
 "BdPhO_2024_Regional-Set4_B_P04": {
 "p": 4,
 "pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_B/1728714326_Cat-B set-4.pdf",
 "reason": "needs a shared setup printed before it (does not stand alone)",
 "rejected_boxes": []
+},
+"BdPhO_2024_Regional-Set5_A_P02": {
+"box": [
+30,
+525,
+589,
+736
+],
+"box2": [
+30,
+64,
+589,
+205
+],
+"p": 3,
+"p2": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_A/1728713650_Cat-A set-5.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+30,
+525,
+589,
+736
+],
+4,
+[
+30,
+64,
+589,
+205
+]
+]
+]
 },
 "BdPhO_2025_National_C_P02": {
 "box": [
@@ -1440,6 +1800,174 @@ null
 244,
 567,
 442
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set1_D_P04": {
+"box": [
+60,
+403,
+560,
+476
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149518_Category_D_Set-1.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+403,
+560,
+476
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set1_D_P05": {
+"box": [
+60,
+471,
+584,
+565
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149518_Category_D_Set-1.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+471,
+584,
+565
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set4_D_P02": {
+"box": [
+60,
+183,
+596,
+290
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149584_Cat-D Set-4.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+183,
+596,
+290
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set4_D_P03": {
+"box": [
+60,
+286,
+596,
+372
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149584_Cat-D Set-4.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+286,
+596,
+372
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set4_D_P06": {
+"box": [
+60,
+546,
+548,
+632
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149584_Cat-D Set-4.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+546,
+548,
+632
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set4_D_P07": {
+"box": [
+60,
+626,
+592,
+750
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149584_Cat-D Set-4.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+626,
+592,
+750
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set4_D_P15": {
+"box": [
+61,
+163,
+584,
+298
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149584_Cat-D Set-4.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+4,
+[
+61,
+163,
+584,
+298
 ],
 null,
 null
@@ -1494,6 +2022,102 @@ null
 471,
 569,
 540
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set6_A_P11": {
+"box": [
+61,
+370,
+560,
+452
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_A/1740149109_Cat-A Set-6.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+61,
+370,
+560,
+452
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set6_A_P12": {
+"box": [
+61,
+449,
+566,
+513
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_A/1740149109_Cat-A Set-6.pdf",
+"reason": "figure cut by the picture edge, or a neighbour figure's edge inside (ink audit, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+61,
+449,
+566,
+513
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set6_D_P04": {
+"box": [
+60,
+375,
+600,
+489
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149631_Cat-D Set-6.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+375,
+600,
+489
+],
+null,
+null
+]
+]
+},
+"BdPhO_2025_Regional-Set6_D_P05": {
+"box": [
+60,
+483,
+566,
+566
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/Regional/Category_D/1740149631_Cat-D Set-6.pdf",
+"reason": "a neighbour figure's edge inside, or its own figure cut (seen on its page, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+483,
+566,
+566
 ],
 null,
 null

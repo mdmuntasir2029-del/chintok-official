@@ -69,7 +69,7 @@ button { touch-action: manipulation; }
 .muted { color: var(--ink2); }
 
 /* ---------- the margin: one red rule down every page; content starts to its right */
-main { position: relative; }
+main { position: relative; min-height: 100vh; min-height: 100svh; }   /* the views are hidden until app.js runs: keep the footer below the fold while the page loads */
 /* The khata page: the ruling is fixed to the screen; only the content scrolls over them.
    Sticky bars paint the same paper with background-attachment: fixed, so the lines run on behind them too. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--paper); pointer-events: none; }
