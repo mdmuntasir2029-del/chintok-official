@@ -333,11 +333,11 @@ const routes = {
     send(res, 200, { rows: data });
   },
 
-  /* ---------------------------------------------------------------- visitors' reports of wrong pictures */
+  /* ---------------------------------------------------------------- visitors' reports: a wrong picture or wrong topic tags */
   'GET reports': async (req, res) => {
     const s = await requireSession(req, res);
     const status = ['new', 'fixed', 'not_a_fault'].includes(req.query.status) ? req.query.status : 'new';
-    let q = s.db.from('picture_reports').select('id, picture, kind, note, status, created_at, handled_at').eq('status', status).order('id', { ascending: false }).limit(50);
+    let q = s.db.from('picture_reports').select('id, picture, problem, kind, note, topics, status, created_at, handled_at').eq('status', status).order('id', { ascending: false }).limit(50);
     if (req.query.before) q = q.lt('id', V.int(req.query.before, 'before', { min: 1 }));
     const { data, error } = await q;
     if (error) throw dbError(error);

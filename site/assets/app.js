@@ -772,17 +772,26 @@ $('#prob-list').addEventListener('click', e => {
   b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Show less' : 'Show all';
   if (!open) fig.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
 });
-/* "Report a wrong picture": a short form opens in the card and goes to /api/report (stored for staff to check) */
-const REPORT_KINDS = [['cut_off', 'Part of the problem is cut off or missing'], ['wrong_problem', 'It shows a different problem'],
-  ['shows_answer', 'It shows the answer'], ['hard_to_read', 'It is hard to read'], ['other', 'Something else']];
+/* "Report a mistake": a short form opens in the card and goes to /api/report (stored for staff to check).
+   The picture can be wrong (only when the problem has one), or the topic tags (only when it is tagged). */
+const REPORT_KINDS = [['cut_off', 'Part of the problem is cut off or missing', 'pic'], ['wrong_problem', 'The picture shows a different problem', 'pic'],
+  ['shows_answer', 'The picture shows the answer', 'pic'], ['hard_to_read', 'The picture is hard to read', 'pic'],
+  ['wrong_topic', 'The topics are wrong', 'tags'], ['other', 'Something else', '']];
 const ONLINE = /^https?:$/.test(location.protocol);
 let repSeq = 0;
+// how a report names a problem: the paper's file, the category, and its number (or its place, when the number could not be read)
+const problemRef = r => r.p.f + '#' + r.cat + '#' + (r.printed ? 'P' : 'pos') + r.num;
 function toggleReport(b) {
   const card = b.closest('.pcard'), open = card.querySelector('.repform');
   if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); return; }
-  const n = ++repSeq;
-  card.insertAdjacentHTML('beforeend', '<form class="repform" novalidate><fieldset><legend>What is wrong with this picture?</legend>' +
-    REPORT_KINDS.map(([v, l], i) => '<label><input type="radio" name="kind' + n + '" value="' + v + '"' + (i ? '' : ' required') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
+  const n = ++repSeq, hasPic = !!b.dataset.pic, tags = b.dataset.tags ? b.dataset.tags.split(' ') : [];
+  const kinds = REPORT_KINDS.filter(([, , need]) => need === '' || (need === 'pic' ? hasPic : tags.length));
+  const tops = tags.length ? A.topics[b.dataset.o] : [];
+  card.insertAdjacentHTML('beforeend', '<form class="repform" novalidate><fieldset><legend>What is wrong?</legend>' +
+    kinds.map(([v, l], i) => '<label><input type="radio" name="kind' + n + '" value="' + v + '"' + (i ? '' : ' required') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
+    (tags.length ? '<fieldset class="reptopics" hidden><legend>Tagged now: ' + esc(tags.map(tagLabel).join(', ')) + '</legend>' +
+      '<p class="muted">What should it be? <span class="muted">(optional)</span></p>' +
+      tops.map(([t, l]) => '<label><input type="checkbox" value="' + esc(t) + '"> ' + esc(l) + '</label>').join('') + '</fieldset>' : '') +
     '<label class="repnote"><span>Anything else we should know? <span class="muted">(optional)</span></span><textarea maxlength="500" rows="2"></textarea></label>' +
     '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
     '<div class="repacts"><button type="submit" class="btn sm pressable">Send report</button><button type="button" class="btn ghost sm repcancel">Cancel</button></div>' +
@@ -790,18 +799,25 @@ function toggleReport(b) {
   b.setAttribute('aria-expanded', 'true');
   card.querySelector('.repform input[type=radio]').focus();
 }
+// the topic choices show only while "The topics are wrong" is picked
+$('#prob-list').addEventListener('change', e => {
+  const f = e.target.closest('.repform'); if (!f || e.target.type !== 'radio') return;
+  const box = f.querySelector('.reptopics'); if (box) box.hidden = e.target.value !== 'wrong_topic';
+});
 $('#prob-list').addEventListener('submit', e => {
   const f = e.target.closest('.repform'); if (!f) return;
   e.preventDefault();
   const msg = f.querySelector('.repmsg'), btn = f.querySelector('button[type=submit]'), pick = f.querySelector('input[type=radio]:checked');
   if (!pick) { msg.textContent = 'Please choose what is wrong.'; return; }
   btn.disabled = true; msg.textContent = 'Sending...';
+  const rb = f.closest('.pcard').querySelector('.repbtn'), kind = pick.value;
+  const topics = kind === 'wrong_topic' ? $$('.reptopics input:checked', f).map(c => c.value) : undefined;
   fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-    picture: f.closest('.pcard').querySelector('.repbtn').dataset.pic, kind: pick.value,
+    picture: rb.dataset.pic || undefined, problem: rb.dataset.prob, kind, topics,
     note: f.querySelector('textarea').value, website: f.querySelector('.hp').value }) })
     .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, j })))
     .then(({ ok, status, j }) => {
-      if (ok) { f.innerHTML = '<p class="repmsg done" role="status">Thank you. The report was sent, and the picture will be checked against the paper.</p>'; return; }
+      if (ok) { f.innerHTML = '<p class="repmsg done" role="status">Thank you. The report was sent, and ' + (kind === 'wrong_topic' ? 'the topics will be checked against the problem.' : kind === 'other' ? 'it will be checked.' : 'the picture will be checked against the paper.') + '</p>'; return; }
       btn.disabled = false;
       msg.textContent = status === 503 ? 'Reporting is not switched on yet. Please try again another day.' : (j.error || 'The report could not be sent. Please try again later.');
     })
@@ -849,8 +865,10 @@ function probCard(r) {
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
     doneButton(r.key, done, r.num) + '</div>' +
-    // a visitor can tell us the picture is wrong (only on the web: a copy opened from disk has no server to send to)
-    (r.pic && ONLINE ? '<button type="button" class="repbtn" data-pic="' + esc(r.pic[0]) + '" aria-expanded="false">Report a wrong picture<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</li>';
+    // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
+    ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn"' + (r.pic ? ' data-pic="' + esc(r.pic[0]) + '"' : '') +
+      ' data-prob="' + esc(problemRef(r)) + '" data-o="' + esc(p.o) + '"' + (r.st !== 'u' ? ' data-tags="' + esc(r.prim.concat(r.sec).join(' ')) + '"' : '') +
+      ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
 }
 
 /* ============================================================ TOPIC CHARTS */

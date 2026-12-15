@@ -434,19 +434,19 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 - **Crops:** problems in scanned papers, and those that run across pages, have no picture yet.
 - **Review queue:** everything waiting for a person is in `review_tool.py`: 10 crops held for the owner ("Held for the owner"; a reviewer accepted them, the owner decides with `apply_reviews.py --yes --held`, and the 2 showing an answer stay unpublished), 2 re-cuts of rejected problems, and new held-back crops; then `apply_reviews.py --yes`. The rejected problems can be looked at there too ("Rejected").
 - **A missed defect:** BdMO 2006 National Secondary P10 held the first line of P11, a formula printed above P11's number line. The cutter has no rule for a next problem's line that starts above its number; a person found it. Worth a rule before the next cutting change.
-- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3. Picture reports start working as soon as it is connected and `0002_picture_reports.sql` has run. The full list is below.
+- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3. Visitor reports (a wrong picture or wrong topics) start working as soon as it is connected and migrations `0002` and `0003` have run. The full list is below.
 
 ### Once the admin panel is set up (2026-12-15)
 
 **Connect it** (the one-time setup in section 16):
-1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`.
+1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, then `0003_topic_reports.sql`.
 2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
 3. Add the owner as a user and make them Super Admin.
 4. Set the three `SUPABASE_*` variables in Vercel (Production and Preview), **and `REPORT_SALT`** (any long random text). Without it, `api/report.js` salts the hashed sender addresses with the Supabase URL, which is not secret. Redeploy.
 5. Sign in at `/admin/`, set up the authenticator app, and invite the other staff.
 
 **Check that it works:**
-6. A test "Report a wrong picture" from the live site is saved (not "not switched on yet") and shows under Picture reports.
+6. A test "Report a mistake" from the live site, one about the picture and one choosing "The topics are wrong", is saved (not "not switched on yet") and shows under Visitor reports.
 7. Signed-in staff see the "Admin only" notes on problem cards; a private window does not.
 8. A small settings change, such as the title, is live within about 5 seconds.
 
@@ -455,21 +455,16 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
 11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
 12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (3 of 12 functions used).
-13. **Picture reports into `review_tool.py`:** each report shown on its page as its own queue, with the decisions going through `apply_reviews.py` (a recut, or a line in `crops_rejected.txt`). This follows the rule that anything a person rechecks goes through the tool.
-14. **Reporting wrong topic tags:** visitors should be able to say a problem's topics are wrong. Recommended: fold it into the current report button rather than adding a second one. Rename the button "Report a mistake", and add the choice "The topics are wrong", with the problem's current tags shown and an optional "what it should be" topic list. This needs:
-    - a new kind, `wrong_topic`, in the `kind` check in `0002_picture_reports.sql` (a new migration) and in `KINDS` in `api/report.js`;
-    - reports keyed by problem as well as by picture, because today a report needs a picture file, and problems without a picture show no button;
-    - the button on every tagged problem, not only those with a picture;
-    - wrong-topic reports going into `review_tool.py` as their own queue, and the accepted ones into a tag corrections CSV like the tag check's (`tag_corrections_<batch>.csv`), so the archive is changed only by the person who applies it.
-15. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
+13. **Visitor reports into `review_tool.py`:** picture reports as a queue, each picture shown on its page, with the decisions going through `apply_reviews.py` (a recut, or a line in `crops_rejected.txt`). Topic reports as a second queue, each problem shown with its tags and the visitor's suggestion; accepted ones go into a tag corrections CSV like the tag check's (`tag_corrections_<batch>.csv`), so the archive is changed only by the person who applies it. A topic report names its problem as `<paper file>#<category>#P<number>` (or `#pos<number>`), which the tool matches to the archive's row. This follows the rule that anything a person rechecks goes through the tool.
+14. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
 
 **Still to build:**
-16. Milestone 2: page sections with show and hide, posts and news, a rich-text editor, a media library, paper and problem corrections (stored as overrides; the archive is never changed).
-17. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
+15. Milestone 2: page sections with show and hide, posts and news, a rich-text editor, a media library, paper and problem corrections (stored as overrides; the archive is never changed).
+16. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
 
 **Ongoing:**
-18. `build_data.py` rewrites `api/_data/staff_extras.json` on every build. Commit it with `archive.js`: if the two come from different builds, the admin notes switch themselves off.
-19. On Supabase's free plan, a project with no activity for about a week can be paused. If the admin panel stops working, check that first.
+17. `build_data.py` rewrites `api/_data/staff_extras.json` on every build. Commit it with `archive.js`: if the two come from different builds, the admin notes switch themselves off.
+18. On Supabase's free plan, a project with no activity for about a week can be paused. If the admin panel stops working, check that first.
 
 ## 16. Admin panel (CMS)
 
@@ -479,7 +474,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 |---|---|
 | `site/admin/` | The admin app at `/admin/` (plain HTML/JS, no inline scripts, strict Content-Security-Policy from `vercel.json`). |
 | `api/admin.js` | Every `/api/admin/...` route in one Vercel function (`vercel.json` rewrites the path to `?r=`). |
-| `api/report.js` | A visitor's "Report a wrong picture" (the link under every problem on the public site). Checks the values, refuses other sites, drops bot posts (a hidden field), and stores the report through `report_picture()`, which limits each sender (a salted hash of the address) to 10 an hour and one per picture a day, and all senders to 500 a day. |
+| `api/report.js` | A visitor's "Report a mistake" (the link under every problem on the public site): the picture is wrong, or the topic tags are. Checks the values, refuses other sites, drops bot posts (a hidden field), and stores the report through `report_problem()` (migration 0003), which limits each sender (a salted hash of the address) to 10 an hour and one report of each sort (picture or topics) per problem a day, and all senders to 500 a day. |
 | `api/content.js` | Published content for the public site, edge-cached 5 seconds, so a publish is live within about 5 seconds. `?preview=1` gives staff the drafts. |
 | `api/_lib/` | Cookies and CSRF checks, Supabase clients, sessions, validation. |
 | `api/_data/staff_extras.json` | Written by `build_data.py`: tag confidence and archive ids per problem. Served only to signed-in staff. |
@@ -492,13 +487,13 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 
 **Admin-only notes on the public site:** tag confidence, "Late in the paper", how a problem was read, and archive ids show on problem cards only for signed-in staff (marked "Admin only"). They are not in `archive.js`. Facts useful to visitors sit behind an info sign.
 
-**Picture reports:** every problem with a picture has a quiet "Report a wrong picture" link under its buttons (not in the copy opened from disk). It opens a short form in the card: what is wrong (cut off or missing, a different problem, shows the answer, hard to read, something else) and an optional note of up to 500 characters. Staff see the reports under **Picture reports** in the admin panel, open the picture, and mark each Fixed or Not a fault; only the status can be changed. A faulty picture is fixed on the next run (recut, or listed in `build/crops_rejected.txt`). Until Supabase is connected, sending a report says "Reporting is not switched on yet".
+**Visitor reports:** every problem with a picture or topic tags has a quiet "Report a mistake" link under its buttons (not in the copy opened from disk). It opens a short form in the card: what is wrong (part cut off or missing, the picture shows a different problem, shows the answer, is hard to read; the topics are wrong; something else) and an optional note of up to 500 characters. Only the choices that apply are offered: picture complaints need a picture, "the topics are wrong" needs tags. Choosing "the topics are wrong" shows the current tags and optional boxes for the topics it should have. A report names its problem by public facts only, `<paper file>#<category>#P<number>` (or `#pos<number>` when the number could not be read), never by the staff-only archive id. Staff see the reports under **Visitor reports** in the admin panel, with the picture, the problem, the suggested topics and the note, and mark each Fixed or Not a fault; only the status can be changed. A faulty picture is fixed on the next run (recut, or listed in `build/crops_rejected.txt`); wrong tags are corrected through a tag corrections file. Until Supabase is connected, sending a report says "Reporting is not switched on yet".
 
 **Archive figures stay computed.** Paper and problem corrections (Milestone 2-3) are stored as overrides in the database and laid over the build data; the archive itself is never changed. They can be exported as a corrections CSV for the archive.
 
 ### One-time setup (owner)
 
-1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`.
+1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, then `0003_topic_reports.sql`.
 2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://oly-maestro.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
 3. **Authentication > Users > Add user** with your email and a password, then in SQL editor:
    `update public.profiles set role = 'super_admin', active = true where email = 'YOU@EXAMPLE.ORG';`

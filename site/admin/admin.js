@@ -59,7 +59,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Picture reports', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -469,13 +469,18 @@
     $('#amore').addEventListener('click', load); load();
   }
 
-  /* ------------------------------------------------------------ visitors' picture reports */
-  var KIND = { cut_off: 'Cut off or text missing', wrong_problem: 'Wrong problem', shows_answer: 'Shows the answer', hard_to_read: 'Hard to read', other: 'Something else' };
+  /* ------------------------------------------------------------ visitors' reports: a wrong picture or wrong topic tags */
+  var KIND = { cut_off: 'Cut off or text missing', wrong_problem: 'Wrong problem', shows_answer: 'Shows the answer', hard_to_read: 'Hard to read', wrong_topic: 'Topics are wrong', other: 'Something else' };
+  // "BdMO/Papers/2019/.../x.pdf#Secondary#P04" -> "x.pdf, Secondary, problem 4"
+  function problemName(ref) {
+    var m = /^(.*)#([A-Za-z]+)#(P|pos)(\d+)$/.exec(ref || ''); if (!m) return ref || '';
+    return m[1].split('/').pop() + ', ' + m[2] + ', ' + (m[3] === 'P' ? 'problem ' : 'position ') + m[4];
+  }
   var RSTATUS = { 'new': 'New', fixed: 'Fixed', not_a_fault: 'Not a fault' };
   function viewReports() {
-    view.innerHTML = '<h1>Picture reports</h1><p class="lede">Visitors\' reports that a problem\'s picture is wrong. Check the picture against the paper; when it is faulty, add its id to build/crops_rejected.txt (or recut it) on the next run, then mark the report Fixed.</p>' +
+    view.innerHTML = '<h1>Visitor reports</h1><p class="lede">Visitors\' reports that a problem\'s picture or topic tags are wrong. A faulty picture: add its id to build/crops_rejected.txt (or recut it) on the next run. Wrong topics: check the problem, and correct its tags through a tag corrections file, as in the tag check. Then mark the report Fixed.</p>' +
       '<div class="actions" id="rtabs" style="margin-bottom:12px">' + Object.keys(RSTATUS).map(function (k) { return '<button class="btn ghost sm" type="button" data-st="' + k + '">' + RSTATUS[k] + '</button>'; }).join('') + '</div>' +
-      '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Picture</th><th>What is wrong</th><th>Mark as</th></tr></thead><tbody id="rrows"></tbody></table>' +
+      '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Problem</th><th>What is wrong</th><th>Mark as</th></tr></thead><tbody id="rrows"></tbody></table>' +
       '<p class="muted small" id="rnone" hidden>No reports here.</p><div class="actions" style="margin-top:14px"><button class="btn ghost sm" type="button" id="rmore">Show older</button></div></div>';
     var st = 'new', last = null;
     var load = function (reset) {
@@ -483,9 +488,11 @@
       $$('#rtabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.st === st)); });
       api('GET', 'reports?status=' + st + (last ? '&before=' + last : '')).then(function (r) {
         $('#rrows').insertAdjacentHTML('beforeend', r.rows.map(function (x) {
-          var id = x.picture.replace(/\.webp$/, '');
+          var what = x.picture ? '<a href="../crops/' + encodeURIComponent(x.picture) + '" target="_blank" rel="noopener">' + esc(x.picture.replace(/\.webp$/, '')) + '</a>' : '';
+          if (x.problem) what += (what ? '<div class="muted small">' : '<div>') + esc(problemName(x.problem)) + '</div>';
           var marks = Object.keys(RSTATUS).filter(function (k) { return k !== x.status; }).map(function (k) { return '<button class="btn ghost sm" type="button" data-id="' + x.id + '" data-to="' + k + '">' + RSTATUS[k] + '</button>'; }).join(' ');
-          return '<tr><td>' + esc(when(x.created_at)) + '</td><td><a href="../crops/' + encodeURIComponent(x.picture) + '" target="_blank" rel="noopener">' + esc(id) + '</a></td><td>' + esc(KIND[x.kind] || x.kind) + (x.note ? '<div class="muted small">' + esc(x.note) + '</div>' : '') + '</td><td>' + marks + '</td></tr>';
+          return '<tr><td>' + esc(when(x.created_at)) + '</td><td>' + what + '</td><td>' + esc(KIND[x.kind] || x.kind) +
+            (x.topics && x.topics.length ? '<div class="small">Should be: ' + esc(x.topics.join(', ')) + '</div>' : '') + (x.note ? '<div class="muted small">' + esc(x.note) + '</div>' : '') + '</td><td>' + marks + '</td></tr>';
         }).join(''));
         if (r.rows.length) last = r.rows[r.rows.length - 1].id;
         $('#rmore').hidden = r.rows.length < 50;
