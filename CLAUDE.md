@@ -31,7 +31,9 @@ python crop_loose.py              # the owner's best-effort queue: every problem
 python audit_crops.py
 python audit_foreign.py
 python audit_gaps.py
-python apply_reviews.py           # lists the reviewers' decisions; --yes applies them (owner's call)
+python apply_reviews.py           # lists the reviewers' decisions; --yes applies them (owner's call);
+                                  # --held, --loose, --loose-risky only when the owner says so
+python tag_check.py packet <n>    # the next tag-check packet, for the review tool (section 2)
 python build_data.py --with-papers
 python verify_papers.py
 python check_site.py
@@ -61,7 +63,16 @@ Every run, make a packet of the run's new pictures: `python tag_check.py packet 
 - **Leftovers:** doubtful problems over a packet's cap of 240 are not marked covered; they go into the next packet.
 - **`apply_reviews.py`:** it lists each packet's progress.
 
-### 3. Commit and push
+### 3. Reporting (owner, 2026-12-15)
+
+Every run report gives:
+- **The whole archive's breakdown:** with a picture, cutter failed by reason, not attempted, page unknown, rejected by hand, answers in file. Every count comes from a fresh run (`no_picture.csv` style), never an estimate.
+- **What waits in the review tool, and for whom:** re-cuts, held-back crops, the scan queue and held crops for the reviewer; best-effort cuts for the owner; tag-check packets.
+- **The reviewer's restart:** a reminder to restart `review_tool.py` when its queues changed.
+
+The numbers in the "behind the screen" artifact's "Where the problems stand" card, and the dashboard's datasets, are updated with each published run.
+
+### 4. Commit and push
 
 1. Commit the new pictures, scripts and site data on `main`, ending the message with the Co-Authored-By line.
 2. Push `main`.
