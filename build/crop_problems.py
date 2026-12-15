@@ -74,7 +74,7 @@ recut_ids = {k for k in rejected if rej_rec.get(k, {}).get('rejected_boxes')}
 # inside", and no answer showing) is cut again like any other problem; a whole cut is published and its line leaves
 # crops_rejected.txt (see the end of this script)
 _rj_why = {l.split('\t')[0].strip(): (l.split('\t', 1) + [''])[1] for l in open(_rj, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(_rj) else {}
-fig_rej = {k for k, w in _rj_why.items() if 'figure mentioned, none inside' in w and 'answer' not in w.lower()}
+fig_rej = {k for k, w in _rj_why.items() if 'figure mentioned, none inside' in w and 'answer' not in w.lower() and 'figure cut' not in w}   # a person also found the figure cut: stays rejected
 rejected -= fig_rej; recut_ids -= fig_rej
 # rejected problems with no recorded cut (rejected before cuts were kept) are cut again too, and a whole cut goes to the
 # re-cut queue for a person like any other re-cut (owner, 2026-12-15: work the rejected list down by script). Not those
@@ -306,6 +306,88 @@ def figure_cut_ink(pg, box):
             if ob.type == 3 and min(e - y0, y1 - e) >= 25: _i, _o = max(_i, len(ci)), max(_o, len(co))
             if _i >= 3 and _o >= 3: return True
     return False
+
+def fit_figures(pg, box, lines, own):
+    """A box whose top or bottom edge cuts a figure, moved to fit it: a figure mostly outside the box (a neighbour's)
+    is left out by moving the edge past it, provided none of this problem's own lines (own) is lost; a figure mostly
+    inside (this problem's own) is taken in whole, provided no other text line comes in with it (only its own labels,
+    inside its bounds). Returns the new (top, bottom), or None when no such move gives a box that figure_cut_ink
+    passes (2026-12-15: rejected problems with a cut figure or a neighbour's figure inside)."""
+    W, H = pg.get_size()
+    bx0, top, bx1, bot = box
+    objs = []
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        if (t - b) < 3 or (r - l) < 8 or (t - b) > H * 0.5 or (r - l) > W * 0.6 or r < bx0 + 2 or l > bx1 - 2: continue
+        objs.append((l, H - t, r, H - b))
+    o_top = min((l[1] for l in own), default=None); o_bot = max((l[3] for l in own), default=None)
+    def foreign(a, c, f):
+        # a text line between a and c (top-origin) in the box's width, not inside figure f's bounds
+        return any(l[3] > a + 1 and l[1] < c - 1 and l[2] > bx0 and l[0] < bx1 and re.search(r'\w', l[4])
+                   and not (l[0] >= f[0] - 4 and l[2] <= f[2] + 4 and l[1] >= f[1] - 4 and l[3] <= f[3] + 4) for l in lines)
+    for _ in range(4):
+        if not figure_cut_ink(pg, [bx0, top, bx1, bot]): return top, bot
+        moved = False
+        for f in sorted(objs, key=lambda f: -(f[3] - f[1])):
+            l, y0, r, y1 = f
+            if y0 < top - 1 < y1 - 1:                        # across the top edge
+                out_part, in_part = top - y0, y1 - top
+                if out_part >= in_part and (o_top is None or y1 + 1.5 <= o_top): top = y1 + 1.5; moved = True; break
+                if in_part > out_part and not foreign(y0 - 3, top, f): top = y0 - 3; moved = True; break
+            if y0 + 1 < bot < y1 + 1:                        # across the bottom edge
+                out_part, in_part = y1 - bot, bot - y0
+                if out_part >= in_part and (o_bot is None or y0 - 1.5 >= o_bot): bot = y0 - 1.5; moved = True; break
+                if in_part > out_part and not foreign(bot, y1 + 3, f): bot = y1 + 3; moved = True; break
+        if not moved: return None
+    return (top, bot) if not figure_cut_ink(pg, [bx0, top, bx1, bot]) else None
+
+def fit_lines(pg, box, lines, start, limit):
+    """A box whose top or bottom edge slices a text line (1.5 pt or more on both sides), moved to fit it: this
+    problem's own line (at or below its number's line, above the next problem's start: start, limit) or a label of a
+    figure mostly inside the box is taken in whole; a neighbour's line is left out, if nothing of this problem is lost.
+    No other text may come in with it. Returns the new (top, bottom); unchanged when nothing is sliced, None when it
+    can't be fitted (2026-12-15: rejected crops with "ink at top edge", a last line cut off)."""
+    W, H = pg.get_size()
+    bx0, top, bx1, bot = box
+    figs = []
+    for ob in pg.get_objects(max_depth=4):
+        if ob.type not in (2, 3): continue
+        try: l, b, r, t = ob.get_pos() if hasattr(ob, 'get_pos') else ob.get_bounds()
+        except Exception: continue
+        if (t - b) > 12 and (r - l) > 12 and (t - b) < H * 0.5 and (r - l) < W * 0.6: figs.append((l - 15, H - t - 15, r + 15, H - b + 15))
+    inb = [l for l in lines if l[2] > bx0 + 2 and l[0] < bx1 - 2 and re.search(r'\w', l[4]) and l[3] - l[1] < 30]
+    def label(l):
+        return len(l[4].strip()) <= 8 and any(f[0] <= l[0] and l[2] <= f[2] and f[1] <= l[1] and l[3] <= f[3] and
+                                              min(f[3], bot) - max(f[1], top) > (f[3] - f[1]) * 0.5 for f in figs)
+    for _ in range(4):
+        cut_t = [l for l in inb if l[1] < top - 1.5 and l[3] > top + 1.5]
+        cut_b = [l for l in inb if l[1] < bot - 1.5 and l[3] > bot + 1.5]
+        if not cut_t and not cut_b: return top, bot
+        if cut_t:
+            l = min(cut_t, key=lambda l: l[1])
+            if (l[1] >= start - 3 or label(l)) and not any(o[3] > l[1] - 2 + 1 and o[1] < top - 1 and o not in cut_t for o in inb): top = l[1] - 2
+            elif max(o[3] for o in cut_t) + 1 <= start: top = max(o[3] for o in cut_t) + 1
+            else: return None
+        if cut_b:
+            l = max(cut_b, key=lambda l: l[3])
+            if ((l[1] + l[3]) / 2 < limit - 2 or label(l)) and not any(o[1] < l[3] + 2 - 1 and o[3] > bot + 1 and o not in cut_b for o in inb): bot = l[3] + 2
+            else: return None
+    return None
+
+def column_ink(pg, xa, xb, ya, yb):
+    """Ink inside the region (top-origin), leaving out rule lines: pixel columns or rows dark along most of the region."""
+    W, H = pg.get_size()
+    if xb - xa < 4 or yb - ya < 4: return False
+    im = pg.render(scale=2.0, crop=(xa, H - yb, W - xb, ya)).to_pil().convert('L')
+    w, h = im.size; px = im.load()
+    dark = [[px[x, y] < 140 for x in range(w)] for y in range(h)]
+    rows = {y for y in range(h) if sum(dark[y]) > w * 0.6}
+    cols = {x for x in range(w) if sum(dark[y][x] for y in range(h)) > h * 0.6}
+    near = lambda x: x in cols or x - 1 in cols or x + 1 in cols or x - 2 in cols or x + 2 in cols
+    n = sum(1 for y in range(h) if y not in rows and y - 1 not in rows and y + 1 not in rows for x in range(w) if dark[y][x] and not near(x))
+    return n > 12
 
 MONTHS = re.compile(r'(?i)\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b')
 def is_footer(l, H, lines=None):
@@ -1095,10 +1177,14 @@ for pid, pdf, page, no in jobs:
     if _ct or yellow > 60 or red > 25 or _ans:
         tally.ctx.update(coloured_chars=_ct, yellow=yellow, red=red, ans_text=_ans)
         tally[soft or 'answer may be visible'] += 1; continue
+    # in a file with an answer column, a picture that still spans the column (a figure kept it) must show no ink in it
+    if anscol_cache[pdf] is not None:
+        _ax = min([x for x in (answer_column_x(lines, W),) if x is not None] or [anscol_cache[pdf]])
+        if x0 + img.width / SCALE > _ax + 8 and column_ink(doc(pdf)[page - 1], _ax + 3, x0 + img.width / SCALE - 3, top + 2, top + img.height / SCALE - 2):
+            tally['answer column holds answers'] += 1; continue
     h1 = img.height                      # this page's part, in pixels (the next page's part may be joined below)
     if cont:
         p2 = page + 1; nl2, W2, H2, body, fm = cont['nl'], cont['W2'], cont['H2'], cont['body'], cont['fm']
-        if anscol_cache[pdf] is not None: tally[soft or 'continues on next page: answer column'] += 1; continue
         if has_answers(pdf, p2): tally[soft or 'file prints answers'] += 1; continue
         b0 = body[0][1]
         if cont['rows2']: t2, e2 = cont['rows2']
@@ -1120,6 +1206,13 @@ for pid, pdf, page, no in jobs:
         tally.ctx.update(p2=p2, top2=round(t2, 1), end2=round(e2, 1))
         if not 10 <= e2 - t2 <= 700: tally[soft or 'continuation: implausible size'] += 1; continue
         if any(m[1] not in (no, None) and t2 - 1 <= m[0] <= e2 - 1 for m in markers(nl2, H2)): tally[soft or 'continuation: another number inside'] += 1; continue
+        # in a file with an answer column, the rest on the next page may be joined only when that column holds nothing in
+        # its band (no printed answer); the column's x is its heading's on either page (2008 divisional papers, 2026-12-15)
+        if anscol_cache[pdf] is not None:
+            _ax = min([x for x in (answer_column_x(nl2, W2), answer_column_x(lines, W)) if x is not None] or [anscol_cache[pdf]])
+            if any(l[0] >= _ax - 10 and l[3] > t2 + 1 and l[1] < e2 - 1 and re.search(r'\w', l[4]) for l in nl2):
+                tally[soft or 'continues on next page: answer column'] += 1; continue
+            if column_ink(doc(pdf)[p2 - 1], _ax + 3, W2 - 20, t2 + 2, e2 - 2): tally[soft or 'continues on next page: answer column'] += 1; continue
         img2 = doc(pdf)[p2 - 1].render(scale=SCALE, crop=(0, H2 - e2, 0, t2)).to_pil().convert('RGB')
         g2 = img2.convert('L').tobytes(); w2 = img2.width
         edge = lambda y: sum(1 for v in g2[y * w2:(y + 1) * w2] if v < 130)
@@ -1225,7 +1318,30 @@ for pid, pdf, page, no in jobs:
     # in a file that prints answers, only a problem that ends at the next one's number is cut unattended: one that runs
     # to the page foot or over a page took in the next, unnumbered problem (BdPhO 2018 Set 6 B P09, "Tuning a Harp")
     if _strict and (not nxt or cont): soft = soft or 'last on its page, in a file that prints answers'
-    # a figure cut by the picture's top or bottom edge (this problem's, or the edge of a neighbour's inside): a hard fault
+    # a figure cut by the picture's top or bottom edge: first move the edge to fit it (leave a neighbour's figure out,
+    # take this problem's own in whole), then render the picture again from the page with the new edges
+    _fit = None
+    if not cont:
+        _bb = [x0, top, x0 + img.width / SCALE, top + h1 / SCALE]
+        _fl = fit_lines(doc(pdf)[page - 1], _bb, lines, start, limit_y)
+        if _fl and (abs(_fl[0] - _bb[1]) > 0.5 or abs(_fl[1] - _bb[3]) > 0.5): _fit = _fl; _bb = [_bb[0], _fl[0], _bb[2], _fl[1]]
+        if figure_cut_ink(doc(pdf)[page - 1], _bb):
+            _ff = fit_figures(doc(pdf)[page - 1], _bb, lines, [l for l in mine_lines if l[1] >= _bb[1] - 1])
+            if _ff: _fit = _ff
+        if _fit:
+            _w = img.width / SCALE
+            top = _fit[0]
+            img = doc(pdf)[page - 1].render(scale=SCALE, crop=(x0, H - _fit[1], W - (x0 + _w), top)).to_pil().convert('RGB')
+            h1 = img.height; tally.ctx['figure_fit'] = [round(_fit[0], 1), round(_fit[1], 1)]
+            # the edge checks above judged the old edges: judge the new ones again (ink in the two outer pixel rows that
+            # is not a rule across the picture, and no own line below the new bottom)
+            if soft in ('ink at top edge (no blank row above)', 'ink at top edge (after cut)', 'ink at bottom edge', 'own line cut off'):
+                _g = img.convert('L'); _gw, _gh = _g.size; _gb = _g.tobytes()
+                def _ink(y):
+                    n = sum(1 for v in _gb[y * _gw:(y + 1) * _gw] if v < 130)
+                    return 0 if n > _gw * 0.6 else n
+                if max(_ink(y) for y in (0, 1, _gh - 2, _gh - 1)) <= 16 and not any(l[3] > _fit[1] + 1.5 for l in mine_lines if l[1] < _fit[1]):
+                    soft = None
     if figure_cut_ink(doc(pdf)[page - 1], [x0, top, x0 + img.width / SCALE, top + h1 / SCALE]) or (
             cont and figure_cut_ink(doc(pdf)[p2 - 1], [x0, t2, x0 + img.width / SCALE, t2 + (img.height - h1 - gap) / SCALE])):
         tally['figure cut by the edge (ink on both sides)'] += 1; continue
@@ -1278,7 +1394,7 @@ json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.jso
 _rq_p = os.path.join(os.path.dirname(RECUT_OUT), 'recuts.json')
 _rq = json.load(open(_rq_p, encoding='utf-8')) if os.path.exists(_rq_p) else {}
 for pid, *_ in jobs: _rq.pop(pid, None)
-_rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected}
+_rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected and k in recut_ids}   # not one no longer cut again
 json.dump(_rq, open(_rq_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
 for fn in os.listdir(RECUT_OUT):
     if fn not in {v['f'] for v in _rq.values()}: os.remove(os.path.join(RECUT_OUT, fn))

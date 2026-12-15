@@ -16,6 +16,8 @@
   re-cut Rejected             -> stays rejected; its box is added to review/rejected.json, so the same cut is not
                                  offered again
   site picture marked OK      -> nothing changes; the decision is kept as the record that it was looked at
+  tag check packets           -> only listed: how many are tagged blind or decided. The decisions are written to
+                                 tag_checks/<b>/tag_corrections_<b>.csv by the tool, and applied to the archive by hand
 
 A decision made on an older cut of a picture (recut since) is not applied. Without --yes this only prints what it
 would do. Then run build_data.py --with-papers, verify_papers.py, check_site.py and make_single_file.py.
@@ -37,6 +39,13 @@ cands = jload(cand_p)
 scan_p = os.path.join(REV, 'scan_candidates.json'); scans = jload(scan_p)
 recut_p = os.path.join(REV, 'recuts.json'); recuts = jload(recut_p)
 rej_rec = jload(REJ_P)
+# tag check packets: decided in review_tool.py, never applied here (the archive's tags are corrected by hand)
+from review_tool import tc_batches, tc_blind, tc_rev, TC
+for _b in tc_batches():
+    _rv = tc_rev(_b)
+    if _rv is None: print(f'tag check {_b}: {sum(i["done"] for i in tc_blind(_b))} of {len(tc_blind(_b))} tagged blind')
+    else: print(f'tag check {_b}: {sum(i["done"] for i in _rv)} of {len(_rv)} disagreements decided'
+                + (f' -> {os.path.join(TC, _b, "tag_corrections_" + _b + ".csv")}, to apply to the archive by hand' if any(i["done"] for i in _rv) else ''))
 QUEUE = {'candidates': (cands, CAND_DIR), 'held': (cands, CAND_DIR), 'scans': (scans, SCAN_DIR), 'recuts': (recuts, RECUT_DIR)}
 rejected = {l.split('\t')[0].strip() for l in open(rej_p, encoding='utf-8') if l.strip() and not l.startswith('#')}
 hold = read_hold()

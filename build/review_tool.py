@@ -15,6 +15,11 @@ Two queues:
               Accept or Reject
   rejected    every rejected problem (build/crops_rejected.txt) on its page with the rejected box, where one is
               recorded (build/review/rejected.json), and the reason: to look at only
+  tag-<b>     tag check packet <b> (tag_check.py packet <b>), tagged blind: only a code, the olympiad and the picture
+              are shown, never the paper or the present tags. Answers go to tag_checks/<b>/answers.csv; when the
+              last one is saved, the compare runs (tag_check.compare)
+  tagrev-<b>  the packet's disagreements with the archive's tags: keep the archive's, use the picture's, or something
+              else. Written to tag_checks/<b>/tag_corrections_<b>.csv, which is applied to the archive by hand
 
 Decisions are saved as you go, one file per reviewer: build/review/decisions/<name>.csv. Several people can share
 the work: each picks "part k of n" (the papers are split into n parts of about equal size). Nothing on the site
@@ -49,6 +54,8 @@ DEC_DIR = os.path.join(REV, 'decisions')
 CACHE = os.path.join(REV, 'cache')
 SCALE = 1.6
 for d in (DEC_DIR, CACHE): os.makedirs(d, exist_ok=True)
+WEB = os.path.normpath(os.path.join(HERE, '..'))
+TC = os.path.join(WEB, 'tag_checks')
 PORT = int(sys.argv[sys.argv.index('--port') + 1]) if '--port' in sys.argv else 8765
 FIELDS = ['time', 'reviewer', 'mode', 'problem_id', 'sig', 'decision', 'kind', 'note']
 KINDS = ['cut off', 'wrong problem', 'shows the answer', 'hard to read', 'other']
@@ -102,6 +109,77 @@ def decisions():
             if k not in last or r['time'] >= last[k]['time']: last[k] = r
     return last
 
+# ---- tag check packets (tag_checks/<b>/, not in git: key.csv links codes to problems and is never sent blind)
+TC_ANS = ['code', 'olympiad', 'primary', 'secondary', 'note']
+TC_DEC = ['time', 'reviewer', 'code', 'problem_id', 'decision', 'primary', 'secondary', 'note']
+def tc_batches():
+    return sorted(b for b in os.listdir(TC) if re.fullmatch(r'\d{2,3}', b) and os.path.exists(os.path.join(TC, b, 'key.csv'))) if os.path.isdir(TC) else []
+def tc_csv(b, name): 
+    f = os.path.join(TC, b, name)
+    return list(csv.DictReader(open(f, encoding='utf-8'))) if os.path.exists(f) else []
+def tc_tags(v): return [t.strip() for t in (v or '').split(';') if t.strip() and t.strip() != '-']
+_tax = {}
+def tc_tax():
+    """{olympiad: [[topic, [subtopic, ...]], ...]} from the site data; and every valid tag with its olympiad."""
+    p = os.path.join(WEB, 'site', 'data', 'archive.js'); m = os.path.getmtime(p)
+    if _tax.get('m') != m:
+        js = open(p, encoding='ascii').read(); A = json.loads(js[len('window.ARCHIVE='):].rstrip().rstrip(';'))
+        t = {o: [[tp, [sb for sb, _ in A['subtopics'].get(tp, [])]] for tp, _ in tops] for o, tops in A['topics'].items()}
+        valid = {}
+        for o, tops in t.items():
+            for tp, subs in tops: valid[tp] = o; valid.update({tp + '/' + sb: o for sb in subs})
+        _tax.update(m=m, t=t, valid=valid)
+    return _tax['t'], _tax['valid']
+def tc_blind(b):
+    """The packet's codes that still have a picture, with the answer given so far. No problem id."""
+    crops = json.load(open(os.path.join(HERE, 'crops.json'))); ans = {a['code']: a for a in tc_csv(b, 'answers.csv')}
+    by = {r['code']: r['reviewer'] for r in tc_csv(b, 'tagged_by.csv')}
+    out = []
+    for k in tc_csv(b, 'key.csv'):
+        if k['problem_id'] not in crops: continue
+        a = ans.get(k['code'], {})
+        out.append({'code': k['code'], 'olympiad': k['problem_id'].split('_')[0], 'primary': tc_tags(a.get('primary')),
+                    'secondary': tc_tags(a.get('secondary')), 'note': a.get('note', ''), 'done': bool(tc_tags(a.get('primary'))), 'by': by.get(k['code'], '')})
+    return out
+def tc_rev(b):
+    f = os.path.join(TC, b, 'review.json')
+    if not os.path.exists(f): return None
+    last = {}
+    for r in tc_csv(b, 'decisions.csv'): last[r['code']] = r
+    items = json.load(open(f, encoding='utf-8'))['items']
+    for it in items:
+        d = last.get(it['code'])
+        it['done'] = bool(d)
+        if d: it['dec'] = {'decision': d['decision'], 'primary': tc_tags(d['primary']), 'secondary': tc_tags(d['secondary']), 'note': d['note'], 'by': d['reviewer']}
+    return items
+def tc_maybe_compare(b):
+    """Once every picture of a blind packet is tagged, compare (once). Returns True when it ran."""
+    if os.path.exists(os.path.join(TC, b, 'review.json')): return False
+    its = tc_blind(b)
+    if not its or not all(i['done'] for i in its): return False
+    import tag_check
+    tag_check.compare(b); return True
+def tc_corrections(b):
+    """tag_corrections_<b>.csv from the latest decision per problem: every change to make in the archive's tag files."""
+    items = {i['code']: i for i in json.load(open(os.path.join(TC, b, 'review.json'), encoding='utf-8'))['items']}
+    last = {}
+    for r in tc_csv(b, 'decisions.csv'): last[r['code']] = r
+    with open(os.path.join(TC, b, f'tag_corrections_{b}.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f); w.writerow(['problem_id', 'decision', 'old_primary', 'old_secondary', 'new_primary', 'new_secondary', 'reviewer', 'note'])
+        for code, r in sorted(last.items(), key=lambda x: x[1]['problem_id']):
+            if r['decision'] == 'keep' or code not in items: continue
+            i = items[code]
+            w.writerow([r['problem_id'], r['decision'], ';'.join(i['old_p']), ';'.join(i['old_s']), r['primary'], r['secondary'], r['reviewer'], r['note']])
+def tc_queues():
+    out = {}
+    for b in tc_batches():
+        try: tc_maybe_compare(b)
+        except ValueError: pass
+        rv = tc_rev(b)
+        if rv is None: out['tag-' + b] = sum(1 for i in tc_blind(b) if not i['done'])
+        else: out['tagrev-' + b] = sum(1 for i in rv if not i['done'])
+    return out
+
 lock = threading.Lock()
 docs = {}
 def page_png(pdf, p, boxes):
@@ -142,7 +220,31 @@ class H(BaseHTTPRequestHandler):
             dec = decisions(); out = {}
             for mode in DECIDE:
                 out[mode] = sum(1 for it in items(mode) if (mode, it['id']) not in dec or dec[(mode, it['id'])]['sig'] != it['sig'])
+            out.update(tc_queues())
             return self.send(200, json.dumps(out))
+        if path == '/api/tag/items':
+            b = q.get('b', [''])[0]
+            if b not in tc_batches(): return self.send(404, '{}')
+            tax, _ = tc_tax()
+            if q.get('kind', [''])[0] == 'rev':
+                its = tc_rev(b)
+                if its is None: return self.send(404, '{}')
+            else: its = tc_blind(b)
+            return self.send(200, json.dumps({'items': its, 'tax': tax}, ensure_ascii=False))
+        m = re.fullmatch(r'/tagpic/(\d{2,3})/(T\d{4})\.webp', path)
+        if m and m.group(1) in tc_batches():
+            k = {r['code']: r['problem_id'] for r in tc_csv(m.group(1), 'key.csv')}.get(m.group(2))
+            v = json.load(open(os.path.join(HERE, 'crops.json'))).get(k)
+            fn = os.path.join(SITE_CROPS, v['f']) if v else ''
+            if not v or not os.path.exists(fn): return self.send(404, '{}')
+            return self.send(200, open(fn, 'rb').read(), 'image/webp')
+        m = re.fullmatch(r'/tagpage/(\d{2,3})/(T\d{4})\.png', path)      # decide queue only: a picture taken down since
+        if m and m.group(1) in tc_batches() and os.path.exists(os.path.join(TC, m.group(1), 'review.json')):
+            k = {r['code']: r['problem_id'] for r in tc_csv(m.group(1), 'key.csv')}.get(m.group(2))
+            v = load('rejected').get(k)
+            if not v or not v.get('pdf') or not v.get('p'): return self.send(404, '{}')
+            png = page_png(norm_pdf(v['pdf']), int(v['p']), [v['box']] if v.get('box') else [])
+            return self.send(200, png, 'image/png') if png else self.send(404, '{}')
         if path == '/api/items':
             mode = q.get('mode', ['pictures'])[0]
             if mode not in MODES: return self.send(400, '{}')
@@ -169,14 +271,62 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, png, 'image/png') if png else self.send(404, '{}')
         return self.send(404, '{}')
 
+    def tag_post(self, path, b, name):
+        bt = str(b.get('b', ''))
+        if not name or bt not in tc_batches(): return self.send(400, json.dumps({'error': 'reviewer and packet are needed'}))
+        key = {r['code']: r['problem_id'] for r in tc_csv(bt, 'key.csv')}
+        code = str(b.get('code', ''))
+        if code not in key: return self.send(404, json.dumps({'error': 'no such code'}))
+        _, valid = tc_tax(); ol = key[code].split('_')[0]
+        prim = [str(t) for t in b.get('primary') or []]; sec = [str(t) for t in b.get('secondary') or []]
+        note = re.sub(r'[\r\n\t]+', ' ', str(b.get('note', '')))[:300]
+        now = time.strftime('%Y-%m-%dT%H:%M:%S')
+        if path == '/api/tag/save':
+            if not prim: return self.send(400, json.dumps({'error': 'pick at least one main tag'}))
+            if any(valid.get(t) != ol for t in prim + sec): return self.send(400, json.dumps({'error': 'a tag is not in the ' + ol + ' topic list'}))
+            if os.path.exists(os.path.join(TC, bt, 'review.json')): return self.send(409, json.dumps({'error': 'this packet is already compared'}))
+            with lock:
+                rows = tc_csv(bt, 'answers.csv'); have = {r['code'] for r in rows}
+                rows += [{'code': c, 'olympiad': key[c].split('_')[0], 'primary': '', 'secondary': '', 'note': ''} for c in key if c not in have]
+                for r in rows:
+                    if r['code'] == code: r.update(primary=';'.join(prim), secondary=';'.join(sec), note=note)
+                with open(os.path.join(TC, bt, 'answers.csv'), 'w', newline='', encoding='utf-8') as f:
+                    w = csv.DictWriter(f, TC_ANS, extrasaction='ignore'); w.writeheader(); w.writerows(rows)
+                lf = os.path.join(TC, bt, 'tagged_by.csv'); new = not os.path.exists(lf)
+                with open(lf, 'a', newline='', encoding='utf-8') as f:
+                    w = csv.writer(f)
+                    if new: w.writerow(['time', 'reviewer', 'code'])
+                    w.writerow([now, name, code])
+                try: compared = tc_maybe_compare(bt)
+                except ValueError as e: return self.send(200, json.dumps({'ok': True, 'error': str(e)}))
+            return self.send(200, json.dumps({'ok': True, 'compared': compared}))
+        # /api/tag/decide
+        dec = b.get('decision')
+        items = {i['code']: i for i in (tc_rev(bt) or [])}
+        if code not in items or dec not in ('keep', 'new', 'other'): return self.send(400, json.dumps({'error': 'code and decision are needed'}))
+        if dec == 'new': prim, sec = items[code]['new_p'], items[code]['new_s']
+        elif dec == 'keep': prim, sec = items[code]['old_p'], items[code]['old_s']
+        elif not prim or any(valid.get(t) != ol for t in prim + sec): return self.send(400, json.dumps({'error': 'pick main tags from the ' + ol + ' topic list'}))
+        with lock:
+            lf = os.path.join(TC, bt, 'decisions.csv'); new = not os.path.exists(lf)
+            with open(lf, 'a', newline='', encoding='utf-8') as f:
+                w = csv.DictWriter(f, TC_DEC)
+                if new: w.writeheader()
+                w.writerow({'time': now, 'reviewer': name, 'code': code, 'problem_id': key[code], 'decision': dec,
+                            'primary': ';'.join(prim), 'secondary': ';'.join(sec), 'note': note})
+            tc_corrections(bt)
+        return self.send(200, json.dumps({'ok': True}))
+
     def do_POST(self):
-        if urlparse(self.path).path != '/api/decide': return self.send(404, '{}')
+        path = urlparse(self.path).path
+        if path not in ('/api/decide', '/api/tag/save', '/api/tag/decide'): return self.send(404, '{}')
         if self.headers.get('Origin') not in (None, f'http://127.0.0.1:{PORT}', f'http://localhost:{PORT}'): return self.send(403, '{}')
         n = int(self.headers.get('Content-Length') or 0)
         if n > 4000: return self.send(413, '{}')
         try: b = json.loads(self.rfile.read(n))
         except ValueError: return self.send(400, '{}')
         name = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('reviewer', '')))[:30]
+        if path != '/api/decide': return self.tag_post(path, b, name)
         if not name or b.get('mode') not in DECIDE or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
             return self.send(400, json.dumps({'error': 'reviewer, mode and decision are needed'}))
         v = load(b['mode']).get(b.get('problem_id'))
@@ -195,7 +345,7 @@ class H(BaseHTTPRequestHandler):
                 w.writerow(row)
         return self.send(200, json.dumps({'ok': True}))
 
-PAGE = r"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Picture review</title>
+PAGE = r"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Review</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--ink:#1d2433;--mute:#5b6475;--line:#d9dde5;--bg:#f6f7f9;--ok:#1f7a3f;--bad:#b42318;--acc:#1d4ed8}
@@ -224,13 +374,19 @@ details{font-size:13px;margin-top:10px}details pre{white-space:pre-wrap;font:13p
 kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff}
 .keys{font-size:12px;color:var(--mute);margin-top:12px}
 .empty{padding:40px;text-align:center;color:var(--mute)}
+#pick{max-height:calc(100vh - 90px);overflow:auto}#tf{width:100%;margin-bottom:8px}
+.chip{padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;font-size:13px;margin:2px;color:var(--ink)}
+.chip.m{background:var(--ok);border-color:var(--ok);color:#fff}.chip.s{background:#e3ecff;border-color:var(--acc);color:var(--acc)}
+.tg{padding:5px 0;border-bottom:1px solid var(--bg)}.tg .chip:first-child{font-weight:700}
+.tt{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}.tt th,.tt td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.maj{background:#fdeceb;color:var(--bad);font-size:12px;padding:2px 8px;border-radius:6px;font-weight:600}
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
  <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="rejected">Rejected (to look at only)</option></select></label>
- <label>Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
- <label>Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
- <label>Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option></select></label>
+ <label id="lpart">Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+ <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
+ <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
@@ -239,7 +395,10 @@ const $=s=>document.querySelector(s);let ALL=[],LIST=[],i=0,KINDS=[];
 const st=JSON.parse(localStorage.getItem('rv')||'{}');
 for(const k of ['who','mode','parts','show','order']) if(st[k]) $('#'+k).value=st[k];
 function save(){const o={};for(const k of ['who','mode','parts','part','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
+const isTag=()=>$('#mode').value.startsWith('tag');
 async function load(){
+  for(const id of ['lpart','lshow','lorder']) $('#'+id).style.display=isTag()?'none':'';
+  if(isTag()) return tagLoad();
   const r=await fetch('/api/items?mode='+$('#mode').value);const j=await r.json();ALL=j.items;KINDS=j.kinds;
   const n=+$('#parts').value;$('#part').innerHTML=Array.from({length:n},(_,k)=>`<option>${k+1}</option>`).join('');
   if(st.part&&+st.part<=n) $('#part').value=st.part; build(true);
@@ -312,8 +471,104 @@ async function decide(decision,kind=''){
   it.dec={decision,kind,note,by:who.replace(/[^A-Za-z0-9_-]/g,''),stale:false};
   i=nextIdx(i+1);counts();show1();
 }
+// ---- tag check packets
+let TL=[],ti=0,TAX={},SEL={},TMODE='',B='';
+async function tagLoad(){
+  [TMODE,B]=$('#mode').value.split('-');
+  const r=await fetch(`/api/tag/items?b=${B}&kind=${TMODE==='tag'?'tag':'rev'}`);
+  if(!r.ok){$('#main').innerHTML='<div class="empty">This packet is not there any more: reload.</div>';return}
+  const j=await r.json();TL=j.items;TAX=j.tax;ti=TL.findIndex(x=>!x.done);if(ti<0) ti=TL.length;tagShow();
+}
+function tagCounts(){const d=TL.filter(x=>x.done).length;$('#bar i').style.width=(TL.length?100*d/TL.length:0)+'%';
+  $('#count').textContent=`${d} of ${TL.length} ${TMODE==='tag'?'tagged':'decided'} · ${TL.length-d} to do`}
+const cls=t=>SEL[t]==='m'?' m':SEL[t]==='s'?' s':'';
+const nice=t=>t.replace(/_/g,' ').replace('/',' › ');
+const fmt=ts=>ts&&ts.length?ts.map(t=>esc(nice(t))).join(', '):'none';
+function picker(ol){
+  return `<input id="tf" placeholder="filter topics (or press /)" autocomplete="off">
+   <div class="meta">Click a tag once for a <span class="chip m">main</span> tag, twice for a <span class="chip s">supporting</span> one, a third time to clear it.</div>`+
+   (TAX[ol]||[]).map(([t,subs])=>`<div class="tg"><button class="chip${cls(t)}" data-t="${esc(t)}">${esc(t)}</button>${subs.map(x=>`<button class="chip${cls(t+'/'+x)}" data-t="${esc(t+'/'+x)}">${esc(x.replace(/_/g,' '))}</button>`).join('')}</div>`).join('');
+}
+const pickM=()=>Object.keys(SEL).filter(t=>SEL[t]==='m'),pickS=()=>Object.keys(SEL).filter(t=>SEL[t]==='s');
+function selLine(){$('#sel').innerHTML=`Main: <b>${fmt(pickM())}</b> · Supporting: <b>${fmt(pickS())}</b>`}
+function wirePicker(){
+  document.querySelectorAll('#pick .chip[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
+    if(!SEL[t]) SEL[t]='m'; else if(SEL[t]==='m') SEL[t]='s'; else delete SEL[t];
+    b.className='chip'+cls(t);selLine()});
+  $('#tf').oninput=()=>{const q=$('#tf').value.toLowerCase().trim().replace(/ +/g,'_');
+    document.querySelectorAll('#pick .tg').forEach(g=>g.style.display=!q||[...g.querySelectorAll('[data-t]')].some(b=>b.dataset.t.toLowerCase().includes(q))?'':'none')};
+  selLine();
+}
+function whoOk(){const who=$('#who').value.trim();if(!who){alert('Type your name in “Reviewer” first.');$('#who').focus()}return who}
+async function tpost(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok){alert(j.error||'Could not save ('+r.status+')');return null}return j}
+function tgo(d){if(d>0){let j=ti+1;while(j<TL.length&&TL[j].done) j++;ti=Math.min(TL.length,j)}else ti=Math.max(0,ti-1);tagShow()}
+function tskip(){ti=Math.min(TL.length,ti+1);tagShow()}
+function tagShow(){
+  tagCounts();const it=TL[ti];
+  if(!it){$('#main').innerHTML=`<div class="empty">${TL.length?'All done here. <kbd>K</kbd> goes back.':'Nothing here.'}</div>`;return}
+  SEL={};
+  if(TMODE==='tag'){
+    it.primary.forEach(t=>SEL[t]='m');it.secondary.forEach(t=>SEL[t]='s');
+    $('#main').innerHTML=`<div class="card"><h1>${esc(it.code)} · ${esc(it.olympiad)}</h1><p class="meta">Tag check ${esc(B)}, tagged blind · ${ti+1} of ${TL.length}</p>
+     <div class="why">Tag it from the picture alone: the main topic or topics the problem is about, and any supporting topic it also uses. Its paper and its present tags are hidden on purpose, so the two can be compared fairly afterwards.</div>
+     <img id="crop" src="/tagpic/${B}/${it.code}.webp" alt="the problem">
+     <div class="state" id="sel"></div>
+     <input id="note" maxlength="300" style="width:100%" placeholder="note (optional): two problems in one picture, cut off, raw markup …" value="${esc(it.note)}">
+     <div class="acts"><button class="ok" id="bsave">Save <kbd>Enter</kbd></button><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Skip <kbd>L</kbd></button></div>
+     <div class="state ok">${it.done?'Saved'+(it.by?' by '+esc(it.by):'')+'. Saving again replaces it.':''}</div>
+     <div class="keys"><kbd>Enter</kbd> save · <kbd>K</kbd> back · <kbd>L</kbd> skip · <kbd>/</kbd> filter topics · <kbd>Esc</kbd> leave a text box</div></div>
+     <div class="card" id="pick">${picker(it.olympiad)}</div>`;
+    $('#bsave').onclick=tagSave;
+  }else{
+    const d=it.dec,ol=it.pid.split('_')[0];
+    (d&&d.decision==='other'?[d.primary,d.secondary]:[it.new_p,it.new_s]).forEach((ts,n)=>ts.forEach(t=>SEL[t]=n?'s':'m'));
+    $('#main').innerHTML=`<div class="card"><h1>${esc(it.pid)} ${it.major?'<span class="maj">different main topic</span>':''}</h1>
+     <p class="meta">Tag check ${esc(B)} · ${esc(it.code)}, ${esc(it.group)} group · ${ti+1} of ${TL.length}</p>
+     ${it.pic?`<img id="crop" src="/tagpic/${B}/${it.code}.webp" alt="the problem">`:`<div class="why">This picture was taken down after it was tagged; its page is shown instead, with the old cut in red.</div><img id="crop" src="/tagpage/${B}/${it.code}.png" alt="the problem's page">`}
+     <table class="tt"><tr><th></th><th>Main</th><th>Supporting</th></tr><tr><td>Archive now</td><td>${fmt(it.old_p)}</td><td>${fmt(it.old_s)}</td></tr><tr><td>From the picture (blind)</td><td>${fmt(it.new_p)}</td><td>${fmt(it.new_s)}</td></tr></table>
+     ${it.note?`<div class="why">Tagger's note: ${esc(it.note)}</div>`:''}
+     <input id="note" maxlength="300" style="width:100%" placeholder="note (optional)" value="${esc(d?d.note:'')}">
+     <div class="acts"><button class="ok" id="bkeep">Keep the archive's <kbd>1</kbd></button><button class="ok" id="bnew">Use the picture's <kbd>2</kbd></button><button id="bother">Something else <kbd>3</kbd></button><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Skip <kbd>L</kbd></button></div>
+     <div id="obox" style="display:none"><div class="state" id="sel"></div><div class="acts"><button class="ok" id="bosave">Save these tags <kbd>Enter</kbd></button></div></div>
+     <div class="state ${d?'ok':''}">${d?`Decided: <b>${{keep:'keep the archive’s',new:'use the picture’s',other:'other'}[d.decision]}</b>${d.decision==='other'?' ('+fmt(d.primary)+(d.secondary.length?'; supporting '+fmt(d.secondary):'')+')':''} by ${esc(d.by)}`:''}</div>
+     <div class="keys"><kbd>1</kbd> keep · <kbd>2</kbd> picture's · <kbd>3</kbd> something else, then pick the tags and <kbd>Enter</kbd> · <kbd>K</kbd> back · <kbd>L</kbd> skip</div></div>
+     <div class="card" id="pick" style="display:none">${picker(ol)}</div>`;
+    $('#bkeep').onclick=()=>revDecide('keep');$('#bnew').onclick=()=>revDecide('new');$('#bother').onclick=openOther;$('#bosave').onclick=()=>revDecide('other');
+  }
+  $('#bback').onclick=()=>tgo(-1);$('#bskip').onclick=tskip;wirePicker();
+}
+function openOther(){$('#obox').style.display='';$('#pick').style.display='';$('#tf').focus()}
+async function tagSave(){const who=whoOk();if(!who) return;const it=TL[ti];
+  if(!pickM().length){alert('Pick at least one main tag.');return}
+  const j=await tpost('/api/tag/save',{reviewer:who,b:B,code:it.code,primary:pickM(),secondary:pickS(),note:$('#note').value});if(!j) return;
+  Object.assign(it,{primary:pickM(),secondary:pickS(),note:$('#note').value,done:true,by:who});
+  if(j.error) alert(j.error);
+  if(j.compared){alert(`Packet ${B} is fully tagged and has been compared. Its disagreements are now in “Tag check ${B}: decide”.`);location.reload();return}
+  tgo(1);
+}
+async function revDecide(decision){const who=whoOk();if(!who) return;const it=TL[ti];
+  if(decision==='other'&&!pickM().length){alert('Pick at least one main tag.');return}
+  const j=await tpost('/api/tag/decide',{reviewer:who,b:B,code:it.code,decision,primary:pickM(),secondary:pickS(),note:$('#note').value});if(!j) return;
+  it.done=true;it.dec={decision,primary:decision==='other'?pickM():decision==='new'?it.new_p:it.old_p,secondary:decision==='other'?pickS():decision==='new'?it.new_s:it.old_s,note:$('#note').value,by:who};
+  tgo(1);
+}
+function tagKey(e){
+  const k=e.key.toLowerCase();
+  if(e.target.tagName==='INPUT'){
+    if(e.key==='Escape') e.target.blur();
+    else if(e.key==='Enter'&&e.target.id==='tf'){e.preventDefault();e.target.blur()}
+    else if(e.key==='Enter'){e.preventDefault();e.target.blur();if(TMODE==='tag') tagSave(); else if($('#obox')&&$('#obox').style.display!=='none') revDecide('other')}
+    return}
+  if(e.target.tagName==='SELECT') return;
+  if(k==='k') tgo(-1); else if(k==='l') tskip();
+  else if(k==='/'&&$('#tf')){e.preventDefault();$('#pick').style.display='';$('#tf').focus()}
+  else if(k==='enter'){e.preventDefault();if(TMODE==='tag') tagSave(); else if($('#obox')&&$('#obox').style.display!=='none') revDecide('other')}
+  else if(TMODE==='tagrev'&&TL[ti]){if(k==='1') revDecide('keep'); else if(k==='2') revDecide('new'); else if(k==='3') openOther()}
+}
 document.addEventListener('keydown',e=>{
   if(e.target.id==='who') return;
+  if(isTag()) return tagKey(e);
   const typing=e.target.id==='note';const k=e.key.toLowerCase();
   if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value!=='pictures'?'reject':'wrong',KINDS[+k-1]);return}
   if(typing){if(e.key==='Escape') $('#kinds').classList.remove('on');return}
@@ -334,6 +589,9 @@ async function queues(){
   try{const q=await (await fetch('/api/queues')).json();
     for(const o of [...$('#mode').options]){if(o.value==='pictures'||o.value==='rejected') continue;
       if(!q[o.value]) o.remove(); else o.textContent+=` (${q[o.value]} to do)`}
+    for(const [k,n] of Object.entries(q)){if(!k.startsWith('tag')||!n) continue;const [t,b]=k.split('-');
+      $('#mode').add(new Option(`Tag check ${b}: ${t==='tag'?'tag blind':'decide'} (${n} to do)`,k))}
+    if(st.mode&&[...$('#mode').options].some(o=>o.value===st.mode)) $('#mode').value=st.mode;
     if(![...$('#mode').options].some(o=>o.value===$('#mode').value)) $('#mode').value='pictures';
   }catch(e){}
   load();

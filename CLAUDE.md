@@ -49,13 +49,14 @@ Look only at what the audits flag, plus a small random sample.
 
 ### 2. Tag check
 
-Run `python tag_check.py packet <batch>`, then tag the sheets blind into `tag_checks/<batch>/answers.csv`.
-- **Blind means blind:** don't open `key.csv` or the archive's tags before the compare.
-- **Defective pictures:** put a note in the answer's note column (two problems in one picture, raw markup, cut off) and fix them after the compare.
-
-Then run `python tag_check.py compare <batch>`. The confusing ones (the disagreements) go to the owner's son for review, in `review.html`. He saves `tag_corrections_<batch>.csv` and applies it to the archive himself.
-
-The owner said on 2026-12-04 that tagging can wait; check before starting packets 02 and 03. An API tagging script is proposed, not decided.
+Every run, make a packet of the run's new pictures: `python tag_check.py packet <next batch number>`.
+- **Packets go into `review_tool.py`** (owner, 2026-12-15), every new one too: a person tags it there, never Claude.
+  - **"Tag check <b>: tag blind":** the tool shows only a code, the olympiad and the picture. The answers go to `tag_checks/<b>/answers.csv`.
+  - **Compare:** when the last one is saved, the tool runs the compare itself.
+  - **"Tag check <b>: decide":** this queue shows the disagreements. The decisions go to `tag_checks/<b>/tag_corrections_<b>.csv`. The owner's son applies that file to the archive by hand.
+- **Blind means blind:** never send the tagger a problem id, a paper name or the present tags. Never open `key.csv`.
+- **Leftovers:** doubtful problems over a packet's cap of 240 are not marked covered; they go into the next packet.
+- **`apply_reviews.py`:** it lists each packet's progress.
 
 ### 3. Commit and push
 
