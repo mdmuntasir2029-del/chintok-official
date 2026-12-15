@@ -24,9 +24,8 @@ Two queues:
   tagrev-<b>  the packet's disagreements with the archive's tags: keep the archive's, use the picture's, or something
               else. Written to tag_checks/<b>/tag_corrections_<b>.csv, which is applied to the archive by hand
 
-Decisions are saved as you go, one file per reviewer: build/review/decisions/<name>.csv. Several people can share
-the work: each picks "part k of n" (the papers are split into n parts of about equal size). Nothing on the site
-changes until apply_reviews.py is run.
+Decisions are saved as you go, one file per reviewer: build/review/decisions/<name>.csv. Every queue shows all its
+items (owner, 2026-12-15: no parts). Nothing on the site changes until apply_reviews.py is run.
 
 Usage:  python review_tool.py [--port 8765]      then open http://127.0.0.1:8765
 Keys:   J or Enter = OK / Accept    F = Wrong / Reject (then 1-5 for what is wrong)
@@ -389,7 +388,6 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
  <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="rejected">Rejected (to look at only)</option></select></label>
- <label id="lpart">Part <select id="part"></select> of <select id="parts"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
  <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option><option value="group">By group</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
@@ -398,34 +396,26 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 <script>
 const $=s=>document.querySelector(s);let ALL=[],LIST=[],i=0,KINDS=[];
 const st=JSON.parse(localStorage.getItem('rv')||'{}');
-for(const k of ['who','mode','parts','show','order']) if(st[k]) $('#'+k).value=st[k];
-function save(){const o={};for(const k of ['who','mode','parts','part','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
+for(const k of ['who','mode','show','order']) if(st[k]) $('#'+k).value=st[k];
+function save(){const o={};for(const k of ['who','mode','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
 const isTag=()=>$('#mode').value.startsWith('tag');
 async function load(){
-  for(const id of ['lpart','lshow','lorder']) $('#'+id).style.display=isTag()?'none':'';
+  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()?'none':'';
   if(isTag()) return tagLoad();
   const r=await fetch('/api/items?mode='+$('#mode').value);const j=await r.json();ALL=j.items;KINDS=j.kinds;
-  const n=+$('#parts').value;$('#part').innerHTML=Array.from({length:n},(_,k)=>`<option>${k+1}</option>`).join('');
-  if(st.part&&+st.part<=n) $('#part').value=st.part; build(true);
+  build(true);
 }
-function partOf(){ // split by paper into n parts of about equal size
-  const n=+$('#parts').value,k=+$('#part').value;if(n===1) return ALL;
-  const per=ALL.length/n,papers=[...new Set(ALL.map(x=>x.paper))];let acc=0;const take=new Set();
-  const cnt={};ALL.forEach(x=>cnt[x.paper]=(cnt[x.paper]||0)+1);
-  for(const p of papers){const part=Math.min(n,Math.floor(acc/per)+1);if(part===k) take.add(p);acc+=cnt[p]}
-  return ALL.filter(x=>take.has(x.paper));
-}
-// The list always holds every picture of the part (or, with "Show: wrong", every one marked wrong), so Back (K) can
+// The list always holds every picture of the queue (or, with "Show: wrong", every one marked wrong), so Back (K) can
 // return to any picture, also one marked in an earlier session. "To do" only decides where you start and makes
 // Next/Skip pass over pictures already marked.
 const todo=x=>$('#mode').value!=='rejected'&&(!x.dec||x.dec.stale);
 function nextIdx(from){if($('#show').value!=='todo') return Math.min(LIST.length,from);let j=from;while(j<LIST.length&&!todo(LIST[j])) j++;return j}
-function counts(){const mine=partOf(),done=mine.filter(x=>!todo(x)).length;
-  if($('#mode').value==='rejected'){$('#bar i').style.width='0';$('#count').textContent=`${mine.length} rejected problems in this part (${mine.filter(x=>x.box).length} with the rejected cut recorded)`;return}
+function counts(){const mine=ALL,done=mine.filter(x=>!todo(x)).length;
+  if($('#mode').value==='rejected'){$('#bar i').style.width='0';$('#count').textContent=`${mine.length} rejected problems (${mine.filter(x=>x.box).length} with the rejected cut recorded)`;return}
   $('#bar i').style.width=(mine.length?100*done/mine.length:0)+'%';
-  $('#count').textContent=`${done} of ${mine.length} reviewed in this part · ${mine.length-done} to do`}
+  $('#count').textContent=`${done} of ${mine.length} reviewed · ${mine.length-done} to do`}
 function build(reset){
-  const mine=partOf(),show=$('#show').value;
+  const mine=ALL,show=$('#show').value;
   LIST=show==='wrong'?mine.filter(x=>!todo(x)&&(x.dec.decision==='wrong'||x.dec.decision==='reject')):mine.slice();
   if($('#order').value==='group') LIST.sort((a,b)=>(a.group||'').localeCompare(b.group||'')||a.paper.localeCompare(b.paper)||a.id.localeCompare(b.id));
   if($('#order').value==='risk') LIST.sort((a,b)=>b.risk-a.risk||a.paper.localeCompare(b.paper)||a.id.localeCompare(b.id));
@@ -443,7 +433,7 @@ function show1(){
    <div class="card" id="pages">${it.p?`<img id="pg1" src="/page/rejected/${encodeURIComponent(it.id)}/1.png" alt="page ${it.p}">${it.p2?`<img src="/page/rejected/${encodeURIComponent(it.id)}/2.png" alt="page ${it.p2}">`:''}`:'<div class="empty">No page recorded.</div>'}</div>`;
    $('#bback').onclick=()=>go(-1);$('#bskip').onclick=()=>go(1);
    if($('#pg1')) $('#pg1').onload=()=>{if(it.box){const im=$('#pg1'),s=im.clientWidth/im.naturalWidth*1.6;$('#pages').scrollTop=Math.max(0,it.box[1]*s-80)}};return}
-  if(!it){$('#main').innerHTML=`<div class="empty">${LIST.length?'Nothing left to do here. <kbd>K</kbd> goes back to the last picture; c':'Nothing here. C'}hange “Show” or the part to see more.</div>`;return}
+  if(!it){$('#main').innerHTML=`<div class="empty">${LIST.length?'Nothing left to do here. <kbd>K</kbd> goes back to the last picture; c':'Nothing here. C'}hange “Show” to see more.</div>`;return}
   const d=it.dec&&!it.dec.stale?it.dec:null;
   const pg=`/page/${mode}/${encodeURIComponent(it.id)}/`;
   $('#main').innerHTML=`<div class="card">
@@ -587,8 +577,8 @@ document.addEventListener('keydown',e=>{
   else if(k==='z') $('#pages').classList.toggle('zoom');
   else if(e.key==='Escape'&&$('#kinds')) $('#kinds').classList.remove('on');
 });
-for(const k of ['mode','parts']) $('#'+k).onchange=()=>{save();load()};
-for(const k of ['part','show','order']) $('#'+k).onchange=()=>{save();build(true)};
+for(const k of ['mode']) $('#'+k).onchange=()=>{save();load()};
+for(const k of ['show','order']) $('#'+k).onchange=()=>{save();build(true)};
 $('#who').onchange=save;
 // queues with nothing left to review are resolved: leave them out of the list (site pictures and the
 // look-only "Rejected" list always stay)
