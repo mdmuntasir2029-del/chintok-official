@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "site",
   "cleanUrls": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "oly-maestro.vercel.app" }],
+      "destination": "https://chintok.vercel.app/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     { "source": "/api/admin/:path*", "destination": "/api/admin?r=:path*" },
     { "source": "/admin", "destination": "/admin/index.html" }
