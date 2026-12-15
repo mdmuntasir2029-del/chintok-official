@@ -4,6 +4,12 @@
   "cleanUrls": false,
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "oly-maestro.vercel.app" }],
+      "destination": "https://chintok.vercel.app/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "oly-maestro.vercel.app" }],
       "destination": "https://chintok.vercel.app/:path*",
