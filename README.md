@@ -501,7 +501,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 ### One-time setup (owner)
 
 1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, then `0003_topic_reports.sql`.
-2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://oly-maestro.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
+2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://chintok.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
 3. **Authentication > Users > Add user** with your email and a password, then in SQL editor:
    `update public.profiles set role = 'super_admin', active = true where email = 'YOU@EXAMPLE.ORG';`
 4. **Vercel > Project > Settings > Environment Variables** (Production and Preview): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase > Project Settings > API). Redeploy.
