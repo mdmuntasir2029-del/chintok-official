@@ -1,0 +1,11 @@
+time,reviewer,mode,problem_id,sig,decision,kind,note
+2026-12-15T12:13:36,Rokon,held,BdMO_2022_National_Junior_P07,ac52e75df51c,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page
+2026-12-15T12:13:36,Rokon,held,BdMO_2022_National_Primary_P02,87c9a2000a53,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page
+2026-12-15T12:13:36,Rokon,held,BdMO_2026_Regional-KushtiaRajshahiRangpur_HigherSecondary_P05,b8262cbd8d80,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page
+2026-12-15T12:13:36,Rokon,held,BdMO_2026_Regional-Sylhet_Primary_P05,c29c69dde717,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page
+2026-12-15T12:13:36,Rokon,held,BdPhO_2020_Regional-Set1_C_P08,45eac62112ec,reject,shows the answer,owner: resolve held crops (2026-12-15); answer showing (option e printed in bold); figure left out
+2026-12-15T12:13:36,Rokon,held,BdPhO_2020_Regional-Set1_C_P10,4e659598be33,reject,shows the answer,owner: resolve held crops (2026-12-15); answer showing (option c printed in bold); figure left out
+2026-12-15T12:13:36,Rokon,held,BdPhO_2020_Regional-Set2_A_P10,a6ce4f9fe9c6,reject,cut off,owner: resolve held crops (2026-12-15); figures left out: Figures 1 and 2 are printed above problem 9
+2026-12-15T12:13:36,Rokon,held,BdPhO_2020_Regional-Set5_A_P05,e45fd3223e01,reject,cut off,owner: resolve held crops (2026-12-15); answer options (graphs) left out: printed on the next page
+2026-12-15T12:13:36,Rokon,held,BdPhO_2020_Regional-Set6_B_P03,88b48aa6a3ad,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed on the next page
+2026-12-15T12:13:36,Rokon,held,BdPhO_2025_National_C_P02,af6f9e631e9d,reject,cut off,owner: resolve held crops (2026-12-15); figure left out: it is printed above the problem

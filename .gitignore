@@ -18,6 +18,7 @@ build/crop_fails.json
 dry_crops/
 build/scan_fails.json
 dry_crops_scan/
+dry_crops_numcol/
 # review_tool.py: page renders and held-back crops are regenerated; build/review/decisions/ is kept (the record)
 build/review/cache/
 build/review/scan_candidates/

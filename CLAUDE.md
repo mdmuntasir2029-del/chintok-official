@@ -25,6 +25,7 @@ From `build/`, run:
 ```
 python crop_problems.py new
 python crop_scanned.py            # scanned table papers; also fills the scan queue
+python crop_scanned_numcol.py     # scanned table papers by the number column's blocks (where rows were not found)
 python audit_crops.py
 python audit_foreign.py
 python audit_gaps.py
@@ -40,7 +41,7 @@ Look only at what the audits flag, plus a small random sample.
 - **Faulty pictures:** add them to `build/crops_rejected.txt` (id, tab, reason), delete their file and their `crops.json` entry, then rebuild.
 - **A new kind of defect:** add a rule for it to `crop_problems.py`, so the next run catches it unattended.
 - **Held-back crops:** `crop_problems.py` keeps crops stopped only by a judgement-style check in `build/review/candidates/` for a person to accept or reject in `review_tool.py`. Never accept them yourself: the person decides. Check a sample of a new queue for hard-rule faults (an answer, another problem) and fix the rule if any slipped in. `crop_scanned.py` does the same for scanned rows whose number was not read (`build/review/scan_candidates/`, numbered by their place): look at every new one on its page, as a wrong place gives a wrong problem. Before `apply_reviews.py --yes`, look at every accepted crop as a box on its page: one with a hard fault (a figure printed elsewhere, a line cut off, an answer showing, other text inside) goes into `build/review/hold.txt` with its fault instead of being published; it shows in the tool's "Held for the owner" queue, and the owner decides. A reviewer's Accept there is applied only when the owner says so (`apply_reviews.py --yes --held`); one with an answer showing is never published.
-- **Anything for a person to review or recheck goes into `review_tool.py`** (owner, 2026-12-14), never only into a text file or a report: add it as a queue or view there, with its reason shown, and wire its decisions through `apply_reviews.py`.
+- **Anything for a person to review or recheck goes into `review_tool.py`** (owner, 2026-12-14), never only into a text file or a report: add it as a queue or view there, with its reason shown, and wire its decisions through `apply_reviews.py`. A queue with nothing left to review is resolved and the tool leaves it out of its list (owner, 2026-12-15); it comes back when a run fills it.
 - **Rejected problems:** `crops_rejected.txt` lists them; `build/review/rejected.json` keeps each rejected cut's box (the tool's "Rejected" view shows them on their pages). Each run, `crop_problems.py` cuts again every rejected problem whose cut is recorded; a whole cut with a different box goes to the "Re-cuts of rejected problems" queue, never to the site. Look at every new re-cut on its page before a person sees it.
 
 - **Target: at least 150 new, perfectly cut pictures each run** (owner, 2026-12-15). Work through as many groups of not-yet-cut problems as it takes (cutter failures by reason, problems not attempted, pages not found), always by adding rules to the scripts, never by hand. "Perfect" means every hard rule still holds: look at every new picture as a box on its page before committing, and a wrong one means fixing the rule first. Crops waiting for a person (held-back, re-cuts, scan queue) don't count towards the 150.

@@ -136,6 +136,13 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); path = u.path
         if path == '/': return self.send(200, PAGE, 'text/html; charset=utf-8')
+        if path == '/api/queues':
+            # pictures not yet decided (or recut since) per queue: a queue with none left is resolved and the page
+            # leaves it out of the list (owner, 2026-12-15); it shows again when a run fills it
+            dec = decisions(); out = {}
+            for mode in DECIDE:
+                out[mode] = sum(1 for it in items(mode) if (mode, it['id']) not in dec or dec[(mode, it['id'])]['sig'] != it['sig'])
+            return self.send(200, json.dumps(out))
         if path == '/api/items':
             mode = q.get('mode', ['pictures'])[0]
             if mode not in MODES: return self.send(400, '{}')
@@ -321,7 +328,17 @@ document.addEventListener('keydown',e=>{
 for(const k of ['mode','parts']) $('#'+k).onchange=()=>{save();load()};
 for(const k of ['part','show','order']) $('#'+k).onchange=()=>{save();build(true)};
 $('#who').onchange=save;
-load();
+// queues with nothing left to review are resolved: leave them out of the list (site pictures and the
+// look-only "Rejected" list always stay)
+async function queues(){
+  try{const q=await (await fetch('/api/queues')).json();
+    for(const o of [...$('#mode').options]){if(o.value==='pictures'||o.value==='rejected') continue;
+      if(!q[o.value]) o.remove(); else o.textContent+=` (${q[o.value]} to do)`}
+    if(![...$('#mode').options].some(o=>o.value===$('#mode').value)) $('#mode').value='pictures';
+  }catch(e){}
+  load();
+}
+queues();
 </script></html>"""
 
 if __name__ == '__main__':
