@@ -40,7 +40,7 @@
   --red: #f06a70; --red-soft: #3a1820;
   --chrome: #000000; --scrim: rgba(0, 0, 0, 0.6);
   --s1: #4fb3da; --s2: #f29a45; --s3: #7fbf63; --s4: #e9c46a; --s5: #ea8fb0; --so: #b9c2da;
-  --q0: #141e38; --q1: #22305c; --q2: #2f4a96; --q3: #4469d0; --q4: #7896f2; --q5: #b9cbff;
+  --q0: #141e38; --q1: #b9cbff; --q2: #7896f2; --q3: #4469d0; --q4: #2f4a96; --q5: #22305c;   /* light = fewer, dark = more, as in the light theme */
   --panel: #12141c; --qnone: #1c1f2b;
   --warn-bg: #2e2510; --warn-ink: #f5d58a; --ph-bg: #3a1820; --ph-ink: #ffb4b8; --rule: #18213a; --mrule: #ffffff;
 }
