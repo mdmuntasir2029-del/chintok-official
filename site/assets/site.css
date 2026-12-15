@@ -101,6 +101,10 @@ p { margin: 0 0 14px; }
    Shown as drawn, in its own colours: the PNG is the owner's file with only its empty border trimmed. */
 .brand .logo { flex: none; height: 34px; width: auto; }
 @media (max-width: 760px) { .brand .logo { height: 28px; } }
+/* two versions of the logo: red ink for the light theme (white ink vanishes on paper), white ink for the dark theme */
+.brand .logo-dark { display: none; }
+:root[data-theme="dark"] .brand .logo-light { display: none; }
+:root[data-theme="dark"] .brand .logo-dark { display: block; }
 .navlinks { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; align-items: stretch; }
 .navlinks::-webkit-scrollbar { display: none; }
 .navlinks .long { white-space: pre; }
