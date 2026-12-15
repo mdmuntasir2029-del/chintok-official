@@ -77,30 +77,6 @@ null
 ]
 ]
 },
-"BdMO_2008_Divisional-Khulna_Primary_P06": {
-"box": [
-56,
-600,
-444,
-647
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Khulna_Primary.pdf",
-"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-56,
-600,
-444,
-647
-],
-null,
-null
-]
-]
-},
 "BdMO_2008_Divisional-Mymensingh_Primary_P05": {
 "pdf": "D:/Olympiad/BdMO/Papers/2008/Divisional/Primary/BdMO_2008_Divisional_Mymensingh_Primary.pdf",
 "reason": "joined part ends 1 pt into the next row: top of the highlighted \"6.\" shows",
@@ -274,30 +250,6 @@ null
 "reason": "top line clipped",
 "rejected_boxes": []
 },
-"BdMO_2010_National_Secondary_P02": {
-"box": [
-45,
-272,
-560,
-379
-],
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2010/National/Secondary/2010_national_secondary.pdf",
-"reason": "site picture marked wrong, wrong problem, part of other problem included (review tool, Muntasir, 2026-12-14)",
-"rejected_boxes": [
-[
-1,
-[
-45,
-272,
-560,
-379
-],
-null,
-null
-]
-]
-},
 "BdMO_2010_National_Secondary_P03": {
 "box": [
 45,
@@ -327,6 +279,30 @@ null
 "pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Primary/2013_faridpur_primary.pdf",
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
+},
+"BdMO_2013_Regional-Jessore_Junior_P10": {
+"box": [
+40,
+126,
+565,
+741
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdMO/Papers/2013/_RoundUnlabelledAtSource/Junior/2013_jessore_junior.pdf",
+"reason": "site picture marked wrong, other, too large of a crop (review tool, Muntasir, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+40,
+126,
+565,
+741
+],
+null,
+null
+]
+]
 },
 "BdMO_2013_Regional-Rangamati_Primary_P09": {
 "p": 2,
@@ -432,6 +408,54 @@ null
 "pdf": "D:/Olympiad/BdMO/Papers/2021/Selection/Secondary/BdMO Selection 2021 Secondary.pdf",
 "reason": "number centred beside the figure; takes the next problem's Bangla, misses its own text (2021 bilingual rows, 2026-12-05)",
 "rejected_boxes": []
+},
+"BdMO_2022_National_Junior_P07": {
+"box": [
+59,
+346,
+536,
+663
+],
+"p": 7,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/National/_CategoryUnlabelledAtSource_or_AllCategories/4. BdMO-2022-National-Questions.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+7,
+[
+59,
+346,
+536,
+663
+],
+null,
+null
+]
+]
+},
+"BdMO_2022_National_Primary_P02": {
+"box": [
+59,
+533,
+535,
+631
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/National/Primary/BdMO_2022_National_RegionUnlabelled_Primary.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+59,
+533,
+535,
+631
+],
+null,
+null
+]
+]
 },
 "BdMO_2023_Regional-RegionUnlabelled02_Junior_P07": {
 "box": [
@@ -541,11 +565,59 @@ null
 "reason": "table paper: holds the next row(s)",
 "rejected_boxes": []
 },
+"BdMO_2026_Regional-KushtiaRajshahiRangpur_HigherSecondary_P05": {
+"box": [
+50,
+611,
+546,
+757
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/HigherSecondary/BdMO_2026_Regional_KushtiaRajshahiRangpur_HigherSecondary.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+50,
+611,
+546,
+757
+],
+null,
+null
+]
+]
+},
 "BdMO_2026_Regional-MymensinghBarishal_Junior_P06": {
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/Junior/BdMO_2026_Regional_MymensinghBarishal_Junior.pdf",
 "reason": "Bangla half cut short, its end not in the picture",
 "rejected_boxes": []
+},
+"BdMO_2026_Regional-Sylhet_Primary_P05": {
+"box": [
+50,
+580,
+546,
+753
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2026/Regional/Primary/BdMO_2026_Regional_Sylhet_Primary.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed at the top of the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+50,
+580,
+546,
+753
+],
+null,
+null
+]
+]
 },
 "BdPhO_2013_National_C_P06": {
 "box": [
@@ -1075,11 +1147,107 @@ null
 "reason": "needs a shared setup printed before it (does not stand alone)",
 "rejected_boxes": []
 },
+"BdPhO_2020_Regional-Set1_C_P08": {
+"box": [
+60,
+184,
+549,
+354
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_C/1701691740_Regional round Set 1 Cat-C.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, shows the answer, owner: resolve held crops (2026-12-15); answer showing (option e printed in bold); figure left out (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+4,
+[
+60,
+184,
+549,
+354
+],
+null,
+null
+]
+]
+},
+"BdPhO_2020_Regional-Set1_C_P10": {
+"box": [
+60,
+418,
+543,
+655
+],
+"p": 5,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_C/1701691740_Regional round Set 1 Cat-C.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, shows the answer, owner: resolve held crops (2026-12-15); answer showing (option c printed in bold); figure left out (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+5,
+[
+60,
+418,
+543,
+655
+],
+null,
+null
+]
+]
+},
 "BdPhO_2020_Regional-Set2_A_P07": {
 "p": 2,
 "pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_A/1701691283_Regional round Set 2 Cat- A.pdf",
 "reason": "needs a shared setup printed before it (does not stand alone)",
 "rejected_boxes": []
+},
+"BdPhO_2020_Regional-Set2_A_P10": {
+"box": [
+60,
+448,
+543,
+564
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_A/1701691283_Regional round Set 2 Cat- A.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figures left out: Figures 1 and 2 are printed above problem 9 (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+60,
+448,
+543,
+564
+],
+null,
+null
+]
+]
+},
+"BdPhO_2020_Regional-Set5_A_P05": {
+"box": [
+60,
+599,
+550,
+673
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_A/1701691361_Regional round Set 5 Cat-A.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); answer options (graphs) left out: printed on the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+60,
+599,
+550,
+673
+],
+null,
+null
+]
+]
 },
 "BdPhO_2020_Regional-Set6_A_P03": {
 "box": [
@@ -1102,6 +1270,42 @@ null
 ],
 null,
 null
+]
+]
+},
+"BdPhO_2020_Regional-Set6_B_P03": {
+"box": [
+60,
+466,
+551,
+593
+],
+"box2": [
+60,
+181,
+551,
+200
+],
+"p": 1,
+"p2": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_B/1701691670_Regional round Set 6 Cat-B .pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed on the next page (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+1,
+[
+60,
+466,
+551,
+593
+],
+2,
+[
+60,
+181,
+551,
+200
+]
 ]
 ]
 },
@@ -1217,6 +1421,30 @@ null
 "pdf": "D:/Olympiad/BdPhO/Papers/14th_BdPhO_2024/Regional/Category_B/1728714326_Cat-B set-4.pdf",
 "reason": "needs a shared setup printed before it (does not stand alone)",
 "rejected_boxes": []
+},
+"BdPhO_2025_National_C_P02": {
+"box": [
+45,
+244,
+567,
+442
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/National/Category_C/1795243883_National round Cat-C.pdf",
+"reason": "held-back crop rejected by the owner: figure mentioned, none inside, cut off, owner: resolve held crops (2026-12-15); figure left out: it is printed above the problem (review tool, Rokon, 2026-12-15)",
+"rejected_boxes": [
+[
+3,
+[
+45,
+244,
+567,
+442
+],
+null,
+null
+]
+]
 },
 "BdPhO_2025_Regional-Set4_D_P16": {
 "box": [

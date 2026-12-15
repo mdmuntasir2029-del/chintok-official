@@ -237,7 +237,10 @@ def is_footer(l, H, lines=None):
     # a line of separate small digits ("2 2 2") is a row of superscripts extracted on their own, not a page number;
     # a line holding six digits in a row ("200520042003 - ...") is a number, not a date
     if re.fullmatch(r'\s*([0-9০-৯]\s+){2,}[0-9০-৯]\s*', l[4]): return False
-    if l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]) and not re.search(r'[0-9]{6}', l[4]): return True   # date and venue in an unreadable font, then the page number
+    # date and venue in an unreadable font, then the page number. Not when a line of words follows: a problem's last
+    # line can end in a number too ("... চকলেট গুলো 6", 2013 Mymensingh Junior P06, the footer right under it, 2026-12-15)
+    if (l[1] > H * 0.88 and not re.search(r'[A-Za-z]{3}', l[4]) and re.search(r'\s[0-9]{1,2}\s*$', l[4]) and not re.search(r'[0-9]{6}', l[4])
+            and not (lines is not None and any(o[1] > l[3] - 1 and len(re.findall(r'[^\W\d_]', o[4])) >= 3 for o in lines))): return True
     # a year must stand alone: "200520042003" holds "2005"
     return bool(re.fullmatch(r'[\s\-/.|0-9০-৯]{1,8}', l[4]) or re.search(r'(?<![0-9০-৯])(20[0-2][0-9]|২০[০-২][০-৯])(?![0-9০-৯])', l[4]) and l[1] > H * 0.88)
 
@@ -613,6 +616,7 @@ recuts = {}
 # across regional papers is in at most 19 (2026-12-06). Phrases in 25 or more identify no problem.
 from collections import Counter as _Counter
 common_ph = _Counter(p for t in texts.values() for p in set(phrases(t)))
+_from_prev = set()    # problems cut again from the previous page (see 'table row: starts on an earlier row or page')
 for pid, pdf, page, no in jobs:
     tally.cur = pid; tally.ctx = {'pdf': os.path.relpath(pdf, ROOT), 'page': page, 'no': no}
     lines, (W, H) = lines_of(pdf, page)
@@ -685,7 +689,18 @@ for pid, pdf, page, no in jobs:
             elif not ph0: tally['number not found on page'] += 1; continue
         if len(hits) != 1: tally['table row: no single row with its words'] += 1; continue
         n = hits[0]; r = tb['rows'][n]
-        if not tb['numbered'][n]: tally['table row: starts on an earlier row or page'] += 1; continue
+        if not tb['numbered'][n]:
+            # its words are in the first row of this page's table, with an empty number cell: the problem starts in
+            # the previous page's last row (its number there) and is carried over. Cut it again from that page, where
+            # the join onto the next page's carried-over rows does the rest (2011-2019 regionals, 2026-12-15)
+            _pl, (_pW, _pH) = lines_of(pdf, page - 1) if page > 1 else ([], (0, 0))
+            _pm = [m for m in markers(_pl, _pH) if m[1] is not None] if _pl else []
+            # no problem number above the row on this page (the header's "নং" cell reads as numbered), and this
+            # problem's number is the previous page's last one
+            if (_pm and pid not in _from_prev and not any(m[0] < r[0] for m in ms if m[1] is not None)
+                    and max(_pm)[1] == no):
+                _from_prev.add(pid); jobs.append((pid, pdf, page - 1, no)); continue
+            tally['table row: starts on an earlier row or page'] += 1; continue
         others = {q for s in siblings.get(pdf, []) if s != pid for q in phrases(texts.get(s, ''))} - set(ph0)
         if any(q in row_text(r) for q in others): tally['table row: another problem inside'] += 1; continue
         if n == len(tb['rows']) - 1:
