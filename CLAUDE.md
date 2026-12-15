@@ -85,6 +85,7 @@ The numbers in the "behind the screen" artifact's "Where the problems stand" car
    git switch main
    ```
 4. Never commit `tag_checks/`, `.env*` or `shots/`.
+5. **After every commit, recheck and update all docs in the repository** (owner, 2026-12-15): `README.md`, `CLAUDE.md`, `PRODUCT.md` and anything else that describes the project. Bring every number, script, queue and step they mention in line with what the commit changed. Commit the doc changes on their own if the commit didn't include them. Another session's docs (`DESIGN.md`, their README hunks) are checked too; a fault there is reported, not edited.
 
 ## Practical notes
 
