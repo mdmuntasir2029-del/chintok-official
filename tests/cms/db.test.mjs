@@ -156,3 +156,24 @@ test('picture reports: visitors only through report_picture, with limits; staff 
   const row = (await q('select status, handled_by from picture_reports where id = $1', [id])).rows[0];
   assert.equal(row.status, 'fixed'); assert.equal(row.handled_by, AUTHOR);
 });
+
+test('topic reports: through report_problem, named by problem, one of each sort a day, topics only on topic reports', async () => {
+  const H = 'c'.repeat(64);
+  const P = 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04';
+  const send = (pic, prob, kind, topics = null, ip = H) =>
+    as(db, null, () => q('select report_problem($1, $2, $3, $4, $5, $6) as r', [pic, prob, kind, 'note', topics, ip]));
+  assert.equal((await send(null, P, 'wrong_topic', ['Geometry', 'Algebra/equations'])).rows[0].r, 'ok');
+  assert.equal((await send(null, P, 'wrong_topic')).rows[0].r, 'duplicate', 'one topic report per problem per sender a day');
+  assert.equal((await send('BdMO_2019_National_Secondary_P04.webp', P, 'cut_off')).rows[0].r, 'ok', 'a picture report on the same problem is a different sort');
+  assert.equal((await send(null, P.replace('#P04', '#pos7'), 'other')).rows[0].r, 'ok', 'problems without a picture can be reported');
+  assert.equal((await send(null, "BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Cox'sBazar_Question.pdf#Junior#P1", 'wrong_topic')).rows[0].r, 'ok', 'paper names with an apostrophe');
+  await denied(send(null, P.replace('#P04', '#P05'), 'cut_off'), /check|violates/);
+  await denied(send(null, '../../etc/passwd#A#P1', 'wrong_topic'), /check|violates/);
+  await denied(send(null, P.replace('#P04', '#P06'), 'wrong_topic', ['drop table']), /check|violates/);
+  await denied(send('BdMO_2019_X_P07.webp', null, 'cut_off', ['Geometry']), /check|violates/);
+  await denied(send(null, null, 'other'), /check|violates/);
+  const r = await as(db, user(EDITOR), () => q("select id, topics from picture_reports where kind = 'wrong_topic'"));
+  assert.deepEqual(r.rows[0].topics, ['Geometry', 'Algebra/equations'], 'staff read the suggested topics');
+  await denied(as(db, user(EDITOR), () => q('update picture_reports set topics = $1 where id = $2', [['Algebra'], r.rows[0].id])), /Only the status/);
+  await denied(as(db, user(EDITOR), () => q('update picture_reports set problem = $1 where id = $2', [P.replace('#P04', '#P09'), r.rows[0].id])), /Only the status/);
+});

@@ -108,3 +108,28 @@ test('picture reports: POST only, same site only, checked values, honeypot, and 
     assert.equal(off.status, 503); assert.match(off.body.error, /not switched on/);
   } finally { Object.assign(process.env, saved); }
 });
+
+test('topic reports: named by problem, picture complaints need a picture, topics checked, and a plain answer while no database is set', async () => {
+  const { default: report } = await import('../../api/report.js');
+  const call = async body => {
+    const out = {};
+    const res = { statusCode: 0, setHeader: () => {}, getHeader: () => undefined, end: s => { out.body = JSON.parse(s); } };
+    await report({ method: 'POST', body, headers: { host: 'site.example' }, socket: {} }, res);
+    return { status: res.statusCode, body: out.body };
+  };
+  const P = 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04';
+  const saved = { ...process.env }; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_ANON_KEY;
+  try {
+    assert.equal((await call({ kind: 'wrong_topic' })).status, 400, 'a report names a picture or a problem');
+    assert.equal((await call({ problem: 'C:/Windows/x.pdf#A#P1', kind: 'wrong_topic' })).status, 400, 'only the site\'s own paper names');
+    assert.equal((await call({ problem: P, kind: 'cut_off' })).status, 400, 'a picture complaint needs a picture');
+    assert.equal((await call({ picture: 'A_P01.webp', kind: 'wrong_topic' })).status, 400, 'a topic report needs the problem');
+    assert.equal((await call({ problem: P, kind: 'wrong_topic', topics: 'Geometry' })).status, 400, 'topics come as a list');
+    assert.equal((await call({ problem: P, kind: 'wrong_topic', topics: ['<script>'] })).status, 400, 'topics are codes');
+    assert.equal((await call({ problem: P, kind: 'wrong_topic', topics: Array(9).fill('Geometry') })).status, 400, 'at most 8 topics');
+    const off = await call({ problem: P, kind: 'wrong_topic', topics: ['Geometry', 'Algebra/equations'] });
+    assert.equal(off.status, 503, 'a well-formed topic report reaches the database step'); assert.match(off.body.error, /not switched on/);
+    assert.equal((await call({ problem: P, kind: 'other' })).status, 503, 'a problem without a picture can be reported');
+    assert.equal((await call({ problem: "BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Cox'sBazar_Question.pdf#Junior#P1", kind: 'wrong_topic' })).status, 503, 'paper names with an apostrophe');
+  } finally { Object.assign(process.env, saved); }
+});
