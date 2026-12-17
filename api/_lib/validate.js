@@ -51,6 +51,23 @@ export function int(value, field, { min = -1e9, max = 1e9, fallback = 0 } = {}) 
   return n;
 }
 
+/** The review tool's results for visitors' reports (build/review/visitor_reports_status.json, made by
+ *  apply_reviews.py): { items: [{ id, status }] }, status fixed or not_a_fault, at most 1000. Returns {status: [ids]}. */
+export function reportStatuses(d = {}) {
+  const items = d && Array.isArray(d.items) ? d.items : null;
+  if (!items || !items.length) throw new HttpError(400, 'No results in the file: it should be visitor_reports_status.json from the review tool.');
+  if (items.length > 1000) throw new HttpError(400, 'At most 1000 results at a time.');
+  const out = { fixed: [], not_a_fault: [] }, seen = new Set();
+  for (const it of items) {
+    if (!it || !['fixed', 'not_a_fault'].includes(it.status)) throw new HttpError(400, 'A result has an unknown status.');
+    const id = int(it.id, 'id', { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: null });
+    if (id === null) throw new HttpError(400, 'id: required.');
+    if (seen.has(id)) throw new HttpError(400, `Report ${id} is in the file twice.`);
+    seen.add(id); out[it.status].push(id);
+  }
+  return out;
+}
+
 export function bool(value) { return value === true || value === 'true' || value === 1; }
 
 export function isoTime(value, field, { required = false } = {}) {
