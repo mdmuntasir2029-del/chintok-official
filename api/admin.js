@@ -343,6 +343,27 @@ const routes = {
     if (error) throw dbError(error);
     send(res, 200, { rows: data });
   },
+  // for the review tool (build/review_tool.py, queue "Visitor reports"): every open report, without the address hash
+  'GET reports/export': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data, error } = await s.db.from('picture_reports').select('id, picture, problem, kind, note, topics, created_at').eq('status', 'new').order('id', { ascending: true }).limit(2000);
+    if (error) throw dbError(error);
+    send(res, 200, { exported: new Date().toISOString(), rows: data });
+  },
+  // the review tool's results (build/review/visitor_reports_status.json): only reports still New are changed
+  'POST reports/status-bulk': async (req, res) => {
+    const s = await requireSession(req, res);
+    const by = V.reportStatuses(await readBody(req));
+    const done = {};
+    for (const st of ['fixed', 'not_a_fault']) {
+      done[st] = 0;
+      if (!by[st].length) continue;
+      const { data, error } = await s.db.from('picture_reports').update({ status: st }).in('id', by[st]).eq('status', 'new').select('id');
+      if (error) throw dbError(error);
+      done[st] = data.length;
+    }
+    send(res, 200, { done });
+  },
   'POST reports/status': async (req, res) => {
     const s = await requireSession(req, res);
     const b = await readBody(req);

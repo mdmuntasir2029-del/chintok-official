@@ -32,3 +32,6 @@ build/review/loose.json
 build/review/loose_fails.json
 build/review/loose_numcol/
 dry_new/
+# visitor reports downloaded from the admin panel (visitors' own words) and the statuses made for it
+build/review/visitor_reports.json
+build/review/visitor_reports_status.json

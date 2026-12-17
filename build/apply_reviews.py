@@ -21,6 +21,10 @@
                                  show", "file prints the answers" or "forum transcription" only with --loose-risky
                                  (each of those breaks a hard rule, so the owner confirms them separately)
   best-effort cut Rejected    -> nothing changes: the decision is kept, and the problem stays off the site
+  visitor report decided      -> (review/visitor_decisions.csv, see visitor_reports.py) "take the picture down": as a
+                                 site picture marked Wrong; "change the tags": already in review/visitor_tag_corrections.csv,
+                                 applied to the archive by hand; "not a fault": nothing. With --yes, each decided report's
+                                 new status goes to review/visitor_reports_status.json, to upload in the admin panel
   tag check packets           -> only listed: how many are tagged blind or decided. The decisions are written to
                                  tag_checks/<b>/tag_corrections_<b>.csv by the tool, and applied to the archive by hand
 
@@ -85,6 +89,16 @@ for (mode, pid), d in sorted(dec.items()):
     elif d['decision'] == 'accept': accept.append((pid, d, mode))
     elif d['decision'] == 'reject': reject.append((pid, d, mode))
 
+# visitor reports: a take-down is a site picture marked wrong (unless a reviewer already marked it so)
+import visitor_reports as VR
+v_downs, v_status = VR.for_apply(crops)
+_wrong_ids = {p for p, _ in wrong}
+for pid, d in v_downs:
+    if pid in _wrong_ids: continue
+    wrong.append((pid, dict(d, kind=d['kind'] or 'other', note=('visitor report #' + d['report_id'] + (', ' + d['note'] if d['note'] else '')))))
+    _wrong_ids.add(pid)
+if v_status:
+    print(f'visitor reports: {len(v_status)} decided ({len(v_downs)} pictures to take down; tag changes in {VR.CORR})')
 print(f'site pictures: {ok} OK, {len(wrong)} wrong; queues: {len(accept)} accepted, {len(reject)} rejected, '
       f'{len(held)} accepted but held for the owner (review/hold.txt); {stale} decisions on older cuts skipped')
 if loose_wait or loose_rej:
@@ -153,4 +167,7 @@ json.dump(crops, open(crops_p, 'w'), indent=0, sort_keys=True)
 json.dump(cands, open(cand_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
 for p, obj in ((scan_p, scans), (recut_p, recuts), (REJ_P, rej_rec), (loose_p, loose)):
     if os.path.exists(p) or obj: json.dump(obj, open(p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
+if v_status:
+    VR.write_status(v_status)
+    print(f'visitor reports: statuses written to {VR.STATUS}: upload it in the admin panel (Visitor reports, "Upload review results")')
 print('applied. Now rebuild: build_data.py --with-papers, verify_papers.py, check_site.py, make_single_file.py')

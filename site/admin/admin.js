@@ -478,7 +478,9 @@
   }
   var RSTATUS = { 'new': 'New', fixed: 'Fixed', not_a_fault: 'Not a fault' };
   function viewReports() {
-    view.innerHTML = '<h1>Visitor reports</h1><p class="lede">Visitors\' reports that a problem\'s picture or topic tags are wrong. A faulty picture: add its id to build/crops_rejected.txt (or recut it) on the next run. Wrong topics: check the problem, and correct its tags through a tag corrections file, as in the tag check. Then mark the report Fixed.</p>' +
+    view.innerHTML = '<h1>Visitor reports</h1><p class="lede">Visitors\' reports that a problem\'s picture or topic tags are wrong. Decide them in the review tool, as below: it takes faulty pictures down and writes tag corrections. A report dealt with some other way can be marked here by hand.</p>' +
+      '<div class="panel" style="margin-bottom:12px"><h2>With the review tool</h2><p class="muted small">Download the open reports and save the file as build/review/visitor_reports.json; decide them in review_tool.py (queue Visitor reports) and run apply_reviews.py --yes. Then upload build/review/visitor_reports_status.json here: the reports decided there are marked Fixed or Not a fault.</p>' +
+      '<div class="actions"><button class="btn ghost sm" type="button" id="rexport">Download for the review tool</button><button class="btn ghost sm" type="button" id="rimportb">Upload review results</button><input type="file" id="rimport" accept=".json,application/json" hidden></div></div>' +
       '<div class="actions" id="rtabs" style="margin-bottom:12px">' + Object.keys(RSTATUS).map(function (k) { return '<button class="btn ghost sm" type="button" data-st="' + k + '">' + RSTATUS[k] + '</button>'; }).join('') + '</div>' +
       '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Problem</th><th>What is wrong</th><th>Mark as</th></tr></thead><tbody id="rrows"></tbody></table>' +
       '<p class="muted small" id="rnone" hidden>No reports here.</p><div class="actions" style="margin-top:14px"><button class="btn ghost sm" type="button" id="rmore">Show older</button></div></div>';
@@ -504,6 +506,26 @@
       var b = e.target.closest('button[data-to]'); if (!b) return;
       busy(b, true);
       api('POST', 'reports/status', { id: Number(b.dataset.id), status: b.dataset.to }).then(function () { b.closest('tr').remove(); toast('Marked ' + RSTATUS[b.dataset.to].toLowerCase() + '.'); $('#rnone').hidden = !!$('#rrows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
+    });
+    $('#rexport').addEventListener('click', function () {
+      var b = this; busy(b, true);
+      api('GET', 'reports/export').then(function (r) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }));
+        a.download = 'visitor_reports.json'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        busy(b, false); toast(r.rows.length + ' open report' + (r.rows.length === 1 ? '' : 's') + ' downloaded.');
+      }).catch(function (er) { busy(b, false); fail(er); });
+    });
+    $('#rimportb').addEventListener('click', function () { $('#rimport').click(); });
+    $('#rimport').addEventListener('change', function () {
+      var f = this.files[0], inp = this; if (!f) return;
+      f.text().then(function (t) {
+        var d; try { d = JSON.parse(t); } catch (e) { throw new Error('That file is not the review tool\'s results (visitor_reports_status.json).'); }
+        return api('POST', 'reports/status-bulk', { items: d && d.items });
+      }).then(function (r) {
+        inp.value = ''; toast(r.done.fixed + ' marked fixed, ' + r.done.not_a_fault + ' marked not a fault.'); load(true);
+      }).catch(function (er) { inp.value = ''; fail(er); });
     });
     $('#rmore').addEventListener('click', function () { load(false); }); load(true);
   }

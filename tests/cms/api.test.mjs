@@ -133,3 +133,15 @@ test('topic reports: named by problem, picture complaints need a picture, topics
     assert.equal((await call({ problem: "BdMO/Papers/2014/_RoundUnlabelledAtSource/Junior/2014_Junior_Cox'sBazar_Question.pdf#Junior#P1", kind: 'wrong_topic' })).status, 503, 'paper names with an apostrophe');
   } finally { Object.assign(process.env, saved); }
 });
+
+test('review tool results: fixed or not a fault only, ids checked, no repeats, at most 1000', () => {
+  assert.deepEqual(V.reportStatuses({ items: [{ id: 3, status: 'fixed' }, { id: 1, status: 'not_a_fault' }, { id: 7, status: 'fixed' }] }), { fixed: [3, 7], not_a_fault: [1] });
+  throws400(() => V.reportStatuses({}), /visitor_reports_status/);
+  throws400(() => V.reportStatuses({ items: [] }), /No results/);
+  throws400(() => V.reportStatuses({ items: [{ id: 1, status: 'new' }] }), /unknown status/);
+  throws400(() => V.reportStatuses({ items: [{ id: 0, status: 'fixed' }] }), /id/);
+  throws400(() => V.reportStatuses({ items: [{ id: 'x', status: 'fixed' }] }), /id/);
+  throws400(() => V.reportStatuses({ items: [{ status: 'fixed' }] }), /required/);
+  throws400(() => V.reportStatuses({ items: [{ id: 2, status: 'fixed' }, { id: 2, status: 'not_a_fault' }] }), /twice/);
+  throws400(() => V.reportStatuses({ items: Array.from({ length: 1001 }, (_, i) => ({ id: i + 1, status: 'fixed' })) }), /1000/);
+});

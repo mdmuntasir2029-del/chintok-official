@@ -21,6 +21,9 @@ Two queues:
   tag-<b>     tag check packet <b> (tag_check.py packet <b>), tagged blind: only a code, the olympiad and the picture
               are shown, never the paper or the present tags. Answers go to tag_checks/<b>/answers.csv; when the
               last one is saved, the compare runs (tag_check.compare)
+  visitor     visitors' reports from the site (build/review/visitor_reports.json, downloaded from the admin panel):
+              take the picture down, change the topic tags, or not a fault. Saved to build/review/visitor_decisions.csv;
+              see visitor_reports.py (the part that moves into the admin panel when the tool is merged into it)
   tagrev-<b>  the packet's disagreements with the archive's tags: keep the archive's, use the picture's, or something
               else. Written to tag_checks/<b>/tag_corrections_<b>.csv, which is applied to the archive by hand
 
@@ -38,6 +41,8 @@ from urllib.parse import urlparse, parse_qs, unquote
 sys.dont_write_bytecode = True
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import visitor_reports as VR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = 'D:/Olympiad'
@@ -184,6 +189,8 @@ def tc_queues():
         else: out['tagrev-' + b] = sum(1 for i in rv if not i['done'])
     return out
 
+def site_crops(): return json.load(open(os.path.join(HERE, 'crops.json')))
+
 lock = threading.Lock()
 docs = {}
 def page_png(pdf, p, boxes):
@@ -225,6 +232,7 @@ class H(BaseHTTPRequestHandler):
             for mode in DECIDE:
                 out[mode] = sum(1 for it in items(mode) if (mode, it['id']) not in dec or dec[(mode, it['id'])]['sig'] != it['sig'])
             out.update(tc_queues())
+            out['visitor'] = VR.todo(site_crops())
             return self.send(200, json.dumps(out))
         if path == '/api/tag/items':
             b = q.get('b', [''])[0]
@@ -248,6 +256,18 @@ class H(BaseHTTPRequestHandler):
             v = load('rejected').get(k)
             if not v or not v.get('pdf') or not v.get('p'): return self.send(404, '{}')
             png = page_png(norm_pdf(v['pdf']), int(v['p']), [v['box']] if v.get('box') else [])
+            return self.send(200, png, 'image/png') if png else self.send(404, '{}')
+        if path == '/api/visitor/items':
+            tax, _ = tc_tax()
+            return self.send(200, json.dumps({'items': VR.items(site_crops()), 'tax': tax, 'have_file': os.path.exists(VR.SRC)}, ensure_ascii=False))
+        m = re.fullmatch(r'/vpage/(\d{1,18})/([12])\.png', path)        # a visitor report's problem on its page
+        if m:
+            it = next((i for i in VR.items(site_crops()) if i['rid'] == m.group(1)), None)
+            second = m.group(2) == '2'
+            p = it and (it['p2'] if second else it['p'])
+            if not p or not it['paper']: return self.send(404, '{}')
+            b = it['box2'] if second else it['box']
+            png = page_png(norm_pdf(it['paper']), int(p), [b] if b else [])
             return self.send(200, png, 'image/png') if png else self.send(404, '{}')
         if path == '/api/items':
             mode = q.get('mode', ['pictures'])[0]
@@ -323,13 +343,17 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path not in ('/api/decide', '/api/tag/save', '/api/tag/decide'): return self.send(404, '{}')
+        if path not in ('/api/decide', '/api/tag/save', '/api/tag/decide', '/api/visitor/decide'): return self.send(404, '{}')
         if self.headers.get('Origin') not in (None, f'http://127.0.0.1:{PORT}', f'http://localhost:{PORT}'): return self.send(403, '{}')
         n = int(self.headers.get('Content-Length') or 0)
         if n > 4000: return self.send(413, '{}')
         try: b = json.loads(self.rfile.read(n))
         except ValueError: return self.send(400, '{}')
         name = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('reviewer', '')))[:30]
+        if path == '/api/visitor/decide':
+            if not name: return self.send(400, json.dumps({'error': 'type your name in "Reviewer" first'}))
+            with lock: code, ans = VR.decide(b, name, site_crops(), tc_tax()[1])
+            return self.send(code, json.dumps(ans))
         if path != '/api/decide': return self.tag_post(path, b, name)
         if not name or b.get('mode') not in DECIDE or b.get('decision') not in ('ok', 'wrong', 'accept', 'reject'):
             return self.send(400, json.dumps({'error': 'reviewer, mode and decision are needed'}))
@@ -387,7 +411,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="rejected">Rejected (to look at only)</option></select></label>
+ <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="visitor">Visitor reports</option><option value="rejected">Rejected (to look at only)</option></select></label>
  <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option><option value="group">By group</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
@@ -398,10 +422,11 @@ const $=s=>document.querySelector(s);let ALL=[],LIST=[],i=0,KINDS=[];
 const st=JSON.parse(localStorage.getItem('rv')||'{}');
 for(const k of ['who','mode','show','order']) if(st[k]) $('#'+k).value=st[k];
 function save(){const o={};for(const k of ['who','mode','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
-const isTag=()=>$('#mode').value.startsWith('tag');
+const isTag=()=>$('#mode').value.startsWith('tag'),isVis=()=>$('#mode').value==='visitor';
 async function load(){
-  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()?'none':'';
+  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()||isVis()?'none':'';
   if(isTag()) return tagLoad();
+  if(isVis()) return visLoad();
   const r=await fetch('/api/items?mode='+$('#mode').value);const j=await r.json();ALL=j.items;KINDS=j.kinds;
   build(true);
 }
@@ -550,6 +575,63 @@ async function revDecide(decision){const who=whoOk();if(!who) return;const it=TL
   it.done=true;it.dec={decision,primary:decision==='other'?pickM():decision==='new'?it.new_p:it.old_p,secondary:decision==='other'?pickS():decision==='new'?it.new_s:it.old_s,note:$('#note').value,by:who};
   tgo(1);
 }
+// ---- visitor reports (visitor_reports.py): take the picture down, change the topic tags, or not a fault
+let VL=[],vi=0;
+async function visLoad(){
+  const j=await (await fetch('/api/visitor/items')).json();VL=j.items;TAX=j.tax;vi=VL.findIndex(x=>!x.dec);if(vi<0) vi=VL.length;
+  if(!j.have_file){$('#main').innerHTML='<div class="empty">No reports downloaded yet. In the admin panel, open Visitor reports and use “Download for the review tool”; save the file as build/review/visitor_reports.json and reload.</div>';$('#count').textContent='';return}
+  visShow();
+}
+const VDEC={take_down:'take the picture down',change:'change the topic tags',not_a_fault:'not a fault'};
+function visShow(){
+  const d=VL.filter(x=>x.dec).length;$('#bar i').style.width=(VL.length?100*d/VL.length:0)+'%';$('#count').textContent=`${d} of ${VL.length} decided · ${VL.length-d} to do`;
+  const it=VL[vi];
+  if(!it){$('#main').innerHTML=`<div class="empty">${VL.length?'All decided. <kbd>K</kbd> goes back. Then run apply_reviews.py, and upload build/review/visitor_reports_status.json in the admin panel (Visitor reports, “Upload review results”).':'No open reports in the downloaded file.'}</div>`;return}
+  SEL={};const dd=it.dec;
+  (dd&&dd.decision==='change'?[dd.primary,dd.secondary]:[it.primary,it.secondary]).forEach((ts,n)=>ts.forEach(t=>SEL[t]=n?'s':'m'));
+  const topic=it.kind==='wrong_topic',picKind=!topic&&it.kind!=='other';
+  $('#main').innerHTML=`<div class="card"><h1>Report ${esc(it.rid)}: ${esc(it.label)}</h1>
+   <p class="meta">${it.pid?esc(it.pid)+' · '+esc(it.paper)+(it.p?' · page '+it.p+(it.p2?' and '+it.p2:''):' · page not known'):'<b>Not found in the archive</b>: '+esc(it.problem||it.picture)} · sent ${esc(it.created_at.replace('T',' '))} · ${vi+1} of ${VL.length}</p>
+   ${it.pic?`<img id="crop" src="/crop/pictures/${it.pic}" alt="the picture on the site">`:`<div class="why">${it.picture?'This picture is no longer on the site (taken down or recut since).':'This problem has no picture on the site.'}</div>`}
+   ${it.stale_picture?'<div class="why">The picture was recut after this report was sent: check that the fault is still there.</div>':''}
+   <div class="why">The visitor says: <b>${esc(it.label)}</b>${it.note?'<br>“'+esc(it.note)+'”':''}${it.topics.length?'<br>Topics they suggest: <b>'+fmt(it.topics)+'</b>':''}</div>
+   ${it.pid?`<table class="tt"><tr><th></th><th>Main</th><th>Supporting</th></tr><tr><td>Tags now</td><td>${fmt(it.primary)}</td><td>${fmt(it.secondary)}</td></tr></table>`:''}
+   <div class="rule">${picKind?'Take it down if any answer is visible, or any part of another problem, or any of this problem is missing, or it cannot be read.':topic?'Change the tags only if the problem, read on its page, is about something else.':'Read the note: take the picture down, change the tags, or mark it not a fault.'}</div>
+   <input id="note" maxlength="300" style="width:100%" placeholder="note (optional)" value="${esc(dd?dd.note:'')}">
+   <div class="acts">${it.can_take_down?'<button class="bad" id="vdown">Take the picture down <kbd>1</kbd></button>':''}${it.pid?'<button id="vchg">Change the tags <kbd>2</kbd></button>':''}<button class="ok" id="vok">Not a fault <kbd>3</kbd></button><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Skip <kbd>L</kbd></button></div>
+   <div id="obox" style="display:none"><div class="state" id="sel"></div><div class="acts"><button class="ok" id="bosave">Save these tags <kbd>Enter</kbd></button></div></div>
+   <div class="state ${dd?'ok':''}">${dd?`Decided: <b>${VDEC[dd.decision]}</b>${dd.decision==='change'?' ('+fmt(dd.primary)+(dd.secondary.length?'; supporting '+fmt(dd.secondary):'')+')':''} by ${esc(dd.by)}`:''}</div>
+   <div class="keys"><kbd>1</kbd> take down · <kbd>2</kbd> change the tags, then pick them and <kbd>Enter</kbd> · <kbd>3</kbd> not a fault · <kbd>K</kbd> back · <kbd>L</kbd> skip · <kbd>Z</kbd> zoom page</div></div>
+   <div class="card" id="pages">${it.p?`<img id="pg1" src="/vpage/${it.rid}/1.png" alt="page ${it.p}">${it.p2?`<img src="/vpage/${it.rid}/2.png" alt="page ${it.p2}">`:''}`:'<div class="empty">No page recorded.</div>'}</div>
+   ${it.pid?`<div class="card" id="pick" style="display:none">${picker(it.olympiad)}</div>`:''}`;
+  if($('#pg1')) $('#pg1').onload=()=>{if(it.box){const im=$('#pg1'),s=im.clientWidth/im.naturalWidth*1.6;$('#pages').scrollTop=Math.max(0,it.box[1]*s-80)}};
+  if($('#vdown')) $('#vdown').onclick=()=>visDecide('take_down');
+  if($('#vchg')) $('#vchg').onclick=visOther;
+  $('#vok').onclick=()=>visDecide('not_a_fault');$('#bosave').onclick=()=>visDecide('change');
+  $('#bback').onclick=()=>vgo(-1);$('#bskip').onclick=()=>{vi=Math.min(VL.length,vi+1);visShow()};
+  if($('#pick')) wirePicker();
+}
+function visOther(){if(!$('#pick')) return;$('#obox').style.display='';$('#pick').style.display='';$('#pages').style.display='none';$('#tf').focus()}
+function vgo(d){if(d>0){let j=vi+1;while(j<VL.length&&VL[j].dec) j++;vi=Math.min(VL.length,j)}else vi=Math.max(0,vi-1);visShow()}
+async function visDecide(decision){const who=whoOk();if(!who) return;const it=VL[vi];if(!it) return;
+  if(decision==='change'&&!pickM().length){alert('Pick at least one main tag.');return}
+  const j=await tpost('/api/visitor/decide',{reviewer:who,report_id:it.rid,decision,primary:pickM(),secondary:pickS(),note:$('#note').value});if(!j) return;
+  it.dec={decision,primary:decision==='change'?pickM():[],secondary:decision==='change'?pickS():[],note:$('#note').value,by:who};
+  vgo(1);
+}
+function visKey(e){
+  const k=e.key.toLowerCase();
+  if(e.target.tagName==='INPUT'){
+    if(e.key==='Escape') e.target.blur();
+    else if(e.key==='Enter'){e.preventDefault();e.target.blur();if(e.target.id!=='tf'&&$('#obox')&&$('#obox').style.display!=='none') visDecide('change')}
+    return}
+  if(e.target.tagName==='SELECT') return;
+  if(k==='k') vgo(-1); else if(k==='l'){vi=Math.min(VL.length,vi+1);visShow()}
+  else if(k==='z'&&$('#pages')) $('#pages').classList.toggle('zoom');
+  else if(!VL[vi]) return;
+  else if(k==='1'&&$('#vdown')) visDecide('take_down'); else if(k==='2') visOther(); else if(k==='3') visDecide('not_a_fault');
+  else if(k==='enter'&&$('#obox').style.display!=='none'){e.preventDefault();visDecide('change')}
+}
 function tagKey(e){
   const k=e.key.toLowerCase();
   if(e.target.tagName==='INPUT'){
@@ -566,6 +648,7 @@ function tagKey(e){
 document.addEventListener('keydown',e=>{
   if(e.target.id==='who') return;
   if(isTag()) return tagKey(e);
+  if(isVis()) return visKey(e);
   const typing=e.target.id==='note';const k=e.key.toLowerCase();
   if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value!=='pictures'?'reject':'wrong',KINDS[+k-1]);return}
   if(typing){if(e.key==='Escape') $('#kinds').classList.remove('on');return}
