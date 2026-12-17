@@ -149,8 +149,9 @@ function placeThumb(el, animate) {
   const on = el.querySelector('[aria-pressed="true"]'), th = el.querySelector('.thumb');
   if (!on || !th) return;
   if (!animate) th.style.transition = 'none';
-  th.style.width = on.offsetWidth + 'px';
-  th.style.transform = 'translateX(' + (on.offsetLeft - 3) + 'px)';
+  // fractional sizes, so the thumb meets the far border exactly (a whole-pixel width left a dark sliver there)
+  th.style.width = on.getBoundingClientRect().width + 'px';
+  th.style.transform = 'translateX(' + on.offsetLeft + 'px)';
   if (!animate) { th.offsetWidth; th.style.transition = ''; }
 }
 function bindSeg(el, onPick) {
