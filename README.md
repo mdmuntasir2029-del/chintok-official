@@ -159,7 +159,7 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 
 **Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about, FAQ, settings and help.
 
-**Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic charts, and the theme button; on phones it is one row ("Problems", "Charts", the name left to the logo's label). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
+**Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic frequency, and the theme button; on phones it is one row ("Problems", "Frequency", the name left to the logo's label). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
 
 **Search:** a word of one or two letters matches whole words only ("Category C" finds the Category C papers, not every paper with a "c" in it). When a paper search finds three papers or fewer, the list offers the same words as a problem search: the topics, subtopics, category, round and years in it become the Problems view's filters, and the rest searches paper names ("geometry": no paper, 2,326 problems).
 
@@ -475,7 +475,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 8. A small settings change, such as the title, is live within about 5 seconds.
 
 **Change on the site:**
-9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems by topic and Topic charts links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
+9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems by topic and Topic frequency links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
 10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
 11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
 12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (3 of 12 functions used).

@@ -640,7 +640,7 @@ p, li { text-wrap: pretty; }
     <nav class="navlinks" aria-label="Main">
       <a href="#papers" data-nav="papers">Papers</a>
       <a href="#problems" data-nav="problems">Problems<span class="long"> by topic</span></a>
-      <a href="#topics" data-nav="topics"><span class="long">Topic charts</span><span class="short">Charts</span></a>
+      <a href="#topics" data-nav="topics"><span class="long">Topic frequency</span><span class="short">Frequency</span></a>
     </nav>
     <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
       <svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
@@ -650,7 +650,7 @@ p, li { text-wrap: pretty; }
 </header>
 
 <main id="main" tabindex="-1">
-<noscript><div class="wrap viewhead"><h1 class="title">This archive needs JavaScript.</h1><p class="lede">Turn JavaScript on in your browser to browse the papers and topic charts.</p></div></noscript>
+<noscript><div class="wrap viewhead"><h1 class="title">This archive needs JavaScript.</h1><p class="lede">Turn JavaScript on in your browser to browse the papers and topic frequencies.</p></div></noscript>
 
 <!-- ================================================================ HOME -->
 <section class="view" id="v-home" aria-labelledby="h-home">
@@ -1177,7 +1177,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic charts', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
@@ -1923,7 +1923,7 @@ function probCard(r) {
       ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
 }
 
-/* ============================================================ TOPIC CHARTS */
+/* ============================================================ TOPIC FREQUENCY */
 const TS = { o: 'BdMO', rg: '', per: '', sel: 'Secondary' };
 function applyTopicTokens(tokens) {
   for (const t of tokens) {
