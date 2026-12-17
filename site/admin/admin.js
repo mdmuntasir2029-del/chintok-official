@@ -12,7 +12,7 @@
   var ME = null;           // { profile, aal, idle_minutes }
   var dirty = false;       // unsaved changes on the current form
 
-  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic charts'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ']];
+  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ']];
   var GROUPS = [['header', 'Header'], ['footer_primary', 'Footer, primary'], ['footer_legal', 'Footer, legal']];
   var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };
 

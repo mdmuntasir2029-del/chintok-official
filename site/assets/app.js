@@ -201,7 +201,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic charts', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
@@ -947,7 +947,7 @@ function probCard(r) {
       ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
 }
 
-/* ============================================================ TOPIC CHARTS */
+/* ============================================================ TOPIC FREQUENCY */
 const TS = { o: 'BdMO', rg: '', per: '', sel: 'Secondary' };
 function applyTopicTokens(tokens) {
   for (const t of tokens) {
