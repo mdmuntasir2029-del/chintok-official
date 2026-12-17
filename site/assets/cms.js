@@ -3,8 +3,9 @@
    the admin-only notes (tag confidence, how a problem was read, archive ids) from /api/admin/staff/extras.
    Visitors never receive those notes: the public data file does not contain them and the API refuses
    anyone without a staff session.
-   Always settles within about 1.5 seconds. If the API is unreachable (or the page is opened from disk),
-   the page starts exactly as built. app.js waits for window.CMS_READY and then calls CMS.apply(). */
+   The page never waits for it: app.js draws the page as built at once. window.CMS_READY settles within
+   about 1.5 seconds with true when the admin panel sent something (then app.js calls CMS.apply() and
+   redraws the view), or false when there is nothing to apply (not connected, unreachable, opened from disk). */
 (function () {
   'use strict';
   var CMS = window.CMS = { settings: {}, menus: [], staff: null, preview: false, apply: apply };
@@ -23,11 +24,12 @@
   var staffHint = /(?:^|;\s*)om_staff=1/.test(document.cookie);
   var wantPreview = staffHint && /[?&]preview=1\b/.test(location.search);
 
-  window.CMS_READY = location.protocol === 'file:' ? Promise.resolve() : Promise.all([
+  window.CMS_READY = location.protocol === 'file:' ? Promise.resolve(false) : Promise.all([
     getJson('/api/content' + (wantPreview ? '?preview=1' : ''), 1500),
     staffHint ? getJson('/api/admin/staff/extras', 1500) : Promise.resolve(null),
   ]).then(function (res) {
     var c = res[0], s = res[1];
+    if (c && c.off) c = null;               // the admin panel is not connected to its database yet
     if (c) { CMS.settings = c.settings || {}; CMS.menus = c.menus || []; CMS.preview = !!c.preview; CMS.content = c; }
     if (s && s.profile) {
       var A = window.ARCHIVE;
@@ -35,6 +37,7 @@
       var same = A && s.rowsig && s.rowsig === A.rowsig && s.problems === A.problems.length;
       CMS.staff = { profile: s.profile, conf: same ? s.conf : {}, ids: same ? s.ids : [], stale: !same };
     }
+    return !!(c || CMS.staff);
   });
 
   function link(item, cls) {

@@ -9,6 +9,10 @@ import { requireSession } from './_lib/session.js';
 export default async function handler(req, res) {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'GET only.');
+    // no database connected yet: a plain, cached answer (not an error), so visitors' pages ask once in five minutes
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
+      return send(res, 200, { off: true }, { 'Cache-Control': 'public, max-age=300, s-maxage=300' });
+    }
     if (req.query.preview === '1') {
       const s = await requireSession(req, res);
       const { data, error } = await s.db.rpc('site_content', { p_preview: true });
