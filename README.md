@@ -157,7 +157,13 @@ Topic shares describe past papers, not future exams.
 
 A static site: plain HTML, CSS and JavaScript, no build tools. Visual style follows the apple-design skill. An admin panel (section 16) adds a small API next to it; the site works without it and falls back to the page as built.
 
-**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about.
+**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about, FAQ, settings and help.
+
+**Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic charts, and the theme button; on phones it is one row ("Problems", "Charts", the name left to the logo's label). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
+
+**Search:** a word of one or two letters matches whole words only ("Category C" finds the Category C papers, not every paper with a "c" in it). When a paper search finds three papers or fewer, the list offers the same words as a problem search: the topics, subtopics, category, round and years in it become the Problems view's filters, and the rest searches paper names ("geometry": no paper, 2,326 problems).
+
+**Years with no papers:** a year the archive lists as missing altogether (`missing.csv`: BdMO 2025, no paper found in the official sources) is striped in the home page's year grid, with a line in its key, instead of plain grey.
 
 **Look:** the site is drawn as a white ruled exercise book (khata) and opens in the light theme for everyone, whatever the device's dark-mode setting. The moon/sun button at the right of the navigation bar switches to dark and remembers the choice in the browser (`localStorage`, key `theme-v2`); a small script in the page head applies it before the page draws.
 
@@ -469,7 +475,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 8. A small settings change, such as the title, is live within about 5 seconds.
 
 **Change on the site:**
-9. **Header menu:** a header menu set in the admin panel replaces the header's About and FAQ links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The page menu in the margin square is not affected.
+9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems by topic and Topic charts links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
 10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
 11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
 12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (3 of 12 functions used).
@@ -497,7 +503,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 | `api/_lib/` | Cookies and CSRF checks, Supabase clients, sessions, validation. |
 | `api/_data/staff_extras.json` | Written by `build_data.py`: tag confidence and archive ids per problem. Served only to signed-in staff. |
 | `middleware.js` | For search engines and link-preview bots only: writes the admin-set title, description, share image and favicon into `/`. People's requests pass straight through. |
-| `site/assets/cms.js` | Public side: applies published menus, settings and custom scripts, and shows admin-only notes to signed-in staff. Settles within about 1.5 s; the page starts as built if the API is down. |
+| `site/assets/cms.js` | Public side: applies published menus, settings and custom scripts, and shows admin-only notes to signed-in staff. The page never waits for it: it is drawn as built at once, and what the API sends (within about 1.5 s) is applied after. While no database is connected, `/api/content` answers `{ off: true }`, cached for 5 minutes, not an error. |
 | `supabase/migrations/` | The database: roles, row-level security, guard triggers, revisions, audit log. |
 | `tests/cms/` | `npm test`: permission tests against real Postgres (PGlite) plus API checks. `node tests/cms/mock-server.mjs` previews the site and admin with a pretend API. |
 

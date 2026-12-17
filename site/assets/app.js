@@ -259,6 +259,9 @@ function renderHome() {
   const cell = {}, papersIn = {};
   for (const r of TAGGED) { if (!r.y) continue; const k = r.o + '|' + r.cat + '|' + r.y; cell[k] = (cell[k] || 0) + 1; (papersIn[k] = papersIn[k] || new Set()).add(r.pi); }
   const bin = n => n >= 180 ? 5 : n >= 120 ? 4 : n >= 60 ? 3 : n >= 25 ? 2 : 1;
+  // a year the archive records as missing altogether (no paper of any round or category found): marked, not plain grey
+  const gone = new Set();
+  for (const o of OLYS) for (const g of A.gaps[o] || []) if (g.s === 'missing' && g.c === 'all categories' && g.r === 'all rounds' && /^\d{4}$/.test(g.y)) gone.add(o + '|' + g.y);
   const m = $('#matrix');
   m.style.gridTemplateColumns = 'minmax(118px, auto) repeat(' + years.length + ', minmax(20px, 1fr))';
   let html = '<div class="corner" aria-hidden="true">Year</div>' + years.map(y => '<div class="yr" aria-hidden="true" title="' + y + '">\'' + String(y).slice(2) + '</div>').join('');
@@ -268,6 +271,7 @@ function renderHome() {
       html += '<div class="rowlab">' + esc(catLabel(c)) + '</div>';
       years.forEach((y, yi) => {
         const k = o + '|' + c + '|' + y, n = cell[k] || 0, d = ' style="--c:' + yi + '"';
+        if (!n && gone.has(o + '|' + y)) { html += '<div class="cell gone" aria-hidden="true" title="No ' + o + ' papers found for ' + y + '"' + d + '></div>'; return; }
         if (!n) { html += '<div class="cell empty" aria-hidden="true"' + d + '></div>'; return; }
         const np = papersIn[k].size;
         const lab = o + ' ' + catLabel(c) + ', ' + y + ': ' + plural(n, 'tagged problem') + ' in ' + plural(np, 'paper');
@@ -323,7 +327,8 @@ function renderHome() {
   m.addEventListener('pointerleave', () => { hideTip(); if (!m.contains(document.activeElement)) say(null); });
   $('#qlegend').innerHTML = '<span>Tagged problems:</span>' +
     [['1 to 24', 1], ['25 to 59', 2], ['60 to 119', 3], ['120 to 179', 4], ['180 or more', 5]].map(([l, b]) => '<span><i style="background:var(--q' + b + ')"></i>' + l + '</span>').join('') +
-    '<span><i class="empty"></i>none in the archive</span>';
+    '<span><i class="empty"></i>none in the archive</span>' +
+    (gone.size ? '<span><i class="gone"></i>no papers found for the year (' + esc([...gone].map(k => k.replace('|', ' ')).join(', ')) + ')</span>' : '');
 
   // olympiad tiles, each with the main-topic split of the class 9 to 10 category
   $('#home-olys').innerHTML = OLYS.map(o => {
@@ -348,13 +353,77 @@ $('#home-search').addEventListener('submit', e => {
   const lq = q.toLowerCase();
   PS.q = q;
   if (/bdpho|physics/.test(lq)) PS.o = 'BdPhO'; else if (/bdmo|math/.test(lq)) PS.o = 'BdMO';
-  else if (!paperMatches({ ...PS, o: 'BdMO', y: '', r: '', c: '', region: '', kind: '' }).length &&
-           paperMatches({ ...PS, o: 'BdPhO', y: '', r: '', c: '', region: '', kind: '' }).length) PS.o = 'BdPhO';
+  else {
+    // each search starts afresh: BdMO, unless only BdPhO has papers for it, or only BdPhO has problems for it
+    const has = o => paperMatches({ ...PS, o, y: '', r: '', c: '', region: '', kind: '' }).length;
+    PS.o = !has('BdMO') && (has('BdPhO') || probQuery(q, 'BdMO').st.o === 'BdPhO') ? 'BdPhO' : 'BdMO';
+  }
   PS.y = PS.r = PS.c = PS.region = PS.kind = '';
   PS.keepQ = true;
   const target = '#papers-' + PS.o.toLowerCase();
   if (location.hash === target) route(); else location.hash = target;
 });
+
+/* ------------------------------------------------------------ free text -> the Problems view's filters
+   "geometry", "2019 circles", "category c mechanics", "junior number theory rajshahi": olympiad, years, category,
+   round, topics and subtopics are read from the words; what is left searches the papers' names. */
+const SEARCH_STOP = new Set(['and', 'the', 'of', 'in', 'on', 'for', 'about', 'with', 'problem', 'problems', 'paper', 'papers', 'question', 'questions', 'olympiad']);
+const stem = w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+const SEARCH_PHRASES = (() => {
+  const L = [];
+  const add = (text, fn) => { const ws = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem); if (ws.length) L.push([ws, fn]); };
+  ['bdpho', 'physics'].forEach(t => add(t, st => { st.o = 'BdPhO'; }));
+  ['bdmo', 'math', 'maths', 'mathematics'].forEach(t => add(t, st => { st.o = 'BdMO'; }));
+  for (const o of OLYS) for (const c of A.cats[o]) {
+    const set = st => { st.c = c; st.o = o; };
+    add(catLabel(c), set); add(catSlug(c), set);
+    if (c.length === 1) add('cat ' + c, set);
+  }
+  for (const r of A.rounds) add(r, st => { st.rg = r; });
+  for (const t in TOPIC) { const set = st => { if (!st.tops.includes(t)) st.tops.push(t); st.o = TOPIC[t].o; }; add(TOPIC[t].label, set); add(t, set); }
+  for (const k in SUB) { const set = st => { st.sub = k; st.o = TOPIC[SUB[k].top].o; }; add(SUB[k].label, set); add(SUB[k].s.replace(/_/g, ' '), set); }
+  return L.sort((a, b) => b[0].length - a[0].length);   // the longest phrase wins ("higher secondary" before "secondary")
+})();
+function probQuery(q, o) {
+  const st = { o, c: '', tops: [], sub: '', y0: '', y1: '', rg: '', q: '' };
+  const ws = q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const left = [], years = [];
+  let hit = false;
+  for (let i = 0; i < ws.length;) {
+    if (/^(19|20)\d\d$/.test(ws[i])) { years.push(ws[i]); i++; hit = true; continue; }
+    const m = SEARCH_PHRASES.find(([p]) => p.every((w, j) => stem(ws[i + j] || '') === w));
+    if (m) { m[1](st); i += m[0].length; hit = true; continue; }
+    if (!SEARCH_STOP.has(ws[i])) left.push(ws[i]);
+    i++;
+  }
+  if (years.length) { years.sort(); st.y0 = years[0]; st.y1 = years[years.length - 1]; }
+  if (st.sub) { st.tops = [SUB[st.sub].top]; }
+  st.tops = st.tops.filter(t => TOPIC[t].o === st.o);
+  if (st.sub && TOPIC[SUB[st.sub].top].o !== st.o) st.sub = '';
+  if (st.c && !A.cats[st.o].includes(st.c)) st.c = '';
+  st.q = left.join(' ');
+  return { st, hit };
+}
+const probCount = st => { const s = Object.assign({}, QS_CLEAR, st); return baseRows(s).filter(r => topicMatch(r, s)).length; };
+// the offer under a paper search that found little: the same words as a problem search
+let OFFER = null;
+function probOffer(q, o) {
+  let pq = probQuery(q, o), n = probCount(pq.st);
+  const other = OLYS.find(x => x !== o);
+  if (!n && !pq.hit) { const alt = probQuery(q, other); const na = probCount(alt.st); if (na) { pq = alt; n = na; } }
+  OFFER = n ? pq.st : null;
+  return '<p class="proboffer">' + (n ? 'Looking for problems? <a href="#problems" id="pl-probs">Search problems for "' + esc(q.trim()) + '"</a> (' + plural(n, 'problem') + ').'
+    : 'No tagged problems match "' + esc(q.trim()) + '" either.') + '</p>';
+}
+function bindProbOffer() {
+  const a = $('#pl-probs'); if (!a || !OFFER) return;
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    Object.assign(QS, QS_CLEAR, OFFER, { limit: 48 });
+    location.hash = 'problems';
+    setTimeout(syncProbHash, 0);
+  });
+}
 
 /* ============================================================ PAPERS */
 const PS = { o: 'BdMO', y: '', r: '', c: '', region: '', kind: '', q: '', limit: 150, keepQ: false };
@@ -373,7 +442,9 @@ function applyPaperTokens(tokens) {
   Object.assign(PS, st);
 }
 const searchText = p => (p.o + ' ' + (p.y || '') + ' ' + roundLabel(p.r) + ' ' + (p.det || '') + ' ' + catLabel(p.c) + ' ' + (p.ed ? ordinal(p.ed) : '') + ' ' + p.name).toLowerCase();
-P.forEach((p, i) => { p._s = searchText(p); p._i = i; });
+P.forEach((p, i) => { p._s = searchText(p); p._i = i; p._w = new Set(p._s.split(/[^a-z0-9]+/)); });
+// a word of one or two letters ("C" in "Category C") must match a whole word; a longer one may match part of one
+const wordHit = (w, p) => (w.length <= 2 ? p._w.has(w) : p._s.includes(w));
 function paperMatches(s) {
   const words = (s.q || '').toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'question', 'questions'].includes(w));
   return P.filter(p => p.o === s.o &&
@@ -381,7 +452,7 @@ function paperMatches(s) {
     (!s.r || p.r === s.r) && (!s.c || p.c === s.c) &&
     (!s.region || (p.regions || []).includes(s.region)) &&
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
-    words.every(w => p._s.includes(w)));
+    words.every(w => wordHit(w, p)));
 }
 function renderPaperFilters() {
   const mine = P.filter(p => p.o === PS.o);
@@ -426,9 +497,12 @@ function renderPaperList() {
   $('#paper-count').textContent = plural(list.length, 'paper');
   const tagged = list.reduce((s, p) => s + p.n, 0);
   $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
+  const offer = PS.q.trim() && list.length <= 3 ? probOffer(PS.q, PS.o) : '';
   if (!list.length) {
-    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters' + (PS.q ? ' and the search "' + esc(PS.q) + '"' : '') + '. Not every year held every round.</p><button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
+    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters' + (PS.q ? ' and the search "' + esc(PS.q) + '"' : '') + '. Not every year held every round.</p>' + offer +
+      '<button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
     $('#pl-reset').addEventListener('click', () => $('#pf-clear').click());
+    bindProbOffer();
     $('#paper-more').innerHTML = '';
     return;
   }
@@ -440,7 +514,7 @@ function renderPaperList() {
     groups[groups.length - 1].items.push(p);
   }
   const total = {}; list.forEach(p => { const g = p.y ? String(p.y) : (p.group === 'secondary-undated' ? 'nosort' : 'none'); total[g] = (total[g] || 0) + 1; });
-  $('#paper-list').innerHTML = groups.map(g => {
+  $('#paper-list').innerHTML = offer + groups.map(g => {
     const first = g.items[0];
     const head = g.k === 'nosort' ? 'Secondary-source files, not sorted by year' : g.k === 'none' ? 'Sample questions, edition not stated' : g.k;
     const sub = (first.ed && g.k !== 'none' ? ordinal(first.ed) + ' BdPhO, ' : '') + plural(total[g.k], 'paper');
@@ -449,6 +523,7 @@ function renderPaperList() {
   }).join('');
   $('#paper-more').innerHTML = list.length > PS.limit ? '<button type="button" class="btn ghost pressable" id="pl-more">Show ' + fmt(Math.min(150, list.length - PS.limit)) + ' more of ' + fmt(list.length - PS.limit) + '</button>' : '';
   const more = $('#pl-more'); if (more) more.addEventListener('click', () => { PS.limit += 150; renderPaperList(); });
+  bindProbOffer();
 }
 function paperRow(p) {
   const idx = p._i;
@@ -554,7 +629,7 @@ function baseRows(s, ignore) {
     (!s.y0 || (r.y && r.y >= +s.y0)) && (!s.y1 || (r.y && r.y <= +s.y1)) &&
     roundOk(r, s.rg) &&
     (!s.region || (r.p.regions || []).includes(s.region)) &&
-    (!s.q || qWords(s.q).every(w => r.p._s.includes(w))) &&
+    (!s.q || qWords(s.q).every(w => wordHit(w, r.p))) &&
     (!s.hideRep || !r.rep) &&
     (!s.pics || r.pic) &&
     (!s.status || (s.status === 'done') === DONE.has(r.key)));
@@ -620,7 +695,7 @@ function renderProbFilters() {
       '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y1) + '</select></div>' +
       '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), QS.rg) + '</select></div>' +
       (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), QS.region) + '</select></div>' : '') +
-      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
+      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-status">Done</label><select id="qf-status">' + options([['', 'All problems'], ['todo', 'Not done yet'], ['done', 'Done only']], QS.status) + '</select></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], QS.sort) + '</select></div>' +
     '</div>' +
@@ -1143,12 +1218,14 @@ if (msgForm) {
 }
 
 /* ============================================================ start */
-// cms.js fetches published menus and settings, and (for signed-in staff only) the admin-only notes.
-// It always settles quickly; if the admin API is unreachable the page starts exactly as built.
-(window.CMS_READY || Promise.resolve()).then(() => {
-  if (window.CMS && window.CMS.apply) window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
-}).catch(() => {}).then(() => {
-  renderHome();
+// The page is drawn at once, as built. cms.js fetches published menus and settings, and (for signed-in
+// staff only) the admin-only notes, in the background; when it brings anything, it is applied and the
+// view redrawn (the title template, the staff notes on problem cards).
+renderHome();
+route();
+(window.CMS_READY || Promise.resolve(false)).then(got => {
+  if (!got || !window.CMS || !window.CMS.apply) return;
+  window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
   route();
-});
+}).catch(() => {});
 }

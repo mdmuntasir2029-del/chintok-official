@@ -83,7 +83,9 @@ test('the admin and content functions load and answer without a database', async
   await admin(req, res); assert.equal(res.statusCode, 401, 'no session');
   const saved = { ...process.env }; delete process.env.SUPABASE_URL;
   [req, res] = fake('GET', {});
-  await content(req, res); assert.equal(res.statusCode, 503, 'not connected yet');
+  await content(req, res); assert.equal(res.statusCode, 200, 'not connected yet: a plain answer, not an error');
+  assert.deepEqual(JSON.parse(res.body), { off: true });
+  assert.match(res.headers['cache-control'], /s-maxage=300/);
   Object.assign(process.env, saved);
 });
 
