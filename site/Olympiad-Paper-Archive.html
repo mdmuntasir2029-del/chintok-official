@@ -212,7 +212,10 @@ p { margin: 0 0 14px; }
 .hero .lede { font-size: clamp(19px, 2.1vw, 23px); max-width: 34em; margin-top: 18px; }
 .search { display: flex; gap: 0; margin-top: 30px; max-width: 620px; }
 .search input { flex: 1 1 auto; min-width: 0; height: 54px; padding: 0 18px; font-size: 17px; border-radius: var(--radius) 0 0 var(--radius); border: 1.5px solid var(--navy); border-right: 0; background: var(--bg); }
-.search input:focus { outline: 2px solid var(--red); outline-offset: 2px; }
+/* one focus ring around the joined field and button, never round the field alone */
+.search input:focus, .search .btn:focus-visible { outline: none; }
+.search:focus-within { outline: 2px solid var(--red); outline-offset: 2px; border-radius: var(--radius); }
+.search .btn { border-left: 0; }
 .search .btn { height: 54px; padding: 0 26px; font-size: 17px; border-radius: 0 var(--radius) var(--radius) 0; }
 .facts { margin: 22px 0 0; max-width: 46em; font-size: 16px; line-height: 1.55; color: var(--ink2); }
 .facts b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -291,8 +294,8 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
 select:hover, .input:hover { border-color: var(--navy); }
 select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px; border-color: var(--navy); }
 
-.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: 0; }
-.seg .thumb { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; background: var(--navy); transition: transform 280ms cubic-bezier(0.25, 1, 0.3, 1); }
+.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--bg); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: 0; overflow: hidden; }
+.seg .thumb { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 0; background: var(--navy); transition: transform 280ms cubic-bezier(0.25, 1, 0.3, 1); }
 .seg button { position: relative; z-index: 1; border: 0; background: transparent; min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 600; color: var(--navy); cursor: pointer; white-space: nowrap; transition: color 200ms ease; }
 .seg button[aria-pressed="true"] { color: var(--navy-ink); }
 
@@ -1122,8 +1125,9 @@ function placeThumb(el, animate) {
   const on = el.querySelector('[aria-pressed="true"]'), th = el.querySelector('.thumb');
   if (!on || !th) return;
   if (!animate) th.style.transition = 'none';
-  th.style.width = on.offsetWidth + 'px';
-  th.style.transform = 'translateX(' + (on.offsetLeft - 3) + 'px)';
+  // fractional sizes, so the thumb meets the far border exactly (a whole-pixel width left a dark sliver there)
+  th.style.width = on.getBoundingClientRect().width + 'px';
+  th.style.transform = 'translateX(' + on.offsetLeft + 'px)';
   if (!animate) { th.offsetWidth; th.style.transition = ''; }
 }
 function bindSeg(el, onPick) {
