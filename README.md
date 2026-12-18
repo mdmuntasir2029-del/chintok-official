@@ -159,7 +159,7 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 
 **Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about, FAQ, settings and help.
 
-**Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic frequency, and the theme button; on phones it is one row ("Problems", "Frequency", the name left to the logo's label). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
+**Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic frequency, and the theme button; on phones it is one row ("Problems", "Frequency", the name left to the logo's label), and since 2026-12-18 it slides away while scrolling down and comes back on any scroll up (never near the top, while the menu is open or while focus is in it; the Problems count bar moves up with it). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
 
 **Search:** a word of one or two letters matches whole words only ("Category C" finds the Category C papers, not every paper with a "c" in it). When a paper search finds three papers or fewer, the list offers the same words as a problem search: the topics, subtopics, category, round and years in it become the Problems view's filters, and the rest searches paper names ("geometry": no paper, 2,326 problems).
 
