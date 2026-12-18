@@ -59,7 +59,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -79,7 +79,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -467,6 +467,41 @@
       }).catch(fail);
     };
     $('#amore').addEventListener('click', load); load();
+  }
+
+  /* ------------------------------------------------------------ papers sent in by visitors (About page form) */
+  var SSTATUS = { 'new': 'New', accepted: 'Accepted', duplicate: 'Already have it', rejected: 'Rejected' };
+  function viewSubmissions() {
+    view.innerHTML = '<h1>Sent papers</h1><p class="lede">Papers visitors sent from the About page: ones the archive lists as missing, or new ones. Download each file, check it against the official sources, and mark what you did. Accepted papers are added to the archive by its owner, by hand; nothing here changes the archive.</p>' +
+      '<div class="actions" id="stabs" style="margin-bottom:12px">' + Object.keys(SSTATUS).map(function (k) { return '<button class="btn ghost sm" type="button" data-st="' + k + '">' + SSTATUS[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Paper</th><th>From the sender</th><th>File</th><th>Mark as</th></tr></thead><tbody id="srows"></tbody></table>' +
+      '<p class="muted small" id="snone" hidden>No papers here.</p></div>';
+    var st = 'new';
+    var load = function () {
+      $('#srows').innerHTML = '';
+      $$('#stabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.st === st)); });
+      api('GET', 'submissions?status=' + st).then(function (r) {
+        $('#srows').innerHTML = r.rows.map(function (x) {
+          var paper = [x.olympiad, x.year, x.round, x.category, x.region].filter(Boolean).join(', ');
+          var said = [x.gap && 'Answers: ' + x.gap, x.source && 'Source: ' + x.source, x.note, x.contact && 'Contact: ' + x.contact].filter(Boolean).map(function (t) { return '<div class="small">' + esc(t) + '</div>'; }).join('');
+          var marks = Object.keys(SSTATUS).filter(function (k) { return k !== x.status; }).map(function (k) { return '<button class="btn ghost sm" type="button" data-id="' + x.id + '" data-to="' + k + '">' + SSTATUS[k] + '</button>'; }).join(' ');
+          return '<tr><td>' + esc(when(x.created_at)) + '</td><td>' + esc(paper) + '</td><td>' + (said || '<span class="muted small">Nothing</span>') + (x.staff_note ? '<div class="muted small">Staff: ' + esc(x.staff_note) + '</div>' : '') + '</td>' +
+            '<td>' + (x.uploaded ? '<button class="btn ghost sm" type="button" data-file="' + x.id + '">Download</button><div class="muted small">' + esc(x.file_name) + ', ' + Math.max(1, Math.round(x.file_size / 1024)) + ' KB</div>' : '<span class="muted small">Upload not finished</span>') + '</td><td>' + marks + '</td></tr>';
+        }).join('');
+        $('#snone').hidden = !!r.rows.length;
+      }).catch(fail);
+    };
+    $('#stabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-st]'); if (!b) return; st = b.dataset.st; load(); });
+    $('#srows').addEventListener('click', function (e) {
+      var f = e.target.closest('button[data-file]');
+      if (f) { busy(f, true); api('GET', 'submissions/file?id=' + f.dataset.file).then(function (r) { busy(f, false); window.open(r.url, '_blank', 'noopener'); }).catch(function (er) { busy(f, false); fail(er); }); return; }
+      var b = e.target.closest('button[data-to]'); if (!b) return;
+      var noteText = b.dataset.to === 'new' ? '' : prompt('A note for the record (optional), for example where the paper was added:', '');
+      if (noteText === null) return;
+      busy(b, true);
+      api('POST', 'submissions/status', { id: Number(b.dataset.id), status: b.dataset.to, staff_note: noteText }).then(function () { b.closest('tr').remove(); toast('Marked ' + SSTATUS[b.dataset.to].toLowerCase() + '.'); $('#snone').hidden = !!$('#srows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
+    });
+    load();
   }
 
   /* ------------------------------------------------------------ visitors' reports: a wrong picture or wrong topic tags */

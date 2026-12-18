@@ -467,7 +467,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 ### Once the admin panel is set up (2026-12-15)
 
 **Connect it** (the one-time setup in section 16):
-1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, then `0003_topic_reports.sql`.
+1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql` and `0004_learners.sql`.
 2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
 3. Add the owner as a user and make them Super Admin.
 4. Set the three `SUPABASE_*` variables in Vercel (Production and Preview), **and `REPORT_SALT`** (any long random text). Without it, `api/report.js` salts the hashed sender addresses with the Supabase URL, which is not secret. Redeploy.
@@ -482,17 +482,18 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems by topic and Topic frequency links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
 10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
 11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
-12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (3 of 12 functions used).
+12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (5 of 12 functions used).
 13. **Visitor reports through `review_tool.py`:** built (2026-12-15), working by download and upload ("Visitor reports" in section 9). Once real reports arrive, try the round trip once: download, decide in the tool, `apply_reviews.py --yes`, upload the results. Later, merge the review tool into the admin panel, as planned in section 16 ("Merging the review tool into the admin panel").
-14. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
+14. **Learner accounts and sent papers** (migration `0004`): set the Magic Link email template to show `{{ .Token }}` and set up custom SMTP (setup step 6 in section 16). Try a sign-up, a sign-in and a sent paper with a file once. Sent papers are decided in the admin panel's **Sent papers**, not in `review_tool.py`: they hold files from strangers, so they stay in the private bucket; ask the owner whether they should also come to the tool.
+15. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
 
 **Still to build:**
-15. Milestone 2: page sections with show and hide, posts and news, a rich-text editor, a media library, paper and problem corrections (stored as overrides; the archive is never changed).
-16. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
+16. Milestone 2: page sections with show and hide, posts and news, a rich-text editor, a media library, paper and problem corrections (stored as overrides; the archive is never changed).
+17. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
 
 **Ongoing:**
-17. `build_data.py` rewrites `api/_data/staff_extras.json` on every build. Commit it with `archive.js`: if the two come from different builds, the admin notes switch themselves off.
-18. On Supabase's free plan, a project with no activity for about a week can be paused. If the admin panel stops working, check that first.
+18. `build_data.py` rewrites `api/_data/staff_extras.json` on every build. Commit it with `archive.js`: if the two come from different builds, the admin notes switch themselves off.
+19. On Supabase's free plan, a project with no activity for about a week can be paused. If the admin panel stops working, check that first.
 
 ## 16. Admin panel (CMS)
 
@@ -503,6 +504,8 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 | `site/admin/` | The admin app at `/admin/` (plain HTML/JS, no inline scripts, strict Content-Security-Policy from `vercel.json`). |
 | `api/admin.js` | Every `/api/admin/...` route in one Vercel function (`vercel.json` rewrites the path to `?r=`). |
 | `api/report.js` | A visitor's "Report a mistake" (the link under every problem on the public site): the picture is wrong, or the topic tags are. Checks the values, refuses other sites, drops bot posts (a hidden field), and stores the report through `report_problem()` (migration 0003), which limits each sender (a salted hash of the address) to 10 an hour and one report of each sort (picture or topics) per problem a day, and all senders to 500 a day. |
+| `api/account.js` | Learner accounts (`/api/account/...`, rewritten to `?r=`): sign up, sign in, a 6-digit code by email, sign out, profile, delete, saving a learner's progress, and share links. Not staff accounts: see "Learner accounts" below. |
+| `api/submit.js` | "Send us a paper": anyone may send a missing or unknown paper, with or without a file. Stores it through `submit_paper()` (migration 0004; 5 an hour per sender, 100 a day in all) and hands back a signed upload link into a private bucket; staff decide them under **Sent papers**. |
 | `api/content.js` | Published content for the public site, edge-cached 5 seconds, so a publish is live within about 5 seconds. `?preview=1` gives staff the drafts. |
 | `api/_lib/` | Cookies and CSRF checks, Supabase clients, sessions, validation. |
 | `api/_data/staff_extras.json` | Written by `build_data.py`: tag confidence and archive ids per problem. Served only to signed-in staff. |
@@ -517,6 +520,13 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 
 **Visitor reports:** every problem with a picture or topic tags has a quiet "Report a mistake" link under its buttons (not in the copy opened from disk). It opens a short form in the card: what is wrong (part cut off or missing, the picture shows a different problem, shows the answer, is hard to read; the topics are wrong; something else) and an optional note of up to 500 characters. Only the choices that apply are offered: picture complaints need a picture, "the topics are wrong" needs tags. Choosing "the topics are wrong" shows the current tags and optional boxes for the topics it should have. A report names its problem by public facts only, `<paper file>#<category>#P<number>` (or `#pos<number>` when the number could not be read), never by the staff-only archive id. Staff see the reports under **Visitor reports** in the admin panel, with the picture, the problem, the suggested topics and the note; only the status (New, Fixed, Not a fault) can be changed. They are decided in `review_tool.py`: "Download for the review tool" saves the open reports (without the address hashes) for its "Visitor reports" queue, and "Upload review results" marks the reports decided there (the file `apply_reviews.py --yes` writes; only reports still New change). A report dealt with some other way can be marked by hand. Until Supabase is connected, sending a report says "Reporting is not switched on yet".
 
+**Learner accounts** (migration `0004_learners.sql`, `api/account.js`): free accounts for visitors, which unlock the practice tools on the site (marks, reminders, streaks, sets, worksheets, timed tests, sharing). They are separate from staff:
+- The API creates them with the service key and marks them `app_metadata.kind = 'learner'` (which a user cannot change). `handle_new_user()` gives them no staff profile, so they can never reach the admin panel, and the "Allow new users to sign up" switch can stay off.
+- Every sign-in, the first included, is confirmed by a 6-digit code sent by email (`signInWithOtp` with `shouldCreateUser: false`, then `verifyOtp`). The session lives in httpOnly cookies on `/api` only. Sign-up and sign-in are rate-limited per address through `login_attempts`.
+- A learner's progress is one JSON document (`learner_data`, at most 600 kB, row-level security: own row only; staff cannot read it). Share links live in `shared_sets` (up to 60 problems or a filtered view, 200 per learner), opened by anyone through `get_shared_set()`.
+
+**Sent papers** (migration `0004`, `api/submit.js`): anyone can send a paper the archive is missing, or a fact about one. Files (PDF, JPEG or PNG, up to 25 MB) go straight from the browser into the private `paper-submissions` bucket through a signed upload link; the function never carries the file. Staff see them under **Sent papers** in the admin panel, download the file through a one-hour link, and mark each New, Accepted, Duplicate or Rejected with a note. Only the status and note can change; every change is in the audit log. An accepted paper is added to the archive by hand, as any other paper (the archive itself stays read-only to the site).
+
 ### Merging the review tool into the admin panel
 
 The review tool stays a local page for now. This is the plan for moving it into the admin panel, and what is already arranged for it.
@@ -528,7 +538,7 @@ The review tool stays a local page for now. This is the plan for moving it into 
 - **Public names only.** A visitor report names its problem by its paper, category and number. Only the staff side turns that into the archive id.
 
 **Still to do, in this order:**
-1. **A `review_decisions` table** (a migration, staff-only by row-level security, written through `api/admin.js` as the Hobby plan allows 12 functions and 3 are used): the columns above, with the reviewer as a staff user. The admin panel's "Visitor reports" view gets the tool's three decisions and the tag picker. `apply_reviews.py` reads a downloaded export, so no keys are needed on the machine that runs it.
+1. **A `review_decisions` table** (a migration, staff-only by row-level security, written through `api/admin.js` as the Hobby plan allows 12 functions and 5 are used): the columns above, with the reviewer as a staff user. The admin panel's "Visitor reports" view gets the tool's three decisions and the tag picker. `apply_reviews.py` reads a downloaded export, so no keys are needed on the machine that runs it.
 2. **Pages without rendering on the server:** the tool draws pages with pypdfium2. In the panel, show the paper PDF (already public) with pdf.js and draw the box from the queue's coordinates over it. Nothing needs uploading.
 3. **The picture queues** (held-back crops, scanned rows, re-cuts, best-effort cuts, held for the owner): their crops can show answers or other problems, so they must never be public files. They go to a private Supabase Storage bucket, read through short-lived signed links, and the queue lists (`candidates.json` and the others) go to a staff-only table, uploaded by the build.
 4. **Applying stays local.** `apply_reviews.py` moves files, edits `crops.json` and rebuilds the site, which a Vercel function cannot do. The panel decides and the local run applies; the owner's flags (`--held`, `--loose`, `--loose-risky`) stay on the command line.
@@ -538,12 +548,13 @@ The review tool stays a local page for now. This is the plan for moving it into 
 
 ### One-time setup (owner)
 
-1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, then `0003_topic_reports.sql`.
+1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql` and `0004_learners.sql`.
 2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://chintok.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
 3. **Authentication > Users > Add user** with your email and a password, then in SQL editor:
    `update public.profiles set role = 'super_admin', active = true where email = 'YOU@EXAMPLE.ORG';`
 4. **Vercel > Project > Settings > Environment Variables** (Production and Preview): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase > Project Settings > API). Redeploy.
 5. Open `/admin/`, sign in, scan the QR code with an authenticator app. Invite others from **Users**.
+6. **For learner accounts:** in **Authentication > Email Templates > Magic Link**, put the code in the message (for example `Your Chintok code is {{ .Token }}`), since the site asks for the code, not a link. Supabase's built-in email sends only a few messages an hour: set up custom SMTP (**Project Settings > Authentication > SMTP**) before accounts are announced.
 
 ### Milestones
 
@@ -551,5 +562,5 @@ The review tool stays a local page for now. This is the plan for moving it into 
 - **2, next:** page sections with visibility, posts/news (list and detail pages), rich-text editor, media library, paper and problem corrections.
 - **3:** draft preview polish, scheduled publishing UI, end-to-end acceptance with the owner.
 
-Hobby-plan limits: 3 functions (limit 12), middleware runs on `/` only.
+Hobby-plan limits: 5 functions (limit 12), middleware runs on `/` only.
 

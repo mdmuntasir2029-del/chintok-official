@@ -373,6 +373,35 @@ const routes = {
     send(res, 200, { report: data });
   },
 
+  /* ---------------------------------------------------------------- papers sent in by visitors (migration 0004) */
+  'GET submissions': async (req, res) => {
+    const s = await requireSession(req, res);
+    const status = ['new', 'accepted', 'duplicate', 'rejected'].includes(req.query.status) ? req.query.status : 'new';
+    const { data, error } = await s.db.from('paper_submissions').select('id, olympiad, year, round, category, region, gap, note, source, contact, file_name, file_size, file_type, uploaded, status, staff_note, created_at, handled_at')
+      .eq('status', status).order('id', { ascending: false }).limit(100);
+    if (error) throw dbError(error);
+    send(res, 200, { rows: data });
+  },
+  // a one-hour download link to the sent file (the bucket is private)
+  'GET submissions/file': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data: row, error } = await s.db.from('paper_submissions').select('file_path, file_name').eq('id', V.int(req.query.id, 'id', { min: 1 })).single();
+    if (error) throw dbError(error);
+    const { data, error: e2 } = await serviceClient().storage.from('paper-submissions').createSignedUrl(row.file_path, 3600, { download: row.file_name });
+    if (e2) throw new HttpError(404, 'The file is not in storage (the upload may not have finished).');
+    send(res, 200, { url: data.signedUrl });
+  },
+  'POST submissions/status': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    if (!['new', 'accepted', 'duplicate', 'rejected'].includes(b.status)) throw new HttpError(400, 'Unknown status.');
+    const patch = { status: b.status };
+    if (typeof b.staff_note === 'string') patch.staff_note = b.staff_note.slice(0, 1000);
+    const { data, error } = await s.db.from('paper_submissions').update(patch).eq('id', V.int(b.id, 'id', { min: 1 })).select('id, status, staff_note').single();
+    if (error) throw dbError(error);
+    send(res, 200, { submission: data });
+  },
+
   /* ---------------------------------------------------------------- notes for staff viewing the public site */
   'GET staff/extras': async (req, res) => {
     const s = await requireSession(req, res);
