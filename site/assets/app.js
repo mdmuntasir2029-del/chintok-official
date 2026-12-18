@@ -194,7 +194,7 @@ function route() {
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
-  if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); }
+  if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
   if (view === 'settings' && tokens[0] === 'report') requestAnimationFrame(() => $('#set-report').scrollIntoView({ block: 'start' }));
   else if (changed) scrollTo(0, 0);
@@ -499,6 +499,12 @@ function renderPaperList() {
   $('#paper-count').textContent = plural(list.length, 'paper');
   const tagged = list.reduce((s, p) => s + p.n, 0);
   $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
+  const unsaved = SW_OK ? list.filter(p => !SAVED.has(paperPath(p))) : [];
+  $('#paper-save').innerHTML = SW_OK && list.length && list.length <= 120 ? (unsaved.length
+    ? '<button type="button" class="btn ghost sm pressable" id="pl-saveall">Save ' + (unsaved.length === list.length ? 'all ' : 'the other ') + plural(unsaved.length, 'paper') + ' offline (' + sizeText(unsaved.reduce((a, p) => a + (p.size || 0), 0)) + ')</button>'
+    : '<span class="small muted">All saved offline</span>') : '';
+  const sa = $('#pl-saveall');
+  if (sa) sa.addEventListener('click', () => { sa.disabled = true; sa.textContent = 'Saving...'; savePapers(unsaved, (ok, n) => { renderPaperList(); if (ok < n) $('#paper-save').insertAdjacentHTML('beforeend', '<span class="small warnline"> ' + (n - ok) + ' could not be saved (no connection?).</span>'); }); });
   const offer = PS.q.trim() && list.length <= 3 ? probOffer(PS.q, PS.o) : '';
   if (!list.length) {
     $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters' + (PS.q ? ' and the search "' + esc(PS.q) + '"' : '') + '. Not every year held every round.</p>' + offer +
@@ -537,7 +543,7 @@ function paperRow(p) {
     (badge || bits.length || A.local ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) +
       (A.local ? (bits.length || badge ? '. ' : '') + '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Where it was published</a>' : '') + '</div>' : '') + '</div>' +
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
-    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a></div></li>';
+    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
 }
 
 /* ============================================================ PROBLEMS */
@@ -1228,6 +1234,81 @@ if (msgForm) {
     location.href = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
     status.textContent = 'Your email app should open with the message. Send it from there.';
   });
+}
+
+/* ============================================================ offline: install the site, save papers */
+// sw.js keeps the page and pictures for offline use; papers are kept only when the reader saves them here.
+const SW_OK = ONLINE && 'serviceWorker' in navigator && 'caches' in window && A.local;
+const PAPER_CACHE = 'papers-v1';
+const SAVED = new Set();   // paths of saved papers, as the browser asks for them (/papers/...)
+const paperPath = p => '/' + openHref(p).split('#')[0];
+const sizeText = n => n >= 104858 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+let installPrompt = null, saveJob = 0;
+const saveBtn = p => SW_OK ? '<button type="button" class="savebtn pressable" data-save="' + p._i + '" aria-pressed="' + SAVED.has(paperPath(p)) + '" title="' +
+  (SAVED.has(paperPath(p)) ? 'Saved on this device: opens without a connection. Press to remove.' : 'Keep a copy on this device, to open without a connection') + '">' +
+  (SAVED.has(paperPath(p)) ? 'Saved offline' : 'Save offline') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ', ' + sizeText(p.size || 0) + '</span></button>' : '';
+function refreshSaved() {
+  if (!SW_OK) return Promise.resolve();
+  return caches.open(PAPER_CACHE).then(c => c.keys()).then(ks => { SAVED.clear(); ks.forEach(r => SAVED.add(new URL(r.url).pathname)); }).catch(() => {});
+}
+function savePapers(list, onDone) {
+  const paths = list.map(paperPath).filter(x => !SAVED.has(x));
+  if (!paths.length) { onDone && onDone(0, 0); return; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const job = ++saveJob;
+  navigator.serviceWorker.ready.then(reg => reg.active.postMessage({ type: 'save-papers', paths, job }));
+  SAVE_WAIT[job] = { onDone, ok: 0 };
+}
+const SAVE_WAIT = {};
+function unsavePapers(list) {
+  return caches.open(PAPER_CACHE).then(c => Promise.all(list.map(p => c.delete(paperPath(p))))).then(refreshSaved);
+}
+function syncSaveButtons() {
+  $$('.savebtn[data-save]').forEach(b => {
+    const p = P[+b.dataset.save], on = SAVED.has(paperPath(p));
+    b.setAttribute('aria-pressed', String(on)); b.firstChild.textContent = on ? 'Saved offline' : 'Save offline';
+    b.title = on ? 'Saved on this device: opens without a connection. Press to remove.' : 'Keep a copy on this device, to open without a connection';
+  });
+}
+if (SW_OK) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => {
+    const m = e.data || {}; if (m.type !== 'save-progress') return;
+    const w = SAVE_WAIT[m.job]; if (m.ok) { SAVED.add(m.path); if (w) w.ok++; }
+    const st = $('#offline-status'); if (st) st.textContent = 'Saving papers: ' + m.done + ' of ' + m.total + '...';
+    syncSaveButtons();
+    if (m.done === m.total) { if (w && w.onDone) w.onDone(w.ok, m.total); delete SAVE_WAIT[m.job]; renderOffline(); }
+  });
+  refreshSaved().then(syncSaveButtons);
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderOffline(); });
+addEventListener('appinstalled', () => { installPrompt = null; renderOffline(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.savebtn[data-save]'); if (!b) return;
+  const p = P[+b.dataset.save];
+  if (SAVED.has(paperPath(p))) unsavePapers([p]).then(() => { syncSaveButtons(); renderOffline(); });
+  else { b.disabled = true; b.firstChild.textContent = 'Saving...'; savePapers([p], ok => { b.disabled = false; if (!ok) b.firstChild.textContent = 'Not saved (offline?)'; else syncSaveButtons(); }); }
+});
+function renderOffline() {
+  const box = $('#offline'); if (!box) return;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const saved = P.filter(p => SAVED.has(paperPath(p)));
+  const total = saved.reduce((a, p) => a + (p.size || 0), 0);
+  if (!SW_OK) { box.innerHTML = '<p class="small muted">Offline use needs the website in a recent browser (not a copy opened from disk).</p>'; return; }
+  box.innerHTML =
+    (standalone ? '<p class="small"><strong>Installed.</strong> You are using the archive as an app.</p>'
+      : installPrompt ? '<p class="small">Install the archive like an app: it opens from your home screen, and works without a connection.</p><button type="button" class="btn pressable" id="install-btn">Install the archive</button>'
+      : ios ? '<p class="small">To install it on an iPhone or iPad: press Share in Safari, then "Add to Home Screen".</p>'
+      : '<p class="small">To install it, use your browser\'s menu: "Install app" or "Add to Home screen". The page and its pictures are kept for offline use once you have opened them.</p>') +
+    '<h3 class="h4">Saved papers</h3>' +
+    (saved.length ? '<p class="small">' + plural(saved.length, 'paper') + ' saved on this device (' + sizeText(total) + '). They open without a connection.</p>' +
+      '<ul class="savedlist">' + saved.map(p => '<li><span>' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' <span class="muted">' + sizeText(p.size || 0) + '</span></span>' + saveBtn(p) + '</li>').join('') + '</ul>' +
+      '<button type="button" class="btn ghost sm pressable" id="unsave-all">Remove all saved papers</button>'
+      : '<p class="small muted">None yet. On the <a href="#papers">Papers</a> page, press "Save offline" beside a paper, or save every paper in a list at once.</p>') +
+    '<p class="small muted" id="offline-status" role="status" aria-live="polite"></p>';
+  const ib = $('#install-btn'); if (ib) ib.addEventListener('click', () => { installPrompt.prompt(); installPrompt.userChoice.finally(() => { installPrompt = null; renderOffline(); }); });
+  const ua = $('#unsave-all'); if (ua) ua.addEventListener('click', () => { if (confirm('Remove all ' + plural(saved.length, 'saved paper') + ' from this device?')) unsavePapers(saved).then(() => { renderOffline(); syncSaveButtons(); }); });
 }
 
 /* ============================================================ Settings: report a mistake in any problem */

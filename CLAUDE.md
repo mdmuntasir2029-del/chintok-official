@@ -35,6 +35,7 @@ python apply_reviews.py           # lists the reviewers' decisions; --yes applie
                                   # --held, --loose, --loose-risky only when the owner says so
 python tag_check.py packet <n>    # the next tag-check packet, for the review tool (section 2)
 python build_data.py --with-papers
+python make_static_list.py
 python verify_papers.py
 python check_site.py
 python make_single_file.py

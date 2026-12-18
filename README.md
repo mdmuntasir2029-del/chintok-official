@@ -174,6 +174,8 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 | `site/crops/` | Problem pictures (WebP), see [section 9](#9-problem-pictures-crops). |
 | `site/data/archive.js` | All data the site shows, generated. Never edit by hand. |
 | `site/Olympiad-Paper-Archive.html` | Single-file copy of the site. |
+| `site/list.html` | Every paper as a plain list of links, no JavaScript (for old or slow devices; the page's `<noscript>` and footer link to it). Made by `make_static_list.py`. |
+| `site/sw.js`, `site/manifest.webmanifest` | Installable app and offline use: the page and pictures are kept after a visit; papers only when the reader presses "Save offline" (Papers page, or all papers in a list at once; Settings and help lists and removes them). |
 | `build/` | The scripts (below). Kept in git, not deployed (`.vercelignore`). |
 | `tag_checks/` | Tag-check packets. Never in git or deployed: the key links codes to problems. |
 | `shots/` | Screenshots from the last check (not in git). |
@@ -363,6 +365,7 @@ python review_tool.py             # people review everything waiting there (http
 python apply_reviews.py --yes     # then apply what the reviewers decided (without --yes it only lists it);
                                   # --held, --loose, --loose-risky only on the owner's go-ahead
 python build_data.py --with-papers
+python make_static_list.py        # site/list.html, the no-JavaScript list of papers
 python verify_papers.py           # every link opens a real PDF, identical to the archive's
 python check_site.py              # no garbled or non-ASCII text on any page; screenshots
 python make_single_file.py
@@ -388,6 +391,7 @@ Then: tag check ([section 10](#10-tag-check)), commit, push `main`, and bring `s
 | `check_site.py` | Garbled, non-ASCII or leftover text, in source and rendered pages; screenshots. |
 | `mojibake_detector.py` | The archive's garbled-text detector, copied unchanged. |
 | `make_single_file.py` | The single-file copy of the site. |
+| `make_static_list.py` | `site/list.html`: every paper as plain links, for browsers without JavaScript. |
 | `tag_check.py` | Makes tag-check packets; the compare (run by the review tool when a packet is fully tagged). |
 | `review_tool.py` | Local page where people review everything: site pictures, held-back crops, scanned rows, re-cuts, best-effort cuts, visitor reports, tag-check packets; saves decisions to `review/decisions/`, `review/visitor_decisions.csv` and `tag_checks/`. |
 | `visitor_reports.py` | The "Visitor reports" queue's logic, for `review_tool.py` and `apply_reviews.py`: finds each report's problem in the archive, saves decisions, writes the tag corrections and the statuses for the admin panel. Kept apart for the merge into the admin panel (section 16). |

@@ -9,6 +9,8 @@
 <meta name="format-detection" content="telephone=no">
 <script>try{var t=localStorage.getItem('theme-v2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 <link rel="stylesheet" href="assets/site.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
 <body>
 <a class="sr" href="#main">Skip to content</a>
@@ -45,7 +47,7 @@
 </header>
 
 <main id="main" tabindex="-1">
-<noscript><div class="wrap viewhead"><h1 class="title">This archive needs JavaScript.</h1><p class="lede">Turn JavaScript on in your browser to browse the papers and topic frequencies.</p></div></noscript>
+<noscript><div class="wrap viewhead"><h1 class="title">Every paper, without JavaScript</h1><p class="lede">This page needs JavaScript for problems by topic and the topic charts. Every paper is also on a <a href="list.html">simple list of links</a> that works in any browser.</p><p><a class="btn" href="list.html">Open the list of papers</a></p></div></noscript>
 
 <!-- ================================================================ HOME -->
 <section class="view" id="v-home" aria-labelledby="h-home">
@@ -111,7 +113,7 @@
     <div class="wrap" id="paper-filters"></div>
   </div>
   <div class="wrap">
-    <div class="resultbar" aria-live="polite"><strong id="paper-count"></strong><span class="small muted" id="paper-hint"></span></div>
+    <div class="resultbar" aria-live="polite"><strong id="paper-count"></strong><span class="small muted" id="paper-hint"></span><span id="paper-save"></span></div>
     <div id="paper-list"><p class="loadmsg empty-state">Loading the papers...</p></div>
     <div class="more" id="paper-more"></div>
   </div>
@@ -342,6 +344,12 @@
       </form>
     </div>
 
+    <div class="setblock" id="set-offline">
+      <h2 class="h3">Use it offline</h2>
+      <p class="small muted sub">For patchy connections: install the archive, and keep the papers you need on this device.</p>
+      <div id="offline"></div>
+    </div>
+
     <div class="setblock" id="set-report">
       <h2 class="h3">Report a mistake in a problem</h2>
       <p class="small muted sub">A wrong or cut-off picture, the wrong topics, or anything else. Pick the problem, then say what is wrong. Anyone can send one; no account is needed.</p>
@@ -365,7 +373,7 @@
 <footer>
   <div class="wrap cols">
     <p class="disclaimer"><strong>Independent archive, not an official site.</strong> This site is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad (BdMO), the Bangladesh Physics Olympiad (BdPhO) or their organising committees. Papers remain the work of their setters and organisers.</p>
-    <p>Official sites: matholympiad.org.bd and bdpho.org.<br><a href="#about">About</a>, <a href="#faq">FAQ</a> and <a href="#settings">Settings and help</a></p>
+    <p>Official sites: matholympiad.org.bd and bdpho.org.<br><a href="#about">About</a>, <a href="#faq">FAQ</a> and <a href="#settings">Settings and help</a><br><a href="list.html">All papers as a simple list</a> (for slow or old devices)</p>
   </div>
 </footer>
 
