@@ -11,7 +11,9 @@ const SUPABASE_STANDIN = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create role authenticator noinherit login; grant anon, authenticated, service_role to authenticator;
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}');
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
@@ -54,3 +56,11 @@ export async function as(db, claims, fn) {
   }
 }
 export const user = (id, aal = 'aal1') => ({ sub: id, role: 'authenticated', aal });
+
+/** Add a learner (a student account from the public site): app_metadata.kind = 'learner', no staff profile. */
+export async function addLearner(db, email) {
+  const id = `00000000-0000-4000-9000-${String(++n).padStart(12, '0')}`;
+  await db.query(`insert into auth.users (id, email, raw_app_meta_data) values ($1, $2, '{"kind":"learner"}')`, [id, email]);
+  return id;
+}
+export const learner = id => ({ sub: id, role: 'authenticated', aal: 'aal1', app_metadata: { kind: 'learner' } });

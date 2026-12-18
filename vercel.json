@@ -18,12 +18,15 @@
   ],
   "rewrites": [
     { "source": "/api/admin/:path*", "destination": "/api/admin?r=:path*" },
+    { "source": "/api/account/:path*", "destination": "/api/account?r=:path*" },
     { "source": "/admin", "destination": "/admin/index.html" }
   ],
   "functions": {
     "api/admin.js": { "includeFiles": "api/_data/**", "maxDuration": 15 },
     "api/content.js": { "maxDuration": 10 },
-    "api/report.js": { "maxDuration": 10 }
+    "api/report.js": { "maxDuration": 10 },
+    "api/account.js": { "maxDuration": 15 },
+    "api/submit.js": { "maxDuration": 15 }
   },
   "headers": [
     {

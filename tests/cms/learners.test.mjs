@@ -1,0 +1,66 @@
+// Learner accounts, shared sets and paper submissions (migration 0004), run against real Postgres.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, addUser, addLearner, as, user, learner } from './pg.mjs';
+
+let db, L1, L2, EDITOR;
+before(async () => {
+  db = await freshDb();
+  EDITOR = await addUser(db, 'editor@example.org', 'editor');
+  L1 = await addLearner(db, 'student1@example.org');
+  L2 = await addLearner(db, 'student2@example.org');
+});
+const q = (sql, p) => db.query(sql, p);
+const HASH = 'a'.repeat(64);
+
+test('a learner gets no staff profile and is not staff', async () => {
+  const r = await q('select count(*)::int as n from profiles where id = $1', [L1]);
+  assert.equal(r.rows[0].n, 0);
+  const s = await as(db, learner(L1), () => q('select public.staff_ok() as ok, public.is_learner() as l'));
+  assert.deepEqual(s.rows[0], { ok: false, l: true });
+});
+
+test('a learner reads and writes only their own progress', async () => {
+  await as(db, learner(L1), () => q(`insert into learner_data (user_id, data) values ($1, '{"marks":{"x":{"s":"solved"}}}')`, [L1]));
+  const mine = await as(db, learner(L1), () => q('select data from learner_data'));
+  assert.equal(mine.rows.length, 1);
+  const theirs = await as(db, learner(L2), () => q('select data from learner_data'));
+  assert.equal(theirs.rows.length, 0, 'another learner sees nothing');
+  await assert.rejects(as(db, learner(L2), () => q(`insert into learner_data (user_id, data) values ($1, '{}')`, [L1])), /row-level|42501/);
+  const up = await as(db, learner(L2), () => q(`update learner_data set data = '{}' where user_id = $1`, [L1]));
+  assert.equal(up.affectedRows, 0);
+  await assert.rejects(as(db, null, () => q('select * from learner_data')), /permission denied/);
+});
+
+test('staff cannot read learners\u2019 progress', async () => {
+  const r = await as(db, user(EDITOR), () => q('select * from learner_data'));
+  assert.equal(r.rows.length, 0);
+});
+
+test('a shared set is readable by id to anyone, listable by nobody else', async () => {
+  await as(db, learner(L1), () => q(`insert into shared_sets (id, owner, title, kind, items) values ('abcd2345', $1, 'Geometry week', 'set', array['BdMO/a.pdf#Secondary#1'])`, [L1]));
+  const anon = await as(db, null, () => q(`select get_shared_set('abcd2345') as s`));
+  assert.equal(anon.rows[0].s.title, 'Geometry week');
+  assert.equal(anon.rows[0].s.owner, undefined, 'the owner is not given out');
+  await assert.rejects(as(db, null, () => q('select * from shared_sets')), /permission denied/);
+  const other = await as(db, learner(L2), () => q('select * from shared_sets'));
+  assert.equal(other.rows.length, 0);
+  await assert.rejects(as(db, learner(L2), () => q(`insert into shared_sets (id, owner, kind, view) values ('zzzz2345', $1, 'view', 'problems-bdmo')`, [L1])), /row-level|42501/);
+});
+
+test('anyone can submit a paper, within the limits; staff review only the status', async () => {
+  const sub = p => as(db, null, () => q('select submit_paper($1::jsonb, $2) as id', [JSON.stringify(p), HASH]));
+  const base = { olympiad: 'BdMO', year: '2008', round: 'National', category: 'Junior', file_name: 'my paper (scan).pdf', file_size: 1000, file_type: 'application/pdf' };
+  const id = (await sub(base)).rows[0].id;
+  const row = (await q('select file_path, status from paper_submissions where id = $1', [id])).rows[0];
+  assert.equal(row.file_path, id + '/my_paper_scan_.pdf');
+  for (let i = 0; i < 4; i++) await sub(base);
+  await assert.rejects(sub(base), /rate_limited/);
+  await assert.rejects(as(db, null, () => q('select * from paper_submissions')), /permission denied/);
+  const seen = await as(db, learner(L1), () => q('select * from paper_submissions'));
+  assert.equal(seen.rows.length, 0, 'a learner cannot read submissions');
+  const ed = await as(db, user(EDITOR), () => q('select * from paper_submissions'));
+  assert.equal(ed.rows.length, 5);
+  await as(db, user(EDITOR), () => q(`update paper_submissions set status = 'accepted', staff_note = 'Added' where id = $1`, [id]));
+  await assert.rejects(as(db, user(EDITOR), () => q(`update paper_submissions set file_name = 'x.pdf' where id = $1`, [id])), /Only the status/);
+});

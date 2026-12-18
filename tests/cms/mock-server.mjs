@@ -45,8 +45,32 @@ const api = {
   'GET staff/extras': () => extras,
   'GET reports/export': () => ({ exported: now, rows: [{ id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', problem: null, kind: 'shows_answer', note: null, topics: null, created_at: now }, { id: 3, picture: null, problem: 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04', kind: 'wrong_topic', topics: ['Geometry'], note: 'It is about a circle.', created_at: now }] }),
   'POST reports/status-bulk': () => ({ done: { fixed: 1, not_a_fault: 1 } }),
+  'GET submissions': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, olympiad: 'BdMO', year: 2005, round: 'National', category: 'Junior', region: '', gap: '2005, National, Junior', note: 'From my school library.', source: 'Printed copy', contact: '', file_name: 'bdmo2005_junior.pdf', file_size: 812345, file_type: 'application/pdf', uploaded: true, status: 'new', staff_note: '', created_at: now }] : [] }),
+  'GET submissions/file': () => ({ url: '/papers/' }),
   'GET reports': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, picture: 'BdMO_2023_Regional-RegionUnlabelled01_Primary_P02.webp', kind: 'cut_off', note: 'The English part stops after "Beautiful".', status: 'new', created_at: now }, { id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', kind: 'shows_answer', note: null, status: 'new', created_at: now }, { id: 3, picture: null, problem: 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04', kind: 'wrong_topic', topics: ['Geometry'], note: 'It is about a circle.', status: 'new', created_at: now }] : [] }),
 };
+
+// learner accounts (api/account.js), in memory: every emailed code is 123456. /?accounts=off answers as the live
+// site does while no database is connected.
+const learners = {}, shares = {};
+let me = null;   // the one signed-in learner of this preview
+const readJson = req => new Promise(r => { let b = ''; req.on('data', c => { b += c; }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
+const account = {
+  'POST signup': async b => { if (learners[b.email] && learners[b.email].ok) return [409, { error: 'An account with this email already exists. Sign in instead.' }];
+    learners[b.email] = { user: { name: b.name, email: b.email, country: b.country || '', city: b.city || '' }, pw: b.password, data: null, ok: false }; return [200, { next: 'code', email: b.email }]; },
+  'POST signin': async b => { const l = learners[b.email]; if (!l || l.pw !== b.password) return [401, { error: 'The email or password is not right.' }]; return [200, { next: 'code', email: b.email }]; },
+  'POST resend': async () => [200, { ok: true }],
+  'POST verify': async b => { const l = learners[b.email]; if (!l || b.code !== '123456') return [401, { error: 'That code is not right, or it has expired. Ask for a new one.' }]; l.ok = true; me = b.email; return [200, { user: l.user, data: l.data, updated_at: l.at || null }]; },
+  'POST signout': async () => { me = null; return [200, { ok: true }]; },
+  'GET me': async () => me ? [200, { user: learners[me].user, data: learners[me].data, updated_at: learners[me].at || null }] : [401, { error: 'Please sign in.' }],
+  'POST data': async b => { if (!me) return [401, { error: 'Please sign in.' }]; learners[me].data = b.data; learners[me].at = new Date().toISOString(); return [200, { updated_at: learners[me].at }]; },
+  'POST profile': async b => { if (!me) return [401, { error: 'Please sign in.' }]; Object.assign(learners[me].user, { name: b.name, country: b.country, city: b.city }); return [200, { user: learners[me].user }]; },
+  'POST delete': async () => { delete learners[me]; me = null; return [200, { ok: true }]; },
+  'POST share': async b => { if (!me) return [401, { error: 'Please sign in.' }]; const id = Math.random().toString(36).slice(2, 10).padEnd(8, '7'); shares[id] = { id, title: b.title || '', kind: b.kind, items: b.items || null, view: b.view || null, created_at: new Date().toISOString(), owner: me }; return [200, { id }]; },
+  'GET shares': async () => [200, { shares: Object.values(shares).filter(x => x.owner === me) }],
+  'POST share/delete': async b => { delete shares[b.id]; return [200, { ok: true }]; },
+};
+const submissions = [];
 
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -54,6 +78,24 @@ createServer(async (req, res) => {
   if (u.pathname === '/api/content') return json(200, content);
   // a visitor's picture report: /?report=off answers as the live site does while no database is connected
   if (u.pathname === '/api/report') return req.headers.referer && /report=off/.test(req.headers.referer) ? json(503, { error: 'Reporting is not switched on yet.' }) : json(200, { ok: true });
+  const off = req.headers.referer && /accounts=off/.test(req.headers.referer);
+  if (u.pathname.startsWith('/api/account/')) {
+    if (off) return json(503, { error: 'Accounts are not switched on yet.' });
+    const r = u.pathname.slice('/api/account/'.length);
+    if (r === 'share') { const x = shares[u.searchParams.get('id')]; return x ? json(200, { share: { ...x, owner: undefined } }) : json(404, { error: 'This link does not lead to a set any more. It may have been deleted.' }); }
+    const fn = account[req.method + ' ' + r];
+    if (!fn) return json(404, { error: 'No such route.' });
+    const [code, body] = await fn(req.method === 'POST' ? await readJson(req) : {});
+    return json(code, body);
+  }
+  if (u.pathname === '/api/submit') {
+    if (off) return json(503, { error: 'Sending papers is not switched on yet.' });
+    const b = await readJson(req);
+    if (u.searchParams.get('r') === 'done') return json(200, { ok: true });
+    const id = submissions.push({ ...b, created_at: new Date().toISOString() });
+    return json(200, { id, upload: { url: '/mock-upload/' + id, path: id + '/' + b.file_name } });
+  }
+  if (u.pathname.startsWith('/mock-upload/')) { req.resume(); req.on('end', () => json(200, { Key: 'ok' })); return; }
   if (u.pathname.startsWith('/api/admin/')) {
     const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
     return fn ? json(200, fn(u.searchParams)) : json(200, { ok: true });
