@@ -452,7 +452,7 @@ function show1(){
   const it=LIST[i],mode=$('#mode').value,cand=mode!=='pictures',scan=mode==='scans',rej=mode==='rejected';
   if(rej&&it){$('#main').innerHTML=`<div class="card"><h1>${esc(it.id)}</h1><p class="meta">${esc(it.paper)}${it.p?' · page '+it.p+(it.p2?' and '+it.p2:''):' · page not known'} · ${i+1} of ${LIST.length}</p>
    <div class="why">Rejected: <b>${esc(it.why)}</b></div>
-   <div class="why">${it.box?'The red box on the page is the cut that was rejected. A better cut, when the cutter finds one, goes to “Re-cuts of rejected problems”.':'No cut is recorded for this problem (a picture handed over without a box, or one rejected before boxes were kept): only the page is shown, and it is not cut again.'}</div>
+   <div class="why">${it.box?'The red box on the page is the cut that was rejected. A better cut, when the cutter finds one, goes to “Re-cuts of rejected problems”.':'No cut is recorded for this problem (a picture handed over without a box, or one rejected before boxes were kept): only the page is shown. crop_problems.py --all-rejected still cuts it again; a whole cut goes to “Re-cuts of rejected problems”, a best-effort one to the owner’s queue.'}</div>
    <div class="acts"><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Next <kbd>L</kbd></button></div>
    <div class="keys">This list is to look at only. <kbd>K</kbd> back · <kbd>L</kbd> next · <kbd>Z</kbd> zoom page</div></div>
    <div class="card" id="pages">${it.p?`<img id="pg1" src="/page/rejected/${encodeURIComponent(it.id)}/1.png" alt="page ${it.p}">${it.p2?`<img src="/page/rejected/${encodeURIComponent(it.id)}/2.png" alt="page ${it.p2}">`:''}`:'<div class="empty">No page recorded.</div>'}</div>`;

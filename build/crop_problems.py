@@ -1107,7 +1107,7 @@ for pid, pdf, page, no in jobs:
         xs = [answer_column_x(lines_of(pdf, q)[0], lines_of(pdf, q)[1][0]) for q in range(1, len(doc(pdf)) + 1)]
         xs = [x for x in xs if x is not None]
         anscol_cache[pdf] = min(xs) if xs else None
-    gcol = img.convert('L'); cw, ch = gcol.size
+    gcol = img.convert('L'); cw, ch = gcol.size; _colcut = None
     rules = [cx for cx in range(cw) if ch > 20 and sum(gcol.crop((cx, 0, cx + 1, ch)).histogram()[:150]) > ch * 0.6]
     groups = []
     for cx in rules:
@@ -1149,7 +1149,7 @@ for pid, pdf, page, no in jobs:
                 tally['answer column holds answers'] += 1; continue
             tally.ctx['kept_answer_column'] = True
         else:
-            img = img.crop((0, 0, rx[-2], img.height))
+            img = img.crop((0, 0, rx[-2], img.height)); _colcut = rx[-2]
     elif anscol_cache[pdf] is not None:
         tally[soft or 'answer column, rule not found'] += 1; continue
     # the source marks the answer on some files (red or highlighted option, "Ans: C"): no picture for those
@@ -1217,10 +1217,19 @@ for pid, pdf, page, no in jobs:
         # its band (no printed answer); the column's x is its heading's on either page (2008 divisional papers, 2026-12-15)
         if anscol_cache[pdf] is not None:
             _ax = min([x for x in (answer_column_x(nl2, W2), answer_column_x(lines, W)) if x is not None] or [anscol_cache[pdf]])
-            if any(l[0] >= _ax - 10 and l[3] > t2 + 1 and l[1] < e2 - 1 and re.search(r'\w', l[4]) for l in nl2):
+            # ... unless this page's part was cut at the column's left rule and the next page's part can be cut at the
+            # same rule (BdMO 2006 Rangamati Higher Secondary P08: its answer "28" sits in the column on the next page)
+            if _colcut is None and (any(l[0] >= _ax - 10 and l[3] > t2 + 1 and l[1] < e2 - 1 and re.search(r'\w', l[4]) for l in nl2)
+                                    or column_ink(doc(pdf)[p2 - 1], _ax + 3, W2 - 20, t2 + 2, e2 - 2)):
                 tally[soft or 'continues on next page: answer column'] += 1; continue
-            if column_ink(doc(pdf)[p2 - 1], _ax + 3, W2 - 20, t2 + 2, e2 - 2): tally[soft or 'continues on next page: answer column'] += 1; continue
         img2 = doc(pdf)[p2 - 1].render(scale=SCALE, crop=(0, H2 - e2, 0, t2)).to_pil().convert('RGB')
+        if _colcut is not None:
+            # the next page's part stops at the same rule; no rule there (another table layout) = no picture
+            _g2 = img2.convert('L')
+            if not any(sum(_g2.crop((cx, 0, cx + 1, _g2.height)).histogram()[:150]) > _g2.height * 0.6
+                       for cx in range(max(0, _colcut - 3), min(_g2.width, _colcut + 4))):
+                tally[soft or 'continues on next page: answer column'] += 1; continue
+            img2 = img2.crop((0, 0, _colcut, img2.height)); tally.ctx['next_part_cut_at_answer_column'] = 1
         g2 = img2.convert('L').tobytes(); w2 = img2.width
         edge = lambda y: sum(1 for v in g2[y * w2:(y + 1) * w2] if v < 130)
         if img2.height < 8: tally[soft or 'continuation: blank'] += 1; continue
@@ -1419,7 +1428,7 @@ for pid, pdf, page, no in jobs:
             # (lines run across the table's columns in some files, so the column's ink is counted, its rules left out)
             _ax = answer_column_x(lines, W) or answer_column_x(lines_of(pdf, p2)[0], W)
             if _ax:
-                _c = img.convert('L').crop((max(0, int((_ax + 4 - x0) * SCALE)), h1 + gap, img.width, img.height))
+                _c = img.convert('L').crop((min(img.width, max(0, int((_ax + 4 - x0) * SCALE))), h1 + gap, img.width, img.height))
                 _cw, _ch = _c.size; _cb = _c.tobytes()
                 _dark = [[_cb[y * _cw + x] < 130 for x in range(_cw)] for y in range(_ch)] if _cw > 4 and _ch > 4 else []
                 _rr = {y for y in range(len(_dark)) if sum(_dark[y]) > _cw * 0.6}

@@ -36,7 +36,6 @@ BdMO_2021_Regional-OCR_Junior_P06	number centred beside the figure; takes the ne
 BdMO_2021_Selection-OCR_Secondary_P04	number centred beside the figure; takes the next problem's Bangla, misses its own text (2021 bilingual rows, 2026-12-05)
 BdMO_2021_Selection-OCR_Secondary_P08	number centred beside the figure; takes the next problem's Bangla, misses its own text (2021 bilingual rows, 2026-12-05)
 BdPhO_2023_Regional-Set1-OCR_A_P07	also holds problem 8 (its line starts "8 4 ...", 2026-12-05)
-BdMO_2006_Divisional-Rangamati_HigherSecondary_P08	answer 28 printed in the joined row
 BdMO_2026_Regional-MymensinghBarishal_Junior_P06	Bangla half cut short, its end not in the picture
 BdPhO_2024_Regional-Set1_B_P02	ends with a strip of the next answer box
 BdPhO_2025_Regional-Set4_D_P17	labels "2R 2R" of the next problem's figure inside
