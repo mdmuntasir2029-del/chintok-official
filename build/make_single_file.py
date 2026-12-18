@@ -15,6 +15,8 @@ for name in ('logo.png', 'logo-light.png'):   # white ink for the dark theme, re
 html = html.replace('<script src="data/archive.js" defer></script>', '<script>\n' + read('data/archive.js').replace('</', '<\\/') + '\n</script>', 1)
 # the admin panel's content needs the live site's API, which a file opened from disk does not have
 html = html.replace('<script src="assets/cms.js" defer></script>\n', '', 1)
+# accounts need the server: the copy opened from disk leaves out learn.js, so it shows no locked tools
+html = html.replace('<script src="assets/learn.js" defer></script>\n', '', 1)
 html = html.replace('<script src="assets/app.js" defer></script>', '<script>\n' + read('assets/app.js') + '\n</script>', 1)
 assert 'assets/' not in html.split('<style>')[0] and 'src="data/' not in html, 'an asset was not inlined'
 out = os.path.normpath(os.path.join(SITE, 'Olympiad-Paper-Archive.html'))

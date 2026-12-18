@@ -1,0 +1,524 @@
+/* Learner accounts and everything that needs one: marking problems solved, attempted or stuck, reminders,
+   per-topic completion, streaks and the problem of the day, similar problems, picked sets, worksheets, timed
+   tests, printing and sharing by link. Anyone can see these features; without an account they are dimmed with a
+   lock, and pressing one opens the sign-up page. Reporting a mistake and sending a paper never need an account.
+
+   This file loads before app.js. app.js calls LEARN.init(OM) once its data is ready, handing over the data and
+   its helpers; every function here reads them from OM. The account lives in /api/account (api/account.js); a
+   learner's progress is one JSON document, kept in this browser too, so the page draws at once and works offline.
+   Problems are named by their key ("<paper file>#<category>#<number>"), which survives a rebuild of the data. */
+window.LEARN = (function () {
+  'use strict';
+  let OM = null, A = null;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CACHE = 'learner-v1', HINT = 'learner-in', BACK = 'learner-back';
+  const MARKS = [['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']];
+  const REMIND = [3, 7, 21];
+  const LOCK = '<svg class="lock" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+
+  /* ---------------------------------------------------------------- state */
+  const S = { user: null, data: blank(), checked: false, offline: false, saving: null, savedAt: null, msg: '' };
+  function blank() { return { v: 1, marks: {}, days: [], pick: [], sets: [], sheet: null, test: null, tests: [], pref: {} }; }
+  const signedIn = () => !!S.user;
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
+    set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  };
+  const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
+  const dayText = n => { const d = new Date(n * 86400000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  function api(method, route, body) {
+    return fetch('/api/account/' + route, { method, credentials: 'same-origin', headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'x-om-learner': '1' },
+      body: body ? JSON.stringify(body) : undefined })
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; } return j; }));
+  }
+  function normal(d) { const b = blank(); if (!d || typeof d !== 'object') return b; for (const k in b) if (d[k] !== undefined && d[k] !== null) b[k] = d[k]; if (d.test === null) b.test = null; if (d.sheet === null) b.sheet = null; return b; }
+
+  /* save: at once in this browser, and to the account a moment later (several changes go in one request) */
+  function save() {
+    if (!signedIn()) return;
+    store.set(CACHE, { user: S.user, data: S.data, dirty: true });
+    clearTimeout(S.saving);
+    S.saving = setTimeout(() => {
+      api('POST', 'data', { data: S.data }).then(() => { S.offline = false; store.set(CACHE, { user: S.user, data: S.data, dirty: false }); syncNote(); })
+        .catch(e => { if (e.status === 401) return signedOut(); S.offline = true; syncNote(); });
+    }, 1200);
+  }
+  addEventListener('online', () => { if (S.offline) save(); });
+  function syncNote() { const n = $('#me-sync'); if (n) n.textContent = S.offline ? 'Not saved to your account yet (no connection). It is kept on this device and will be saved when you are back online.' : ''; }
+
+  function setUser(user, data) {
+    S.user = user; S.data = normal(data);
+    // marks made before accounts existed ("Mark done", kept in this browser) become "solved", once
+    const old = store.get('done-problems');
+    if (Array.isArray(old) && old.length) { old.forEach(k => { if (!S.data.marks[k]) S.data.marks[k] = { s: 'solved', t: today() }; }); store.set('done-problems', null); save(); }
+    store.set(HINT, true); store.set(CACHE, { user: S.user, data: S.data });
+  }
+  function signedOut() { S.user = null; S.data = blank(); store.set(HINT, null); store.set(CACHE, null); refresh(); }
+
+  /* ---------------------------------------------------------------- marks, reminders, streaks */
+  const markOf = key => (signedIn() && S.data.marks[key] ? S.data.marks[key].s : null);
+  function setMark(key, s) {
+    const m = S.data.marks;
+    if (!s || (m[key] && m[key].s === s)) delete m[key];
+    else m[key] = { s, t: today(), r: s === 'solved' ? null : (m[key] && m[key].r) || null };
+    practised(); save();
+  }
+  function setRemind(key, days) { const m = S.data.marks[key]; if (!m) return; m.r = days || null; m.t = today(); save(); }
+  function practised() { const d = today(); if (!S.data.days.includes(d)) { S.data.days.push(d); S.data.days = S.data.days.slice(-400); } }
+  function streak() {
+    const set = new Set(S.data.days); let d = today();
+    if (!set.has(d)) d--;           // yesterday still counts until today ends
+    let n = 0; while (set.has(d)) { n++; d--; }
+    return { n, today: set.has(today()), best: bestStreak() };
+  }
+  function bestStreak() { const ds = S.data.days.slice().sort((a, b) => a - b); let best = 0, run = 0; ds.forEach((d, i) => { run = i && d === ds[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); }); return best; }
+  function due() {
+    const t = today(), byKey = OM.byKey;
+    return Object.entries(S.data.marks).filter(([k, m]) => m.r && m.s !== 'solved' && t >= m.t + m.r && byKey[k]).map(([k, m]) => ({ r: byKey[k], m, late: t - (m.t + m.r) }))
+      .sort((a, b) => b.late - a.late);
+  }
+
+  /* ---------------------------------------------------------------- locks */
+  function locked(label, extra) {
+    return '<button type="button" class="lockbtn pressable' + (extra ? ' ' + extra : '') + '" data-locked="1" title="Sign up (free) to use this">' + LOCK + '<span>' + label + '</span></button>';
+  }
+  function toSignup() { store.set(BACK, location.hash || '#home'); location.hash = 'account-signup'; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-locked]'); if (!b) return;
+    e.preventDefault(); toSignup();
+  });
+
+  /* ---------------------------------------------------------------- on a problem card */
+  const simId = key => { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  function cardActions(r) {
+    if (!signedIn()) {
+      return '<div class="lacts locked-row">' + locked('Solved') + locked('Attempted') + locked('Stuck') + locked('Add to my set') + locked('Similar problems') + '</div>';
+    }
+    const m = S.data.marks[r.key], s = m ? m.s : null, picked = S.data.pick.includes(r.key);
+    return '<div class="lacts"><div class="markseg" role="group" aria-label="My progress on problem ' + esc(r.num) + '">' +
+      MARKS.map(([v, l]) => '<button type="button" class="pressable mk-' + v + '" data-mark="' + v + '" data-key="' + esc(r.key) + '" aria-pressed="' + (s === v) + '">' + l + '</button>').join('') + '</div>' +
+      (s && s !== 'solved' ? '<label class="remind">Remind me in <select data-remind="' + esc(r.key) + '">' +
+        [['', 'no reminder']].concat(REMIND.map(d => [String(d), d + ' days'])).map(([v, l]) => '<option value="' + v + '"' + (String(m.r || '') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' : '') +
+      '<button type="button" class="pickbtn pressable" data-pick="' + esc(r.key) + '" aria-pressed="' + picked + '">' + (picked ? 'In my set' : 'Add to my set') + '</button>' +
+      '<a class="simlink" href="#similar-' + simId(r.key) + '">Similar problems</a></div>';
+  }
+  function redrawCard(key) {
+    $$('.pcard[data-key]').forEach(c => {
+      if (c.dataset.key !== key) return;
+      const r = OM.byKey[key], old = c.querySelector('.lacts'); if (!old) return;
+      old.outerHTML = cardActions(r);
+      c.classList.toggle('is-done', markOf(key) === 'solved');
+    });
+    tray(); OM.markChanged && OM.markChanged();
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-mark]');
+    if (b) { setMark(b.dataset.key, b.dataset.mark); redrawCard(b.dataset.key); const nb = $$('[data-mark="' + b.dataset.mark + '"]').find(x => x.dataset.key === b.dataset.key); if (nb) nb.focus(); return; }
+    const p = e.target.closest('[data-pick]');
+    if (p) { const k = p.dataset.pick, i = S.data.pick.indexOf(k); if (i >= 0) S.data.pick.splice(i, 1); else if (S.data.pick.length < 60) S.data.pick.push(k); else { alert('A set holds up to 60 problems.'); return; } save(); redrawCard(k); return; }
+  });
+  document.addEventListener('change', e => {
+    const s = e.target.closest('select[data-remind]'); if (!s) return;
+    setRemind(s.dataset.remind, +s.value || null);
+  });
+
+  /* the picked set: a small tray at the foot of the screen while it holds problems */
+  function tray() {
+    let t = $('#picktray');
+    const n = signedIn() ? S.data.pick.length : 0;
+    if (!n || ['myset', 'print', 'test', 'account'].includes(document.body.dataset.view)) { if (t) t.remove(); return; }
+    if (!t) { t = document.createElement('a'); t.id = 'picktray'; t.className = 'picktray'; t.href = '#myset'; document.body.appendChild(t); }
+    t.innerHTML = 'My set: <b>' + n + '</b> ' + (n === 1 ? 'problem' : 'problems') + '<span class="sr">. Open it to print or share.</span>';
+  }
+
+  /* ---------------------------------------------------------------- the Problems page: tools for the filtered list */
+  function listTools(list, hash) {
+    const n = list.length;
+    if (!n) return '';
+    const five = Math.min(5, n), ten = Math.min(10, n), fifteen = Math.min(15, n);
+    if (!signedIn()) {
+      return '<div class="listtools"><span class="lt-label">With these ' + OM.fmt(n) + ' problems:</span>' + locked('Worksheet of 5, 10 or 15') + locked('Timed test') + locked('Share this view') + '</div>';
+    }
+    return '<div class="listtools"><span class="lt-label">With these ' + OM.fmt(n) + ' problems:</span>' +
+      '<span class="lt-group" role="group" aria-label="Make a worksheet">Worksheet of ' +
+        [five, ten, fifteen].filter((x, i, a) => a.indexOf(x) === i).map(k => '<button type="button" class="btn ghost sm pressable" data-sheet="' + k + '">' + k + '</button>').join('') + '</span>' +
+      '<span class="lt-group" role="group" aria-label="Start a timed test">Timed test ' +
+        (n >= 5 ? '<button type="button" class="btn ghost sm pressable" data-test="5">5 problems, 30 min</button>' : '') +
+        (n >= 10 ? '<button type="button" class="btn ghost sm pressable" data-test="10">10 problems, 60 min</button>' : '') +
+        (n < 5 ? '<span class="small muted">needs at least 5 problems</span>' : '') + '</span>' +
+      '<button type="button" class="btn ghost sm pressable" data-shareview="' + esc(hash) + '">Share this view</button>' +
+      '<span class="small muted lt-msg" role="status" aria-live="polite"></span></div>';
+  }
+  // a fair sample: problems with a picture first (they print), unsolved before solved, otherwise at random
+  function sample(list, k) {
+    const score = r => (r.pic ? 0 : 2) + (markOf(r.key) === 'solved' ? 4 : 0) + Math.random();
+    return list.map(r => [score(r), r]).sort((a, b) => a[0] - b[0]).slice(0, k).map(x => x[1]);
+  }
+  document.addEventListener('click', e => {
+    const sh = e.target.closest('[data-sheet]');
+    if (sh) {
+      const list = OM.currentList(), pick = sample(list, +sh.dataset.sheet);
+      S.data.sheet = { t: Date.now(), title: 'Worksheet: ' + OM.currentSummary(), keys: pick.map(r => r.key), from: location.hash.slice(1) };
+      save(); location.hash = 'worksheet'; return;
+    }
+    const ts = e.target.closest('[data-test]');
+    if (ts) {
+      const n = +ts.dataset.test, list = OM.currentList(), pick = sample(list, n);
+      if (S.data.test && !S.data.test.done && !confirm('A timed test is still running. Start a new one instead?')) return;
+      S.data.test = { t: Date.now(), start: null, mins: n === 5 ? 30 : 60, title: OM.currentSummary(), keys: pick.map(r => r.key), from: location.hash.slice(1), res: {}, done: false };
+      save(); location.hash = 'test'; return;
+    }
+    const sv = e.target.closest('[data-shareview]');
+    if (sv) {
+      // a filtered view is already a link; it is saved to the account too, so it shows under My progress
+      const url = location.origin + location.pathname + '#' + sv.dataset.shareview;
+      copy(url, sv.closest('.listtools').querySelector('.lt-msg'), 'Link copied. Anyone who opens it sees these filters; no account needed.');
+      api('POST', 'share', { kind: 'view', view: sv.dataset.shareview, title: OM.currentSummary() }).catch(() => {});
+    }
+  });
+  function copy(text, msgEl, okText) {
+    const done = ok => { if (msgEl) msgEl.innerHTML = ok ? esc(okText) : 'Copy this link: <input class="input copyfield" readonly value="' + esc(text) + '">'; const f = msgEl && msgEl.querySelector('.copyfield'); if (f) { f.focus(); f.select(); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); else done(false);
+  }
+
+  /* ---------------------------------------------------------------- problem of the day */
+  // the same problem for everyone on a given day: chosen from problems with a picture, by the date
+  function potd(o) {
+    const pool = OM.TAGGED.filter(r => r.o === o && r.pic);
+    if (!pool.length) return null;
+    let h = 2166136261; const s = o + today(); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return pool[(h >>> 0) % pool.length];
+  }
+  function homePractice() {
+    const box = $('#home-practice'); if (!box) return;
+    if (!signedIn()) {
+      box.innerHTML = '<div class="wrap practice locked-card"><div><h2 class="h2">Problem of the day, and a streak</h2>' +
+        '<p class="small muted">A new BdMO and BdPhO problem every day, a streak for each day you practise, and reminders for the problems you got stuck on.</p></div>' +
+        locked('Sign up free to start', 'big') + '</div>';
+      return;
+    }
+    const st = streak(), d = due();
+    box.innerHTML = '<div class="wrap practice"><div class="pr-head"><h2 class="h2">Your practice</h2><a href="#me">My progress</a></div>' +
+      '<div class="pr-grid"><div class="streakbox"><span class="big">' + st.n + '</span> <span>' + (st.n === 1 ? 'day' : 'days') + ' in a row</span>' +
+      '<p class="small muted">' + (st.today ? 'You have practised today.' : 'Mark a problem today to keep it going.') + (d.length ? ' <a href="#me-due">' + d.length + ' reminder' + (d.length === 1 ? '' : 's') + ' due</a>.' : '') + '</p></div>' +
+      ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<a class="potd" href="#similar-' + simId(r.key) + '"><span class="small muted">Problem of the day, ' + o + '</span><b>' + esc(OM.paperHead(r.p)) + ' ' + esc(OM.catLabel(r.cat)) + ', problem ' + esc(r.num) + '</b><span class="small">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></a>' : ''; }).join('') +
+      '</div></div>';
+  }
+
+  /* ---------------------------------------------------------------- views */
+  const view = name => $('#v-' + name);
+  function problemCards(rows, opts) { return '<ul class="plist' + (opts && opts.compact ? ' compact' : '') + '">' + rows.map(r => OM.probCard(r)).join('') + '</ul>'; }
+  const needAccount = (name, what) => {
+    view(name).innerHTML = '<div class="wrap viewhead"><h1 class="title">' + esc(what) + '</h1><p class="lede">This needs a free account. It keeps your progress and your sets, on every device you sign in on.</p>' +
+      '<p><a class="btn pressable" href="#account-signup">Create a free account</a> <a class="btn ghost pressable" href="#account-signin">Sign in</a></p></div>';
+  };
+
+  /* similar problems: sharing a technique (subtopic) first, then the same topics, then the same main topic */
+  function similar(tokens) {
+    const id = tokens[0], r = OM.ROWS.find(x => simId(x.key) === id);
+    const v = view('similar');
+    if (!r) { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Problem not found</h1><p class="lede">This link points to a problem the archive no longer lists. <a href="#problems">Browse problems by topic</a>.</p></div>'; return; }
+    if (!signedIn()) { needAccount('similar', 'Similar problems'); return; }
+    const subs = [...r.tags].filter(t => t.includes('/')), mainT = [...r.tPrim];
+    const seen = new Set([r.key]);
+    const pool = OM.TAGGED.filter(x => x.o === r.o && x.key !== r.key);
+    const score = x => (x.cat === r.cat ? 2 : 0) + (x.y && r.y ? -Math.abs(x.y - r.y) / 20 : 0);
+    const take = (f, n) => pool.filter(x => !seen.has(x.key) && f(x)).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, n).map(z => { seen.add(z[1].key); return z[1]; });
+    const bySub = subs.length ? take(x => subs.some(s => x.tags.has(s)), 12) : [];
+    const sameSet = take(x => x.tAll.size === r.tAll.size && [...r.tAll].every(t => x.tAll.has(t)), 12);
+    const sameMain = take(x => mainT.some(t => x.tPrim.has(t)) && x.cat === r.cat, 12);
+    const sec = (h, sub, rows) => rows.length ? '<h2 class="h2 simh">' + esc(h) + ' <span class="muted small">' + rows.length + '</span></h2><p class="small muted">' + esc(sub) + '</p>' + problemCards(rows) : '';
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Similar problems</h1><p class="lede">Problems that share a technique or a topic with this one, closest first: same category, then nearby years.</p></div>' +
+      '<div class="wrap">' + problemCards([r]) +
+      sec('Same technique', 'They share a subtopic: ' + subs.map(OM.tagLabel).join(', ') + '.', bySub) +
+      sec('Same mix of topics', 'Tagged with exactly ' + [...r.tAll].map(t => OM.TOPIC[t].label).join(' and ') + '.', sameSet) +
+      sec('Same main topic, same category', OM.catLabel(r.cat) + ' problems whose main topic is ' + mainT.map(t => OM.TOPIC[t].label).join(' or ') + '.', sameMain) +
+      (!bySub.length && !sameSet.length && !sameMain.length ? '<p class="empty-state">No similar problems found in the archive yet.</p>' : '') + '</div>';
+  }
+
+  /* a set of problems: picked (#myset), generated (#worksheet), or opened from a shared link (#set-<id>) */
+  function setView(name, title, keys, opts) {
+    const rows = keys.map(k => OM.byKey[k]).filter(Boolean);
+    const gone = keys.length - rows.length;
+    const v = view(name);
+    const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Save a copy to my sets</button>' : '') :
+      '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
+      '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
+      (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
+      (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty my set</button>' : '') +
+      '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Save to my sets</button>';
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">' + esc(title) + '</h1>' +
+      '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
+      '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
+      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems by topic</a>, press "Add to my set" on a problem, or make a worksheet from a filtered list.</p>') + '</div>';
+    v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
+  }
+  document.addEventListener('click', e => {
+    const p = e.target.closest('[data-print]');
+    if (p) { const v = view(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]')); return; }
+    const s = e.target.closest('[data-shareset]');
+    if (s) {
+      const v = view(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
+      if (!keys.length) return;
+      s.disabled = true; msg.textContent = 'Making a link...';
+      api('POST', 'share', { kind: 'set', items: keys, title: v.dataset.title }).then(r => { s.disabled = false; copy(location.origin + location.pathname + '#set-' + r.id, msg, 'Link copied. Anyone who opens it sees these problems; no account needed.'); })
+        .catch(er => { s.disabled = false; msg.textContent = er.message; });
+      return;
+    }
+    const k = e.target.closest('[data-keepset]');
+    if (k) {
+      const v = view(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
+      const title = prompt('Name this set:', v.dataset.title || 'My set'); if (title === null) return;
+      S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My set', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
+      v.querySelector('.setmsg').textContent = 'Saved under My progress.'; return;
+    }
+    if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of your set?')) { S.data.pick = []; save(); route(); } return; }
+    if (e.target.closest('[data-regen]')) {
+      const from = S.data.sheet && S.data.sheet.from; if (from) { location.hash = from; setTimeout(() => { const b = $('[data-sheet="' + S.data.sheet.keys.length + '"]'); if (b) b.click(); }, 300); }
+      return;
+    }
+    if (e.target.closest('[data-savecopy]')) {
+      const v = view('set'); S.data.sets.unshift({ t: Date.now(), title: v.dataset.title, keys: JSON.parse(v.dataset.keys || '[]') }); save();
+      v.querySelector('.setmsg').textContent = 'Saved under My progress.';
+    }
+  });
+  function sharedSet(tokens) {
+    const id = tokens[0], v = view('set');
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">A shared set</h1><p class="lede">Loading...</p></div>';
+    fetch('/api/account/share?id=' + encodeURIComponent(id)).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+      if (!ok) throw new Error(j.error || 'This link does not work.');
+      const s = j.share;
+      if (s.kind === 'view') { location.replace('#' + s.view); return; }
+      setView('set', s.title || 'A shared set', s.items, { readOnly: true, lede: 'Shared by link' });
+    }).catch(er => { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">This link does not work</h1><p class="lede">' + esc(er.message) + ' <a href="#problems">Browse problems by topic</a>.</p></div>'; });
+  }
+
+  /* printing: a clean sheet of the problems' pictures, numbered, with where each comes from */
+  function printSet(title, keys) {
+    const rows = keys.map(k => OM.byKey[k]).filter(Boolean);
+    const box = $('#printsheet');
+    box.innerHTML = '<h1>' + esc(title) + '</h1><p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ' from the Olympiad Paper Archive.</p>' +
+      '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num) + '</p>' +
+        (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" alt="">' : '<p class="pnopic">No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.</p>') + '</li>').join('') + '</ol>';
+    document.body.classList.add('printing');
+    const imgs = $$('img', box), wait = imgs.map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; }));
+    Promise.race([Promise.all(wait), new Promise(r => setTimeout(r, 6000))]).then(() => { window.print(); });
+  }
+  addEventListener('afterprint', () => document.body.classList.remove('printing'));
+
+  /* the timed test: the clock runs from the first "Start", survives a reload, and stops at the time set */
+  let tick = null;
+  function testView() {
+    const v = view('test');
+    if (!signedIn()) { needAccount('test', 'Timed test'); return; }
+    const T = S.data.test;
+    if (!T) { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Timed test</h1><p class="lede">No test is running. On <a href="#problems">Problems by topic</a>, choose your filters, then press "5 problems, 30 min" or "10 problems, 60 min".</p></div>' + pastTests(); return; }
+    const rows = T.keys.map(k => OM.byKey[k]).filter(Boolean);
+    const left = () => T.start ? Math.max(0, T.start + T.mins * 60000 - Date.now()) : T.mins * 60000;
+    const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const over = T.done || (T.start && left() === 0);
+    v.innerHTML = '<div class="testbar"><div class="wrap"><span class="tb-title">' + esc(T.title) + '</span>' +
+      '<span class="tb-clock' + (over ? ' over' : '') + '" id="tb-clock" role="timer" aria-live="off">' + (over ? 'Time is up' : clock(left())) + '</span>' +
+      (T.start ? (over ? '' : '<button type="button" class="btn sm pressable" id="tb-finish">Finish now</button>') : '<button type="button" class="btn sm pressable" id="tb-start">Start the clock</button>') +
+      '<button type="button" class="btn ghost sm pressable" id="tb-quit">' + (over ? 'Close' : 'Give up') + '</button></div></div>' +
+      '<div class="wrap viewhead"><h1 class="title">Timed test: ' + rows.length + ' problems, ' + T.mins + ' minutes</h1>' +
+      '<p class="lede">' + (T.start ? (over ? 'Mark each problem below, then save: your marks and the test go to My progress.' : 'Work on paper. When you are done, press Finish now.') : 'The problems show when you start the clock. You can reload the page; the clock keeps running.') + '</p></div>' +
+      (T.start ? '<div class="wrap"><ol class="testlist">' + rows.map((r, i) => '<li class="trow"><div class="tnum">' + (i + 1) + '</div><div>' + OM.pictureOf(r) +
+        '<p class="small muted">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat)) + '</p>' +
+        (over ? '<div class="markseg" role="group" aria-label="How did problem ' + (i + 1) + ' go?">' + MARKS.map(([mv, l]) => '<button type="button" class="pressable mk-' + mv + '" data-tres="' + mv + '" data-key="' + esc(r.key) + '" aria-pressed="' + (T.res[r.key] === mv) + '">' + l + '</button>').join('') + '</div>' : '') +
+        '</div></li>').join('') + '</ol>' +
+        (over ? '<div class="setacts"><button type="button" class="btn pressable" id="tb-save">Save my results</button><span class="small muted" id="tb-msg"></span></div>' : '') + '</div>' : '');
+    clearInterval(tick);
+    if (T.start && !over) tick = setInterval(() => {
+      const c = $('#tb-clock'); if (!c || document.body.dataset.view !== 'test') { clearInterval(tick); return; }
+      const l = left(); c.textContent = clock(l);
+      if (l === 0) { clearInterval(tick); testView(); }
+    }, 1000);
+    const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
+    on('#tb-start', () => { T.start = Date.now(); practised(); save(); testView(); });
+    on('#tb-finish', () => { if (confirm('Finish the test now?')) { T.done = true; T.used = Date.now() - T.start; save(); testView(); } });
+    on('#tb-quit', () => { if (over || confirm('Stop this test? It will not be saved.')) { S.data.test = null; save(); location.hash = T.from || 'problems'; } });
+    on('#tb-save', () => {
+      T.keys.forEach(k => { const s = T.res[k]; if (s) S.data.marks[k] = { s, t: today(), r: s === 'solved' ? null : (S.data.marks[k] && S.data.marks[k].r) || null }; });
+      S.data.tests.unshift({ t: T.t, title: T.title, mins: T.mins, used: T.used || T.mins * 60000, keys: T.keys, res: T.res });
+      S.data.tests = S.data.tests.slice(0, 50); S.data.test = null; practised(); save();
+      location.hash = 'me';
+    });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-tres]'); if (!b || !S.data.test) return;
+    const k = b.dataset.key; S.data.test.res[k] = S.data.test.res[k] === b.dataset.tres ? undefined : b.dataset.tres; save();
+    $$('[data-tres]').filter(x => x.dataset.key === k).forEach(x => x.setAttribute('aria-pressed', String(S.data.test.res[k] === x.dataset.tres)));
+  });
+  function pastTests() {
+    if (!signedIn() || !S.data.tests.length) return '';
+    return '<div class="wrap"><h2 class="h2">Past tests</h2><ul class="rows">' + S.data.tests.slice(0, 10).map(t => {
+      const n = t.keys.length, sol = t.keys.filter(k => t.res[k] === 'solved').length;
+      return '<li class="prow"><div><div class="t">' + esc(t.title) + '</div><div class="m">' + new Date(t.t).toLocaleDateString('en-GB') + ', ' + n + ' problems in ' + Math.round(t.used / 60000) + ' of ' + t.mins + ' minutes</div></div><div class="acts"><b>' + sol + ' of ' + n + ' solved</b></div></li>';
+    }).join('') + '</ul></div>';
+  }
+
+  /* My progress */
+  const ME = { o: 'BdMO', cat: 'Secondary' };
+  function meView(tokens) {
+    const v = view('me');
+    if (!signedIn()) { needAccount('me', 'My progress'); return; }
+    if (S.data.pref.o) { ME.o = S.data.pref.o; ME.cat = S.data.pref.cat || ''; }
+    const st = streak(), d = due(), marks = Object.entries(S.data.marks).filter(([k]) => OM.byKey[k]);
+    const count = s => marks.filter(([, m]) => m.s === s).length;
+    const rows = OM.TAGGED.filter(r => r.o === ME.o && (!ME.cat || r.cat === ME.cat));
+    const bars = A.topics[ME.o].map(([t, l]) => {
+      const inT = rows.filter(r => r.tAll.has(t)), n = inT.length; if (!n) return '';
+      const c = s => inT.filter(r => markOf(r.key) === s).length, so = c('solved'), at = c('attempted'), sk = c('stuck');
+      return '<li><span class="bl"><a href="#problems-' + ME.o.toLowerCase() + (ME.cat ? '-' + OM.catSlug(ME.cat) : '') + '-' + t.toLowerCase() + '">' + esc(l) + '</a>: ' + so + ' of ' + n + ' solved</span>' +
+        '<span class="track" role="img" aria-label="' + esc(l + ': ' + so + ' solved, ' + at + ' attempted, ' + sk + ' stuck, of ' + n) + '"><span class="seg-s" style="width:' + (so / n * 100).toFixed(2) + '%"></span><span class="seg-a" style="width:' + (at / n * 100).toFixed(2) + '%"></span><span class="seg-k" style="width:' + (sk / n * 100).toFixed(2) + '%"></span></span></li>';
+    }).join('');
+    const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
+    const days = new Set(S.data.days);
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders and sets are saved to your account.</p><p class="small muted" id="me-sync" role="status"></p></div>' +
+      '<div class="wrap me-grid">' +
+      '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
+        '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
+        '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
+      '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
+      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems by topic ("My marks" under More filters).</p></section>' +
+      '</div>' +
+      '<div class="wrap" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
+      '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
+        '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
+        '<p class="small muted"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
+      '<div class="wrap"><h2 class="h2">My sets</h2>' + (S.data.pick.length ? '<p><a href="#myset">My set: ' + S.data.pick.length + ' picked problems</a></p>' : '') +
+        (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#saved-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No saved sets yet.</p>') + '</div>' +
+      pastTests() +
+      '<div class="wrap"><h2 class="h2">Account</h2><form class="acctform" id="me-profile" novalidate>' +
+        '<label>Full name <input class="input" name="name" maxlength="80" value="' + esc(S.user.name) + '" required></label>' +
+        '<label>Country <span class="muted">(optional)</span> <input class="input" name="country" maxlength="60" value="' + esc(S.user.country || '') + '"></label>' +
+        '<label>City <span class="muted">(optional)</span> <input class="input" name="city" maxlength="80" value="' + esc(S.user.city || '') + '"></label>' +
+        '<div class="setacts"><button type="submit" class="btn sm pressable">Save details</button><button type="button" class="btn ghost sm pressable" id="me-out">Sign out</button><button type="button" class="btn ghost sm pressable danger" id="me-del">Delete my account</button></div><p class="small muted" id="me-msg" role="status"></p></form></div>';
+    syncNote();
+    const oSeg = $('#me-o'); OM.bindSeg(oSeg, val => { ME.o = val; ME.cat = val === 'BdMO' ? 'Secondary' : 'C'; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); }); OM.placeThumb(oSeg, false);
+    $('#me-cat').addEventListener('change', e => { ME.cat = e.target.value; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); });
+    $('#me-profile').addEventListener('submit', e => {
+      e.preventDefault(); const f = e.target, msg = $('#me-msg');
+      api('POST', 'profile', { name: f.name.value, country: f.country.value, city: f.city.value }).then(r => { S.user = r.user; store.set(CACHE, { user: S.user, data: S.data }); msg.textContent = 'Saved.'; }).catch(er => { msg.textContent = er.message; });
+    });
+    $('#me-out').addEventListener('click', () => { clearTimeout(S.saving); api('POST', 'data', { data: S.data }).catch(() => {}).then(() => api('POST', 'signout')).catch(() => {}).then(() => { signedOut(); location.hash = 'home'; }); });
+    $('#me-del').addEventListener('click', () => {
+      if (!confirm('Delete your account, with all your marks and sets? This cannot be undone.')) return;
+      api('POST', 'delete').then(() => { signedOut(); location.hash = 'home'; }).catch(er => { $('#me-msg').textContent = er.message; });
+    });
+    if (tokens && tokens[0] === 'due') requestAnimationFrame(() => $('#me-due').scrollIntoView());
+  }
+  document.addEventListener('click', e => {
+    const d = e.target.closest('[data-dropset]'); if (d) { if (confirm('Delete this set?')) { S.data.sets.splice(+d.dataset.dropset, 1); save(); meView(); } return; }
+    const st = e.target.closest('a[data-status]'); if (st) { OM.setStatusFilter(st.dataset.status); }
+  });
+
+  /* ---------------------------------------------------------------- the account page: sign up or sign in */
+  const FLOW = ['Mark a problem solved, attempted or stuck', 'Get reminded of a stuck problem in 3, 7 or 21 days', 'See how much of each topic you have solved',
+    'Keep a daily streak going', 'A new problem of the day, every day', 'Find similar problems, by technique', 'Make a worksheet of 5, 10 or 15 problems',
+    'Take a timed test: 5 problems in 30 minutes', 'Print a clean set of problems', 'Send a set to your class with one link', 'Pick up where you left off, on any device'];
+  const ACC = { step: 'form', email: '', mode: 'signup' };
+  function accountView(tokens) {
+    const v = view('account');
+    if (signedIn()) { location.replace('#me'); return; }
+    if (tokens[0] === 'signin' || tokens[0] === 'signup') { if (ACC.mode !== tokens[0]) ACC.step = 'form'; ACC.mode = tokens[0]; }
+    const up = ACC.mode === 'signup';
+    const flow = FLOW.map(t => '<li>' + esc(t) + '</li>').join('');
+    const form = ACC.step === 'code'
+      ? '<h1 class="title">Check your email</h1><p class="lede">We sent a 6-digit code to <b>' + esc(ACC.email) + '</b>. Enter it here to ' + (up ? 'finish making your account' : 'sign in') + '.</p>' +
+        '<form class="acctform" id="acc-code" novalidate><label>Code <input class="input codein" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>' +
+        '<button type="submit" class="btn pressable wide">' + (up ? 'Confirm and sign in' : 'Sign in') + '</button>' +
+        '<p class="small muted">No email? Check your spam folder, or <button type="button" class="linkbtn" id="acc-resend">send a new code</button>. <button type="button" class="linkbtn" id="acc-back">Use a different email</button></p>' +
+        '<p class="repmsg" id="acc-msg" role="status" aria-live="polite"></p></form>'
+      : '<h1 class="title">' + (up ? 'Create your account' : 'Sign in') + '</h1><p class="lede">' + (up ? 'It is free. We email you a 6-digit code to confirm your address, then you are signed in. Each later sign-in asks for a new code.' : 'Enter your email and password; we then email you a 6-digit code.') + '</p>' +
+        '<form class="acctform" id="acc-form" novalidate>' +
+        (up ? '<label>Full name <input class="input" name="name" autocomplete="name" maxlength="80" required></label>' : '') +
+        '<label>Email address <input class="input" name="email" type="email" autocomplete="email" maxlength="254" required value="' + esc(ACC.email) + '"></label>' +
+        '<label>Password <span class="pwrow"><input class="input" name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" maxlength="128" required><button type="button" class="linkbtn" id="acc-show" aria-pressed="false">Show</button></span></label>' +
+        (up ? '<p class="small muted hint">At least 8 characters, with at least 5 different ones.</p>' +
+          '<label>Country of residence <span class="muted">(optional)</span> <input class="input" name="country" autocomplete="country-name" maxlength="60"></label>' +
+          '<label>City <span class="muted">(optional)</span> <input class="input" name="city" autocomplete="address-level2" maxlength="80"></label>' +
+          '<p class="small muted hint">Country and city are optional. They are never shown to anyone.</p>' : '') +
+        '<button type="submit" class="btn pressable wide">' + (up ? 'Create account' : 'Continue') + '</button>' +
+        '<p class="small">' + (up ? 'Already have an account? <a href="#account-signin">Sign in</a>' : 'New here? <a href="#account-signup">Create a free account</a>') + '</p>' +
+        '<p class="repmsg" id="acc-msg" role="status" aria-live="polite"></p></form>';
+    v.innerHTML = '<div class="acct"><aside class="acct-side"><a class="acct-back" href="' + esc(store.get(BACK) || '#home') + '">Back</a>' +
+      '<h2 class="acct-h">One free account for every practice tool</h2>' +
+      '<div class="flowbox" aria-hidden="true"><ul class="flow">' + flow + flow + '</ul></div>' +
+      '<ul class="sr">' + flow + '</ul>' +
+      '<dl class="facts"><div><dt>Free</dt><dd>The account costs nothing.</dd></div><div><dt>Your progress, saved</dt><dd>Marks, reminders, streaks and sets, on every device you sign in on.</dd></div>' +
+      '<div><dt>A code by email</dt><dd>Each sign-in is confirmed with a 6-digit code.</dd></div></dl>' +
+      '<p class="small muted">Papers, problems and topic charts work without an account. So do reporting a mistake and sending us a paper.</p></aside>' +
+      '<div class="acct-main">' + form + '</div></div>';
+    const msg = $('#acc-msg');
+    const fail = er => { msg.textContent = er.status === 503 ? 'Accounts are not switched on yet. Please try again another day.' : er.message; $$('#v-account button[type=submit]').forEach(b => { b.disabled = false; }); };
+    const f = $('#acc-form');
+    if (f) {
+      $('#acc-show').addEventListener('click', e => { const p = f.password, on = p.type === 'password'; p.type = on ? 'text' : 'password'; e.target.textContent = on ? 'Hide' : 'Show'; e.target.setAttribute('aria-pressed', String(on)); });
+      f.addEventListener('submit', e => {
+        e.preventDefault(); const b = f.querySelector('button[type=submit]');
+        const body = { email: f.email.value.trim(), password: f.password.value };
+        if (up) Object.assign(body, { name: f.name.value.trim(), country: f.country.value.trim(), city: f.city.value.trim() });
+        if (up && !body.name) { msg.textContent = 'Please enter your name.'; f.name.focus(); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(body.email)) { msg.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
+        if (up && (body.password.length < 8 || new Set(body.password).size < 5)) { msg.textContent = 'The password needs at least 8 characters, with at least 5 different ones.'; f.password.focus(); return; }
+        b.disabled = true; msg.textContent = up ? 'Making your account...' : 'Checking...';
+        api('POST', up ? 'signup' : 'signin', body).then(r => { ACC.email = r.email; ACC.step = 'code'; accountView([]); const c = $('#acc-code .codein'); if (c) c.focus(); }).catch(fail);
+      });
+      (up ? f.name : f.email).focus({ preventScroll: true });
+    }
+    const c = $('#acc-code');
+    if (c) {
+      c.addEventListener('submit', e => {
+        e.preventDefault(); const b = c.querySelector('button[type=submit]'); b.disabled = true; msg.textContent = 'Checking the code...';
+        api('POST', 'verify', { email: ACC.email, code: c.code.value.trim() }).then(r => {
+          setUser(r.user, r.data); if (!r.data) save();
+          ACC.step = 'form'; const back = store.get(BACK); store.set(BACK, null); refresh();
+          location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me';
+        }).catch(fail);
+      });
+      $('#acc-resend').addEventListener('click', () => { msg.textContent = 'Sending a new code...'; api('POST', 'resend', { email: ACC.email }).then(() => { msg.textContent = 'A new code is on its way.'; }).catch(fail); });
+      $('#acc-back').addEventListener('click', () => { ACC.step = 'form'; accountView([]); });
+    }
+  }
+
+  /* ---------------------------------------------------------------- header button, and redrawing after a change */
+  function header() {
+    const b = $('#acct-btn'); if (!b) return;
+    if (signedIn()) {
+      const n = due().length, initials = (S.user.name || S.user.email || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      b.href = '#me'; b.className = 'acctbtn in'; b.innerHTML = '<span class="av" aria-hidden="true">' + esc(initials) + '</span><span class="sr">My progress</span>' + (n ? '<span class="due" title="' + n + ' reminders due">' + n + '<span class="sr"> reminders due</span></span>' : '');
+      b.title = 'My progress';
+    } else { b.href = '#account-signin'; b.className = 'acctbtn'; b.textContent = 'Sign in'; b.title = 'Sign in or create a free account'; }
+  }
+  function route() { if (OM && OM.route) OM.route(); }
+  function refresh() { header(); homePractice(); tray(); route(); }
+
+  /* ---------------------------------------------------------------- start */
+  function init(om) {
+    OM = om; A = om.A;
+    const cached = store.get(CACHE);
+    if (cached && cached.user) { S.user = cached.user; S.data = normal(cached.data); }
+    header(); homePractice(); tray();
+    // ask the server only when this browser has signed in before (saves a call on every visit)
+    if (store.get(HINT) && /^https?:$/.test(location.protocol)) {
+      api('GET', 'me').then(r => {
+        // changes made here while the account could not be reached win; otherwise the account's copy does
+        const dirty = cached && cached.dirty && cached.user && cached.user.email === r.user.email;
+        S.user = r.user;
+        if (dirty || !r.data) { save(); } else { S.data = normal(r.data); store.set(CACHE, { user: S.user, data: S.data, dirty: false }); }
+        refresh();
+      }).catch(e => { if (e.status === 401 || e.status === 403) signedOut(); else { S.offline = true; } });
+    }
+  }
+  const views = { account: accountView, me: meView, similar, set: sharedSet, test: testView,
+    myset: () => signedIn() ? setView('myset', 'My set', S.data.pick, { clear: true, lede: 'Problems you picked with "Add to my set"' }) : needAccount('myset', 'My set'),
+    worksheet: () => signedIn() ? (S.data.sheet ? setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { regen: true, lede: 'Chosen at random from your filters, problems with a picture first' }) : setView('worksheet', 'Worksheet', [], {})) : needAccount('worksheet', 'Worksheet'),
+    saved: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('saved', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('saved', 'Saved set'),
+  };
+  return { init, views, locked, cardActions, listTools, markOf, signedIn, tray, homePractice, header, simId,
+    statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
+})();

@@ -82,7 +82,7 @@ createServer(async (req, res) => {
   if (u.pathname.startsWith('/api/account/')) {
     if (off) return json(503, { error: 'Accounts are not switched on yet.' });
     const r = u.pathname.slice('/api/account/'.length);
-    if (r === 'share') { const x = shares[u.searchParams.get('id')]; return x ? json(200, { share: { ...x, owner: undefined } }) : json(404, { error: 'This link does not lead to a set any more. It may have been deleted.' }); }
+    if (r === 'share' && req.method === 'GET') { const x = shares[u.searchParams.get('id')]; return x ? json(200, { share: { ...x, owner: undefined } }) : json(404, { error: 'This link does not lead to a set any more. It may have been deleted.' }); }
     const fn = account[req.method + ' ' + r];
     if (!fn) return json(404, { error: 'No such route.' });
     const [code, body] = await fn(req.method === 'POST' ? await readJson(req) : {});

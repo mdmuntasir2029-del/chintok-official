@@ -7,6 +7,7 @@ if (!window.ARCHIVE) {
     '<button type="button" class="btn pressable" onclick="location.reload()">Try again</button></div>';
 } else {
 const A = window.ARCHIVE;
+const CONTACT_ADDR = 'mdmuntasir.2029@gmail.com';   // also on the About page
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,19 +53,15 @@ const ROWS = A.problems.map((r, i) => {
 });
 const TAGGED = ROWS.filter(r => r.st !== 'u');
 
-/* ------------------------------------------------------------ problems marked done (kept in this browser only) */
+/* ------------------------------------------------------------ problem keys, and the learner's marks (learn.js) */
 // a problem's key is its paper file, category and number, which survive a rebuild of the data; the few rows that share
 // all three get their order among those rows added
 { const seen = {}; for (const r of ROWS) { const k = r.p.f + '#' + r.cat + '#' + r.num; seen[k] = (seen[k] || 0) + 1; r.key = seen[k] > 1 ? k + '#' + seen[k] : k; } }
-const DONE_KEY = 'done-problems';
-let doneSaves = true;
-const DONE = (() => { try { const v = JSON.parse(localStorage.getItem(DONE_KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { doneSaves = false; return new Set(); } })();
-function saveDone() {
-  try { localStorage.setItem(DONE_KEY, JSON.stringify(Array.from(DONE))); doneSaves = true; } catch (e) { doneSaves = false; }
-}
+const BY_KEY = {}; for (const r of ROWS) BY_KEY[r.key] = r;
+// Solved, attempted and stuck marks need an account (learn.js keeps them); without learn.js, nothing is marked
+const L = window.LEARN || null;
+const markOf = key => (L ? L.markOf(key) : null);
 const CHECK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="ring" cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="tick" d="M4.8 8.3l2.2 2.2 4.2-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const doneButton = (key, done, num) => '<button type="button" class="donebtn pressable" data-done="' + esc(key) + '" aria-pressed="' + done + '" aria-label="Done, problem ' + esc(num) + '" title="Saved in this browser only">' +
-  CHECK + '<span class="dl" aria-hidden="true">' + (done ? 'Done' : 'Mark done') + '</span></button>';   // one fixed name; pressed or not says the state
 
 /* topic statistics, the same method as the archive's analysis (verified at build time) */
 function stats(rows) {
@@ -166,7 +163,8 @@ addEventListener('resize', () => $$('.seg').forEach(s => placeThumb(s, false)));
 const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
-const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'settings'];
+const LEARN_VIEWS = L ? Object.keys(L.views) : [];
+const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'settings'].concat(LEARN_VIEWS);
 // The study plan is shown only on the staging deployment (Vercel's branch URL contains "-git-staging-")
 // and when the site is opened locally; the production site leaves it out.
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
@@ -194,6 +192,8 @@ function route() {
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
+  if (LEARN_VIEWS.includes(view)) L.views[view](tokens);
+  if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
   if (view === 'settings' && tokens[0] === 'report') requestAnimationFrame(() => $('#set-report').scrollIntoView({ block: 'start' }));
@@ -202,7 +202,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'My set', worksheet: 'Worksheet', saved: 'Saved set' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
@@ -654,7 +654,7 @@ function baseRows(s, ignore) {
     (!s.q || qWords(s.q).every(w => wordHit(w, r.p))) &&
     (!s.hideRep || !r.rep) &&
     (!s.pics || r.pic) &&
-    (!s.status || (s.status === 'done') === DONE.has(r.key)));
+    (!s.status || (s.status === 'none' ? !markOf(r.key) : markOf(r.key) === s.status)));
 }
 function topicMatch(r, s) {
   if (s.sub) return s.main ? r.prim.includes(s.sub) : r.tags.has(s.sub);
@@ -718,7 +718,8 @@ function renderProbFilters() {
       '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), QS.rg) + '</select></div>' +
       (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), QS.region) + '</select></div>' : '') +
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
-      '<div class="field"><label for="qf-status">Done</label><select id="qf-status">' + options([['', 'All problems'], ['todo', 'Not done yet'], ['done', 'Done only']], QS.status) + '</select></div>' +
+      (L && L.signedIn() ? '<div class="field"><label for="qf-status">My marks</label><select id="qf-status">' + options(L.statusOptions(), QS.status) + '</select></div>' :
+        L ? '<div class="field"><span class="flabel">My marks</span>' + L.locked('Solved, attempted, stuck') + '</div>' : '') +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], QS.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
@@ -727,7 +728,6 @@ function renderProbFilters() {
       '<span class="checkinfo"><label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
         infoSign(['Some problems were set in two categories, for example the same problem in the Secondary and the Higher Secondary paper.',
           'Tick this to hide the extra copy, so each of those problems is listed only once.'], 'What this means') + '</span>' +
-      (DONE.size ? '<button type="button" class="btn ghost sm pressable" id="qf-undone">Clear all ' + plural(DONE.size, 'done mark') + '</button>' : '') +
     '</div></details>';
   $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
   const rerender = () => { QS.limit = 48; syncProbHash(); renderProblems(); };
@@ -759,11 +759,6 @@ function renderProbFilters() {
     const pr = PRESETS[QS.o].find(([l]) => l === b.dataset.preset)[1], st = presetState(QS.o, pr);
     Object.assign(QS, sameState(QS, st) ? QS_CLEAR : st); rerender();
   }));
-  const undone = $('#qf-undone');
-  if (undone) undone.addEventListener('click', () => {
-    if (!confirm('Clear all ' + plural(DONE.size, 'done mark') + ' in this browser? This cannot be undone.')) return;
-    DONE.clear(); saveDone(); rerender();
-  });
   const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { QS.paper = null; rerender(); });
   placeThumb($('#qf-o'), false);
   // phones: a chip row that scrolls sideways fades at the edge where more chips are hidden
@@ -777,13 +772,11 @@ function renderProbFilters() {
     }
   });
 }
-/* how many of the listed problems are marked done; said once storage fails, so nobody trusts marks that will vanish */
+/* how many of the listed problems the learner has solved */
 let lastList = [];
 function doneNote() {
-  const n = lastList.reduce((a, r) => a + (DONE.has(r.key) ? 1 : 0), 0);
-  $('#prob-done').innerHTML = (n ? CHECK + '<span>' + fmt(n) + ' of these done</span>' : '') +
-    (doneSaves ? '' : '<span class="warnline">This browser is not saving done marks; they last until the page is closed.</span>');
-  const u = $('#qf-undone'); if (u) { u.textContent = 'Clear all ' + plural(DONE.size, 'done mark'); u.hidden = !DONE.size; }
+  const n = lastList.reduce((a, r) => a + (markOf(r.key) === 'solved' ? 1 : 0), 0);
+  $('#prob-done').innerHTML = n ? CHECK + '<span>' + fmt(n) + ' of these solved</span>' : '';
 }
 /* the filters are redrawn on every change: remember which control had keyboard focus, and give it back after */
 const FOCUS_ATTRS = ['data-c', 'data-t', 'data-pair', 'data-preset', 'data-v'];
@@ -809,13 +802,14 @@ function renderProblemsNow() {
   else list.sort((a, b) => { const ka = key(a), kb = key(b); const d = QS.sort === 'old' ? (ka[0] - kb[0]) : (kb[0] - ka[0]); return d || A.rounds.indexOf(ka[1]) - A.rounds.indexOf(kb[1]) || String(ka[2]).localeCompare(kb[2]) || A.cats[QS.o].indexOf(ka[3]) - A.cats[QS.o].indexOf(kb[3]) || ka[4] - kb[4]; });
   $('#prob-count').textContent = plural(list.length, 'problem');
   lastList = list; doneNote();
+  $('#prob-tools').innerHTML = L ? L.listTools(list, location.hash.slice(1) || 'problems') : '';
   // with one paper chosen, its own year, round, region and category are already in its name
   const pf = QS.paper !== null ? paperFilters(QS.paper) : {}, own = k => QS.paper !== null && QS[k] === pf[k];
   const sumBits = (QS.paper !== null ? [paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)] : [QS.o]).concat(
     QS.c && !own('c') ? [catLabel(QS.c)] : [], QS.sub ? [SUB[QS.sub].label] : QS.tops.map(t => TOPIC[t].label),
     QS.tops.length > 1 && QS.mode === 'exact' ? ['these topics only'] : [],
     own('y0') && own('y1') ? [] : QS.y0 && QS.y0 === QS.y1 ? [QS.y0] : (QS.y0 || QS.y1) ? [(QS.y0 || 'first') + ' to ' + (QS.y1 || 'latest')] : [],
-    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : [], QS.status === 'todo' ? ['not done yet'] : QS.status === 'done' ? ['done only'] : []);
+    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : [], QS.status === 'none' ? ['not marked yet'] : QS.status ? [QS.status] : []);
   $('#prob-summary').textContent = sumBits.join(', ');
   $('#prob-sumclear').hidden = !activeFilters(QS);
   const what = selectionLabel(QS);
@@ -832,7 +826,7 @@ function renderProblemsNow() {
     // say which single filter is in the way, and how many problems dropping it would give
     const drops = [['c', QS.c && 'Without ' + catLabel(QS.c), { c: '' }], ['t', (QS.tops.length || QS.sub) && 'Any topic', { tops: [], sub: '', mode: 'all' }],
       ['y', (QS.y0 || QS.y1) && 'Any year', { y0: '', y1: '' }], ['r', QS.rg && 'All rounds', { rg: '' }], ['g', QS.region && 'All regions', { region: '' }], ['q', QS.q && 'Without the search', { q: '' }], ['m', QS.main && 'Supporting topics too', { main: false }],
-      ['p', QS.pics && 'Problems without pictures too', { pics: false }], ['h', QS.hideRep && 'Repeats too', { hideRep: false }], ['s', QS.status && (QS.status === 'done' ? 'Not only done ones' : 'Done ones too'), { status: '' }]]
+      ['p', QS.pics && 'Problems without pictures too', { pics: false }], ['h', QS.hideRep && 'Repeats too', { hideRep: false }], ['s', QS.status && 'Whatever my marks', { status: '' }]]
       .filter(d => d[1]).map(([k, l, ch]) => { const st = Object.assign({}, QS, ch); return [k, l, ch, baseRows(st).filter(r => topicMatch(r, st)).length]; }).filter(d => d[3]);
     $('#prob-list').innerHTML = '<li class="empty-state" style="grid-column:1/-1"><p>No tagged problems match all of these filters.</p>' +
       (drops.length ? '<div class="tries">' + drops.map(([k, l, , n]) => '<button type="button" class="btn ghost sm pressable" data-drop="' + k + '">' + esc(l) + ': ' + plural(n, 'problem') + '</button>').join('') + '</div>' : '') +
@@ -848,24 +842,14 @@ function renderProblemsNow() {
   });
 }
 $('#prob-sumclear').addEventListener('click', () => { Object.assign(QS, QS_CLEAR); QS.limit = 48; syncProbHash(); renderProblems(); });
-$('#prob-list').addEventListener('click', e => {
+document.addEventListener('click', e => {
+  if (!e.target.closest('.pcard') || e.target.closest('#setrep')) return;
   const rb = e.target.closest('.repbtn');
   if (rb) { toggleReport(rb); return; }
   const tb = e.target.closest('.topicbtn');
   if (tb) { toggleReport(tb.closest('.pcard').querySelector('.repbtn'), 'wrong_topic'); return; }
   const rc = e.target.closest('.repcancel');
   if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); rc.closest('.repform').remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); return; }
-  const d = e.target.closest('.donebtn');
-  if (d) {
-    // changes in place: the card stays where it is even when a done filter is on, until the list is next drawn
-    const k = d.dataset.done, now = !DONE.has(k);
-    if (now) DONE.add(k); else DONE.delete(k);
-    saveDone();
-    d.setAttribute('aria-pressed', String(now)); d.querySelector('.dl').textContent = now ? 'Done' : 'Mark done';
-    d.closest('.pcard').classList.toggle('is-done', now);
-    doneNote();
-    return;
-  }
   const b = e.target.closest('.picmore'); if (!b) return;
   const fig = b.closest('.pic'), open = fig.classList.toggle('open');
   b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Show less' : 'Show all';
@@ -963,9 +947,9 @@ function probCard(r) {
     if (r.st === 'p') staffNotes.push('Read from the PDF image');
     if (S.ids[r.i]) staffNotes.push('Id ' + S.ids[r.i]);
   }
-  const done = DONE.has(r.key);
+  const done = markOf(r.key) === 'solved';
   const head = '<b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p));
-  return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + (facts.length ? infoSign(facts, 'About problem ' + r.num) : '') + '</div>' +
+  return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1" data-key="' + esc(r.key) + '"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + (facts.length ? infoSign(facts, 'About problem ' + r.num) : '') + '</div>' +
     '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span></div>' +
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
@@ -973,7 +957,7 @@ function probCard(r) {
     '<div class="tags">' + tags + (r.st !== 'u' && ONLINE ? '<button type="button" class="topicbtn pressable">Suggest a different topic<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    doneButton(r.key, done, r.num) + '</div>' +
+    '</div>' + (L ? L.cardActions(r) : '') +
     // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
     ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn" data-row="' + r.i + '"' +
       ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
@@ -1178,6 +1162,43 @@ function renderAbout() {
     }).join('') + '</ul></div>').join('');
 }
 
+/* ============================================================ About: send us a paper */
+// Anyone may send one (no account). /api/submit records it and hands back a one-time link; the file goes straight
+// from this browser into a private store, and staff check it in the admin panel before anything is added.
+const subForm = $('#subform');
+if (subForm) {
+  if (!ONLINE) subForm.innerHTML = '<p class="small muted">Sending a paper works on the website, not in a copy opened from disk. Email it to ' + esc(CONTACT_ADDR) + ' instead.</p>';
+  const gapSel = $('#sp-gap');
+  const fillGaps = () => {
+    const o = $('#sp-o').value, list = o === 'BdMO' || o === 'BdPhO' ? A.gaps[o] : [];
+    gapSel.innerHTML = '<option value="">Not on the list, or not sure</option>' + list.map(g => { const t = [g.y, (g.r || '').replace(/\?$/, ''), g.c].filter(Boolean).join(', '); return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+  };
+  if (gapSel) { $('#sp-o').addEventListener('change', fillGaps); fillGaps(); }
+  subForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = subForm, msg = $('#sp-msg'), btn = f.querySelector('button[type=submit]'), file = f.file.files[0];
+    if (!f.olympiad.value) { msg.textContent = 'Please choose the olympiad.'; f.olympiad.focus(); return; }
+    if (f.year.value && !/^(19|20)\d\d$/.test(f.year.value.trim())) { msg.textContent = 'The year should look like 2008.'; f.year.focus(); return; }
+    if (!file) { msg.textContent = 'Please choose the file to send.'; f.file.focus(); return; }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) { msg.textContent = 'Please send a PDF, or a photo as JPEG or PNG.'; f.file.focus(); return; }
+    if (file.size > 25 * 1024 * 1024) { msg.textContent = 'The file is over 25 MB. Please send a smaller copy, or email it.'; f.file.focus(); return; }
+    btn.disabled = true; msg.textContent = 'Sending...';
+    const body = { olympiad: f.olympiad.value, gap: f.gap.value, year: f.year.value.trim(), round: f.round.value, category: f.category.value, region: f.region.value,
+      source: f.source.value, contact: f.contact.value, note: f.note.value, website: f.website.value, file_name: file.name, file_size: file.size, file_type: file.type };
+    const post = (url, b) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const er = new Error(j.error || 'The paper could not be sent. Please try again later.'); er.status = r.status; throw er; } return j; }));
+    post('/api/submit', body).then(r => {
+      if (!r.upload) return r;   // a bot's pretend success
+      msg.textContent = 'Uploading the file (' + (file.size / 1048576).toFixed(1) + ' MB)...';
+      return fetch(r.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type, 'x-upsert': 'false' }, body: file })
+        .then(u => { if (!u.ok) throw new Error('The file could not be uploaded. Please try again.'); return post('/api/submit?r=done', { id: r.id }); });
+    }).then(() => {
+      f.reset(); fillGaps(); btn.disabled = false;
+      msg.innerHTML = '<span class="done">Thank you. The paper was sent and will be checked by hand before it is added.</span>';
+    }).catch(er => { btn.disabled = false; msg.textContent = er.status === 503 ? 'Sending papers is not switched on yet. Please email it to ' + CONTACT_ADDR + ' instead.' : er.message; });
+  });
+}
+
 /* ============================================================ theme switch */
 // The page is white paper by default, whatever the device's setting; dark only when chosen, with the moon button
 // in the header or on the Settings page. The choice is saved in this browser.
@@ -1235,7 +1256,7 @@ pm.addEventListener('focusout', e => { if (e.relatedTarget && !pm.contains(e.rel
 /* ============================================================ Settings: send us a message */
 // The site stores no message: the form only fills in an email in the visitor's own email app,
 // to the contact address published on the About page.
-const CONTACT = 'mdmuntasir.2029@gmail.com';
+const CONTACT = CONTACT_ADDR;
 const msgForm = $('#msgform');
 if (msgForm) {
   const kindNow = () => (msgForm.querySelector('input[name=msgkind]:checked') || {}).value || 'other';
@@ -1357,6 +1378,8 @@ document.addEventListener('click', e => {
 // staff only) the admin-only notes, in the background; when it brings anything, it is applied and the
 // view redrawn (the title template, the staff notes on problem cards).
 renderHome();
+if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
+  currentList: () => lastList, currentSummary: () => $('#prob-summary').textContent, setStatusFilter: st => { QS.status = st; }, markChanged: doneNote });
 route();
 (window.CMS_READY || Promise.resolve(false)).then(got => {
   if (!got || !window.CMS || !window.CMS.apply) return;
