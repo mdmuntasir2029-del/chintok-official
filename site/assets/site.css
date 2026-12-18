@@ -584,6 +584,16 @@ p, li { text-wrap: pretty; }
 .repmsg.done { margin: 0; color: var(--ink); }
 @media (pointer: coarse) { .repbtn { min-height: 44px; } .repform label { min-height: 36px; align-items: center; } }
 .donebtn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px 0 11px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink2); font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Save offline: keeps the paper's PDF on this device (sw.js) */
+.savebtn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.savebtn:hover { color: var(--ink); border-color: var(--navy); }
+.savebtn[aria-pressed="true"] { color: var(--navy); border-color: var(--navy); background: var(--accent-soft); }
+.savebtn:disabled { opacity: .6; cursor: wait; }
+@media (pointer: coarse) { .savebtn { min-height: 44px; } }
+#paper-save { margin-left: auto; }
+.savedlist { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 6px; }
+.savedlist li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 15px; }
+.h4 { font-size: 17px; margin: 18px 0 4px; }
 .donebtn:hover { color: var(--ink); border-color: var(--navy); }
 .donebtn:active { transform: translateY(1px); transition-duration: 60ms; }
 .donebtn .tick { opacity: 0; transform: scale(0.6); transform-origin: 8px 8px; transition: opacity 140ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }

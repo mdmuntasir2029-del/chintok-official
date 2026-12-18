@@ -1,0 +1,15 @@
+{
+  "name": "Chintok: Olympiad Paper Archive",
+  "short_name": "Chintok",
+  "description": "BdMO and BdPhO past papers and problems by topic. Saved papers open without a connection.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1b2f6b",
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
