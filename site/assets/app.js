@@ -211,6 +211,20 @@ addEventListener('scroll', () => navEl.classList.toggle('scrolled', scrollY > 4)
 // sticky bars sit just under the nav, whose height changes when its links wrap onto a second row on phones
 const setNavH = () => document.documentElement.style.setProperty('--navh', navEl.offsetHeight + 'px');
 addEventListener('resize', setNavH); setNavH();
+// phones: the header slides away while reading down and comes back on any scroll up (site.css .navhide);
+// never while its page menu is open or focus is inside it, and always near the top of the page
+const navPhone = matchMedia('(max-width: 760px)');
+let navLastY = scrollY;
+function navHide(on) { document.documentElement.classList.toggle('navhide', on); }
+addEventListener('scroll', () => {
+  const y = scrollY, dy = y - navLastY;
+  if (Math.abs(dy) < 6) return;
+  navLastY = y;
+  const keep = !navPhone.matches || y < navEl.offsetHeight || navEl.contains(document.activeElement) || !!document.querySelector('#pagemenu.open');
+  navHide(!keep && dy > 0);
+}, { passive: true });
+navEl.addEventListener('focusin', () => navHide(false));
+navPhone.addEventListener('change', () => navHide(false));
 // on a phone the nav scrolls sideways: fade the edge only while more links are hidden there
 const navLinks = $('.navlinks');
 const navFade = () => {
