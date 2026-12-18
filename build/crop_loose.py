@@ -4,7 +4,13 @@ answer showing ones ... attempt the 150 unreadable problems too. attempt the 70 
 
 Which problems: every problem without a picture that the cutter refused (crop_fails.json, answer-showing refusals
 included), the problems in files that print their answers, the problems the archive marks unreadable, and the forum
-transcriptions. Never the problems a person rejected (they have their own re-cut queue) or ones already on the site.
+transcriptions. Never ones already on the site.
+
+Rejected problems (owner, 2026-12-18: "re-crop all the rejected pictures and put it up for review"): a problem a person
+rejected that crop_problems.py could not cut again (no re-cut in review/recuts.json) is cut here by its number or its
+words, and offered only when the cut differs from every rejected one (review/rejected.json: same page, top and bottom
+within 4 pt counts as the same). Its group is "rejected before" (or the answer/forum group its reason falls in).
+Accepted and published, it leaves crops_rejected.txt; rejected, its box is recorded, so it is not offered again.
 
 How each is cut, in this order:
   - the cutter's own cut, where its refusal recorded one (crop_fails.json: top, end, and the next page's part);
@@ -41,10 +47,22 @@ LOOSE_DIR = os.path.join(HERE, 'review', 'loose'); os.makedirs(LOOSE_DIR, exist_
 LOOSE_P = os.path.join(HERE, 'review', 'loose.json')
 crops = json.load(open(os.path.join(HERE, 'crops.json')))
 fails = json.load(open(os.path.join(HERE, 'crop_fails.json')))
-rej = {l.split('\t')[0].strip() for l in open(os.path.join(HERE, 'crops_rejected.txt'), encoding='utf-8') if l.strip() and not l.startswith('#')}
+rej_why = {l.split('\t')[0].strip(): (l.split('\t', 1) + [''])[1].strip() for l in open(os.path.join(HERE, 'crops_rejected.txt'), encoding='utf-8') if l.strip() and not l.startswith('#')}
+rej = set(rej_why)
+_rq_p = os.path.join(HERE, 'review', 'recuts.json')
+recut_q = json.load(open(_rq_p, encoding='utf-8')) if os.path.exists(_rq_p) else {}
+_rr_p = os.path.join(HERE, 'review', 'rejected.json')
+rej_boxes = {k: v.get('rejected_boxes', []) for k, v in (json.load(open(_rr_p, encoding='utf-8')) if os.path.exists(_rr_p) else {}).items()}
+def same_as_rejected(pid, page, box):
+    """The cut is one a person already rejected: same page, top and bottom within 4 pt."""
+    return any(rb and rb[0] == page and rb[1] and abs(rb[1][1] - box[1]) <= 4 and abs(rb[1][3] - box[3]) <= 4 for rb in rej_boxes.get(pid, []))
 
 ANSWERY = re.compile(r'(?i)answer|prints answers')
-def group_of(reason, r):
+def group_of(reason, r, rejected=False):
+    if rejected:
+        if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file'] or re.search(r'(?i)forum|markup', reason or ''): return 'forum transcription'
+        if reason and ANSWERY.search(reason): return 'answer could show'
+        return 'rejected before'
     if 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: return 'forum transcription'
     if r['text_status'] == 'unreadable': return 'archive marks it unreadable'
     if r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): return 'file prints the answers'
@@ -151,12 +169,13 @@ for o in ['BdMO', 'BdPhO']:
 out, nocut = {}, {}
 old = json.load(open(LOOSE_P, encoding='utf-8')) if os.path.exists(LOOSE_P) else {}
 for pid, r in rows.items():
-    if pid in crops or pid in rej: continue
-    reason, ctx = (fails.get(pid) or [None, None])
+    if pid in crops or pid in recut_q: continue
+    was_rej = pid in rej
+    reason, ctx = (fails.get(pid) or [None, None]) if not was_rej else ('rejected before: ' + rej_why[pid], {})
     ctx = ctx or {}
-    g = group_of(reason, r)
+    g = group_of(reason, r, was_rej)
     if pid not in fails and g == 'cutter refused': continue      # not attempted for another reason (page unknown, "posN")
-    if pid in numc:          # a scanned table row, cut by crop_scanned_numcol.py --loose
+    if pid in numc and not was_rej:          # a scanned table row, cut by crop_scanned_numcol.py --loose
         v = dict(numc[pid]); v.pop('from', None)
         shutil.copyfile(os.path.join(NUMC_DIR, v['f']), os.path.join(LOOSE_DIR, v['f']))
         v.update(group=g, how='by the scanned number column', why=f"{g}: the archive marks its text unreadable; cut by the scanned table's number column")
@@ -204,10 +223,11 @@ for pid, r in rows.items():
     if not ims: nocut[pid] = 'nothing printed in the cut'; continue
     img = ims[0][1] if len(ims) == 1 else stack(ims[0][1], ims[1][1])
     if img.height > 2400 or img.height < 16: nocut[pid] = f'cut of implausible size ({img.height} px)'; continue
+    if was_rej and same_as_rejected(pid, ims[0][0], ims[0][2]): nocut[pid] = 'rejected before, and this cut is the rejected one'; continue
     f = pid + '.webp'
     img.save(os.path.join(LOOSE_DIR, f), 'WEBP', quality=80, method=6)
     e = {'pdf': pdf, 'p': ims[0][0], 'box': ims[0][2], 'f': f, 'w': img.width, 'h': img.height, 'group': g, 'how': how,
-         'why': f"{g}: {reason or ('the archive marks its text unreadable' if g == 'archive marks it unreadable' else 'raw forum markup' if g == 'forum transcription' else 'the file prints the answers')}; cut {how}"}
+         'why': f"{reason}; cut {how}" if was_rej else f"{g}: {reason or ('the archive marks its text unreadable' if g == 'archive marks it unreadable' else 'raw forum markup' if g == 'forum transcription' else 'the file prints the answers')}; cut {how}"}
     if len(ims) == 2: e.update(p2=ims[1][0], box2=ims[1][2])
     out[pid] = e
 

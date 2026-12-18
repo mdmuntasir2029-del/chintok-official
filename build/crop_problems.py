@@ -82,7 +82,14 @@ rejected -= fig_rej; recut_ids -= fig_rej
 recut_ids |= {k for k, w in _rj_why.items() if k in rejected and not re.search(r'(?i)answer|forum|markup', w)}
 # a rejection for a misread row layout (the number centred beside a figure, the next problem's text taken in; 2021
 # bilingual rows) is not fixed by cutting again: the same reading gives the same wrong rows
-recut_ids -= {k for k, w in _rj_why.items() if re.search(r'(?i)number centred|takes the next problem', w)}
+# nor is one whose answer shows in the problem itself (a bold option, BdPhO 2020 Set 1 C P08): no cut leaves it out
+recut_ids -= {k for k, w in _rj_why.items() if re.search(r'(?i)number centred|takes the next problem|shows (the )?answer|answer showing', w)}
+# --all-rejected (owner, 2026-12-18: "re-crop all the rejected pictures and put it up for review"): every rejected
+# problem is cut again, those rejected for an answer showing or a misread row layout too. A whole cut still goes only to
+# the re-cut queue for a person (and must differ from every rejected cut), never to the site
+# (a misread row layout stays out: cutting again reads the same wrong rows; crop_loose.py tries those its own way)
+# (nor one whose answer shows in the problem itself, a bold option: no cut leaves it out; BdPhO 2020 Set 1 C P08)
+if '--all-rejected' in sys.argv: recut_ids |= {k for k in rejected if not re.search(r'(?i)number centred|takes the next problem|shows (the )?answer|answer showing', _rj_why.get(k, ''))}
 existing = json.load(open(os.path.join(HERE, 'crops.json'))) if os.path.exists(os.path.join(HERE, 'crops.json')) else {}
 cat_of = {}
 rows_by_file = {}   # every problem of a file, in the archive's order: (problem_id, number or None, known page or None)
@@ -559,14 +566,14 @@ def table_rows(pdf, page):
     table_cache[k] = out
     return out
 
-ANSWER_HEAD = re.compile(r'^\s*(উ\S{0,4}র|Answer|Ans\.?)\s*$', re.I)
+ANSWER_HEAD = re.compile(r'^\s*(উ\S{0,4}র|Answer|Ans\.?|DËi)\s*$', re.I)   # DËi: উত্তর in a Bijoy font
 anscol_cache = {}
 def answer_column_x(lines, W):
     """x of an answer-column heading ("উত্তর" or "Answer") on the right of the page, or None."""
     xs = [l[0] for l in lines if l[0] > W * 0.55 and len(l[4]) <= 10 and ANSWER_HEAD.match(l[4])]
     # a table heading read as one line, "নং সমস্যা উত্তর" (the 2008 divisional papers): its last word heads the column;
     # its x is not known, so the line's right end stands for it
-    xs += [l[2] - 30 for l in lines if l[2] > W * 0.6 and len(l[4]) <= 40 and re.match(r'^\s*(নং|No\.?)\s', l[4])
+    xs += [l[2] - 30 for l in lines if l[2] > W * 0.6 and len(l[4]) <= 40 and re.match(r'^\s*(নং|No\.?|bs)\s', l[4])
            and ANSWER_HEAD.match(l[4].split()[-1])]
     return min(xs) if xs else None
 
@@ -1368,6 +1375,66 @@ for pid, pdf, page, no in jobs:
     name = re.sub(r'[^A-Za-z0-9_-]', '_', pid) + '.webp'
     _box = [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)]
     if pid in recut_ids:
+        # hard rules for re-cuts (2026-12-18, from looking at --all-rejected's first re-cuts on their pages)
+        _pgx = doc(pdf)[page - 1]; _wpt = img.width / SCALE
+        _top, _bot = top, top + h1 / SCALE
+        if not cont:
+            # (1) bilingual rows, Bangla then English, then a row some files use for the answer (BdPhO 2018 regional
+            # Sets 5 and 6: "Last one", "Zeroth law ... 33.33"): the problem ends with its English row
+            _en = [l for l in lines if re.match(r'English\b', l[4].strip()) and _top - 1 <= l[1] <= _bot]
+            _tr = table_rows(pdf, page) if _en else None
+            _row = next((r for r in _tr['rows'] if r[0] - 1 <= _en[0][1] <= r[1] + 1), None) if _tr else None
+            if _row and any(l[1] > _row[1] + 1 and l[3] < _bot + 1 and l[0] > _en[0][0] + 20 for l in lines):
+                _bot = _row[1] + 1.5; tally.ctx['answer_row_left_out'] = 1
+            # (2) a line the bottom edge cuts through (a fraction's denominator printed over the row's rule; BdMO 2024
+            # Narayanganj Junior P04, Narsingdi Junior P08): taken in whole, unless another line starts in the way
+            _cut = [l for l in lines if l[1] < _bot - 1 and l[3] > _bot + 0.5 and l[2] > x0 and l[0] < x0 + _wpt]
+            if _cut:
+                _nb = max(l[3] for l in _cut) + 1.5
+                if not any(_bot < l[1] < _nb for l in lines if l not in _cut): _bot = _nb; tally.ctx['bottom_line_taken_in'] = 1
+            if (_top, _bot) != (top, top + h1 / SCALE):
+                img = _pgx.render(scale=SCALE, crop=(x0, H - _bot, W - (x0 + _wpt), _top)).to_pil().convert('RGB'); h1 = img.height
+            # (3) ink above the row's top rule is the problem above (BdMO 2018 Regional Set 1 Primary P02: the foot of
+            # problem 1's fraction): the picture starts at the rule
+            _g = img.convert('L'); _gw = _g.size[0]; _gb = _g.tobytes()
+            _dk = [sum(1 for v in _gb[y * _gw:(y + 1) * _gw] if v < 130) for y in range(min(h1, 24))]
+            _r = next((y for y, n in enumerate(_dk) if n > _gw * 0.6), None)
+            if _r and any(2 < n <= _gw * 0.6 for n in _dk[:_r]):
+                img = img.crop((0, _r, _gw, h1)); _top += _r / SCALE; h1 = img.height; tally.ctx['ink_above_rule_left_out'] = 1
+            top = _top
+            # (6) the top edge inside a ruled cell that starts higher, with ink between the cell's rule and the edge
+            # (BdPhO 2018 Set 4 A P03: its figure above its text, in the same cell): the cut leaves its own part out
+            _s = _pgx.render(scale=SCALE, crop=(x0, H - _top, W - (x0 + _wpt), max(0, _top - 300))).to_pil().convert('L')
+            _sw, _sh = _s.size; _sb = _s.tobytes()
+            _sr = [sum(1 for v in _sb[y * _sw:(y + 1) * _sw] if v < 130) for y in range(_sh)]
+            _ry = next((y for y in range(_sh - 1, -1, -1) if _sr[y] > _sw * 0.6), None)
+            if _ry is not None and _sh - _ry > 6 * SCALE:
+                _sg = range(_ry + 2, _sh)
+                _vc = [x for x in range(_sw) if all(_sb[y * _sw + x] < 160 for y in _sg)]
+                if _vc and min(_vc) < _sw * 0.15 and max(_vc) > _sw * 0.85 and sum(_sr[y] for y in _sg) - len(_vc) * len(_sg) > 50:
+                    tally['re-cut: its ruled cell starts higher, with ink above the cut'] += 1; continue
+        else:
+            # (4) a problem continued on the next page, in a file with an answer column: text in that column of the
+            # continued part is an answer (BdMO 2006 Rangamati HigherSecondary P08: "28")
+            # (lines run across the table's columns in some files, so the column's ink is counted, its rules left out)
+            _ax = answer_column_x(lines, W) or answer_column_x(lines_of(pdf, p2)[0], W)
+            if _ax:
+                _c = img.convert('L').crop((max(0, int((_ax + 4 - x0) * SCALE)), h1 + gap, img.width, img.height))
+                _cw, _ch = _c.size; _cb = _c.tobytes()
+                _dark = [[_cb[y * _cw + x] < 130 for x in range(_cw)] for y in range(_ch)] if _cw > 4 and _ch > 4 else []
+                _rr = {y for y in range(len(_dark)) if sum(_dark[y]) > _cw * 0.6}
+                _rc = {x for x in range(_cw) if sum(_dark[y][x] for y in range(len(_dark))) > _ch * 0.6} if _dark else set()
+                if sum(1 for y in range(len(_dark)) if y not in _rr for x in range(_cw) if x not in _rc and _dark[y][x]) > 20:
+                    tally['re-cut: answer column text in the continued part'] += 1; continue
+        _box = [round(x0), round(top), round(x0 + img.width / SCALE), round(top + h1 / SCALE)]
+        # (5) a person said where the rejected cut went wrong ("another problem at the very bottom"): a re-cut must have
+        # moved that edge inwards (BdMO 2006 National Secondary P10: the same "f(x) = x" line at the foot again)
+        _rw = (rej_rec.get(pid, {}).get('reason') or '') + ' ' + _rj_why.get(pid, '')
+        _rbs = [rb[1] for rb in rej_rec.get(pid, {}).get('rejected_boxes', []) if rb[0] == page and rb[1]]
+        if _rbs and re.search(r'(?i)\b(at|to) the (very )?bottom|below it|bottom edge', _rw) and any(_box[3] > rb[3] - 4 for rb in _rbs) or \
+           _rbs and re.search(r'(?i)\b(at|to) the (very )?top|above it|top edge', _rw) and any(_box[1] < rb[1] + 4 for rb in _rbs):
+            tally['re-cut: the edge a person faulted did not move'] += 1; continue
+        if not cont and re.search(r'(?i)continues on the next page', _rw): tally['re-cut: still stops at the page foot'] += 1; continue
         # a re-cut of a rejected problem: only a whole cut, unlike every rejected one, goes to a person
         def _same(rb): return rb[0] == page and rb[1] and all(abs(a - b) <= 4 for a, b in zip(rb[1], _box))   # 4 pt: a 3 pt shift of one edge changes nothing (BdPhO 2018 Set 2 C P04)
         if soft or any(_same(rb) for rb in rej_rec.get(pid, {}).get('rejected_boxes', [])): tally['re-cut: no better than the rejected cut'] += 1; continue
@@ -1395,12 +1462,22 @@ for pid, pdf, page, no in jobs:
 
 for d in docs.values(): d.close()
 for k in recut_ids: tally.why.pop(k, None)          # still rejected by a person, whatever the re-cut did
-json.dump(tally.why, open(os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json'), 'w'), indent=0, sort_keys=True)
+_cf_p = os.path.join(DRY_OUT if dry else HERE, 'crop_fails.json')
+if only and not dry and os.path.exists(_cf_p):
+    # a run on some problems only (--only) updates their reasons and keeps every other problem's (crop_loose.py reads them)
+    _cf = json.load(open(_cf_p))
+    for pid, *_ in jobs: _cf.pop(pid, None)
+    for pid in recut_ids: _cf.pop(pid, None)
+    _cf.update(tally.why); tally.why = _cf
+json.dump(tally.why, open(_cf_p, 'w'), indent=0, sort_keys=True)
 # the re-cut queue, like the review queue: this run's re-cuts replace the old ones of every problem it looked at
 _rq_p = os.path.join(os.path.dirname(RECUT_OUT), 'recuts.json')
 _rq = json.load(open(_rq_p, encoding='utf-8')) if os.path.exists(_rq_p) else {}
 for pid, *_ in jobs: _rq.pop(pid, None)
-_rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected and k in recut_ids}   # not one no longer cut again
+if '--all-rejected' in sys.argv:
+    for pid in rejected: _rq.pop(pid, None)   # this run looked again at every rejected problem, the ones it now leaves out too
+# kept while the problem is still rejected: a re-cut made by --all-rejected stays queued after a normal run
+_rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected}
 json.dump(_rq, open(_rq_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
 for fn in os.listdir(RECUT_OUT):
     if fn not in {v['f'] for v in _rq.values()}: os.remove(os.path.join(RECUT_OUT, fn))

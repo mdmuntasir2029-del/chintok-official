@@ -60181,12 +60181,13 @@
 "BdMO_2015_Regional-Rajbari_Secondary_P04": {
 "box": [
 40,
-475,
+488,
 490,
-548
+547
 ],
 "f": "BdMO_2015_Regional-Rajbari_Secondary_P04.webp",
-"h": 147,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 118,
 "last": 0,
 "p": 5,
 "pdf": "D:/Olympiad/BdMO/Papers/2015/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/Rajbari_Question.pdf",
@@ -61952,12 +61953,13 @@
 "BdMO_2015_Regional-Sariatpur_HigherSecondary_P03": {
 "box": [
 40,
-420,
+433,
 490,
-494
+492
 ],
 "f": "BdMO_2015_Regional-Sariatpur_HigherSecondary_P03.webp",
-"h": 147,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 118,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2015/Regional/HigherSecondary/BdMO_2015_Regional_Sariatpur_HigherSecondary.pdf",
@@ -65108,12 +65110,13 @@
 "BdMO_2017_Regional-Barisal_HigherSecondary_P07": {
 "box": [
 40,
-295,
+307,
 490,
-370
+369
 ],
 "f": "BdMO_2017_Regional-Barisal_HigherSecondary_P07.webp",
-"h": 150,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 124,
 "last": 0,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2017/Regional/HigherSecondary/BdMO_2017_Regional_Barisal_HigherSecondary.pdf",
@@ -73732,12 +73735,13 @@
 "BdMO_2018_Regional-Set1_Primary_P02": {
 "box": [
 40,
-280,
+296,
 490,
-394
+395
 ],
 "f": "BdMO_2018_Regional-Set1_Primary_P02.webp",
-"h": 228,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 197,
 "last": 0,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2018/Regional/Primary/BdMO_2018_Regional_Set1_Primary.pdf",
@@ -84213,20 +84217,6 @@
 "pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
 "w": 880
 },
-"BdMO_2021_Regional_HigherSecondary_P08": {
-"box": [
-39,
-112,
-479,
-160
-],
-"f": "BdMO_2021_Regional_HigherSecondary_P08.webp",
-"h": 96,
-"last": 1,
-"p": 3,
-"pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
-"w": 880
-},
 "BdMO_2021_Regional_Secondary_P01": {
 "box": [
 39,
@@ -84314,12 +84304,13 @@
 "BdMO_2021_Regional_Secondary_P08": {
 "box": [
 39,
-280,
+239,
 479,
-329
+322
 ],
 "f": "BdMO_2021_Regional_Secondary_P08.webp",
-"h": 97,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 165,
 "last": 1,
 "p": 3,
 "pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/Secondary/BDMO Regional 2021 Secondary.pdf",
@@ -85440,27 +85431,6 @@
 "h": 194,
 "last": 0,
 "p": 9,
-"pdf": "D:/Olympiad/BdMO/Papers/2022/National/_CategoryUnlabelledAtSource_or_AllCategories/4. BdMO-2022-National-Questions.pdf",
-"w": 953
-},
-"BdMO_2022_National_Secondary_P04": {
-"box": [
-59,
-649,
-536,
-746
-],
-"box2": [
-59,
-211,
-536,
-259
-],
-"f": "BdMO_2022_National_Secondary_P04.webp",
-"h": 311,
-"last": 1,
-"p": 9,
-"p2": 10,
 "pdf": "D:/Olympiad/BdMO/Papers/2022/National/_CategoryUnlabelledAtSource_or_AllCategories/4. BdMO-2022-National-Questions.pdf",
 "w": 953
 },
@@ -89024,20 +88994,6 @@
 "f": "BdMO_2023_Regional-RegionUnlabelled05_Primary_P04.webp",
 "h": 295,
 "last": 0,
-"p": 1,
-"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
-"w": 879
-},
-"BdMO_2023_Regional-RegionUnlabelled05_Primary_P05": {
-"box": [
-38,
-752,
-478,
-783
-],
-"f": "BdMO_2023_Regional-RegionUnlabelled05_Primary_P05.webp",
-"h": 62,
-"last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
 "w": 879
@@ -102410,12 +102366,13 @@
 "BdMO_2024_Regional-Narayanganj_Junior_P04": {
 "box": [
 38,
-610,
+609,
 478,
-783
+790
 ],
 "f": "BdMO_2024_Regional-Narayanganj_Junior_P04.webp",
-"h": 345,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 361,
 "last": 1,
 "p": 1,
 "pdf": "D:/Olympiad/BdMO/Papers/2024/Regional/Junior/BdMO_2024_Regional_Narayanganj_Junior.pdf",
@@ -102916,12 +102873,13 @@
 "BdMO_2024_Regional-Narsingdi_Junior_P08": {
 "box": [
 38,
-682,
+681,
 500,
-783
+791
 ],
 "f": "BdMO_2024_Regional-Narsingdi_Junior_P08.webp",
-"h": 201,
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 219,
 "last": 1,
 "p": 2,
 "pdf": "D:/Olympiad/BdMO/Papers/2024/Regional/Junior/BdMO_2024_Regional_Narsingdi_Junior.pdf",
@@ -108311,27 +108269,6 @@
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
 "w": 1057
 },
-"BdPhO_2018_Regional-Set1_B_P07": {
-"box": [
-54,
-533,
-583,
-617
-],
-"box2": [
-54,
-200,
-583,
-337
-],
-"f": "BdPhO_2018_Regional-Set1_B_P07.webp",
-"h": 464,
-"last": 1,
-"p": 3,
-"p2": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
-"w": 1057
-},
 "BdPhO_2018_Regional-Set1_B_P08": {
 "box": [
 54,
@@ -108343,20 +108280,6 @@
 "h": 652,
 "last": 1,
 "p": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
-"w": 1039
-},
-"BdPhO_2018_Regional-Set1_B_P09": {
-"box": [
-54,
-69,
-574,
-728
-],
-"f": "BdPhO_2018_Regional-Set1_B_P09.webp",
-"h": 1319,
-"last": 1,
-"p": 5,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
 "w": 1039
 },
@@ -108660,20 +108583,6 @@
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912796_Regional round Cat-B set-2.pdf",
 "w": 1025
 },
-"BdPhO_2018_Regional-Set2_B_P08": {
-"box": [
-36,
-240,
-570,
-619
-],
-"f": "BdPhO_2018_Regional-Set2_B_P08.webp",
-"h": 757,
-"last": 1,
-"p": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912796_Regional round Cat-B set-2.pdf",
-"w": 1067
-},
 "BdPhO_2018_Regional-Set2_C_P01": {
 "box": [
 36,
@@ -108683,20 +108592,6 @@
 ],
 "f": "BdPhO_2018_Regional-Set2_C_P01.webp",
 "h": 454,
-"last": 0,
-"p": 2,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
-"w": 1065
-},
-"BdPhO_2018_Regional-Set2_C_P02": {
-"box": [
-36,
-289,
-569,
-577
-],
-"f": "BdPhO_2018_Regional-Set2_C_P02.webp",
-"h": 576,
 "last": 0,
 "p": 2,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
@@ -109147,41 +109042,6 @@
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912595_Regional round Cat-A set-4.pdf",
 "w": 1065
 },
-"BdPhO_2018_Regional-Set4_A_P02": {
-"box": [
-36,
-251,
-565,
-597
-],
-"box2": [
-36,
-494,
-565,
-637
-],
-"f": "BdPhO_2018_Regional-Set4_A_P02.webp",
-"h": 997,
-"last": 1,
-"p": 3,
-"p2": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912595_Regional round Cat-A set-4.pdf",
-"w": 1057
-},
-"BdPhO_2018_Regional-Set4_A_P03": {
-"box": [
-36,
-632,
-560,
-721
-],
-"f": "BdPhO_2018_Regional-Set4_A_P03.webp",
-"h": 178,
-"last": 1,
-"p": 4,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912595_Regional round Cat-A set-4.pdf",
-"w": 1047
-},
 "BdPhO_2018_Regional-Set4_A_P04": {
 "box": [
 36,
@@ -109484,6 +109344,66 @@
 "p": 3,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912615_Regional round Cat-A set5.pdf",
 "w": 1092
+},
+"BdPhO_2018_Regional-Set5_B_P02": {
+"box": [
+54,
+218,
+597,
+317
+],
+"f": "BdPhO_2018_Regional-Set5_B_P02.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 199,
+"last": 0,
+"p": 1,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
+"w": 1085
+},
+"BdPhO_2018_Regional-Set5_B_P07": {
+"box": [
+54,
+71,
+597,
+226
+],
+"f": "BdPhO_2018_Regional-Set5_B_P07.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 310,
+"last": 0,
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
+"w": 1085
+},
+"BdPhO_2018_Regional-Set5_C_P06": {
+"box": [
+54,
+313,
+597,
+477
+],
+"f": "BdPhO_2018_Regional-Set5_C_P06.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 328,
+"last": 0,
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913072_Regional round Cat-C set-5.pdf",
+"w": 1085
+},
+"BdPhO_2018_Regional-Set5_C_P07": {
+"box": [
+54,
+477,
+597,
+627
+],
+"f": "BdPhO_2018_Regional-Set5_C_P07.webp",
+"from": "re-cut after a rejection, accepted in review by Muntasir 2026-12-18",
+"h": 300,
+"last": 0,
+"p": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913072_Regional round Cat-C set-5.pdf",
+"w": 1085
 },
 "BdPhO_2018_Regional-Set5_C_P08": {
 "box": [
@@ -111477,27 +111397,6 @@
 "pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_C/1701691740_Regional round Set 1 Cat-C.pdf",
 "w": 974
 },
-"BdPhO_2020_Regional-Set1_C_P09": {
-"box": [
-60,
-379,
-548,
-585
-],
-"box2": [
-60,
-394,
-548,
-417
-],
-"f": "BdPhO_2020_Regional-Set1_C_P09.webp",
-"h": 479,
-"last": 1,
-"p": 4,
-"p2": 5,
-"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_C/1701691740_Regional round Set 1 Cat-C.pdf",
-"w": 977
-},
 "BdPhO_2020_Regional-Set2_A_P01": {
 "box": [
 60,
@@ -111639,20 +111538,6 @@
 "p": 1,
 "pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_B/1701691591_Regional round Set 2 Cat-B.pdf",
 "w": 980
-},
-"BdPhO_2020_Regional-Set2_B_P05": {
-"box": [
-60,
-687,
-540,
-725
-],
-"f": "BdPhO_2020_Regional-Set2_B_P05.webp",
-"h": 76,
-"last": 1,
-"p": 2,
-"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_B/1701691591_Regional round Set 2 Cat-B.pdf",
-"w": 958
 },
 "BdPhO_2020_Regional-Set2_B_P06": {
 "box": [
@@ -113840,27 +113725,6 @@
 "p2": 2,
 "pdf": "D:/Olympiad/BdPhO/Papers/11th_BdPhO_2021/National/Category_B/1707913627_2021 National Cat-B.pdf",
 "w": 874
-},
-"BdPhO_2021_National_B_P02": {
-"box": [
-114,
-460,
-545,
-698
-],
-"box2": [
-114,
-197,
-545,
-290
-],
-"f": "BdPhO_2021_National_B_P02.webp",
-"h": 682,
-"last": 1,
-"p": 2,
-"p2": 3,
-"pdf": "D:/Olympiad/BdPhO/Papers/11th_BdPhO_2021/National/Category_B/1707913627_2021 National Cat-B.pdf",
-"w": 861
 },
 "BdPhO_2021_Regional-1701691010_Regionalr_A_P01": {
 "box": [
@@ -117489,27 +117353,6 @@
 "p2": 5,
 "pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/National/Category_A/1795187682_National round Cat-A.pdf",
 "w": 899
-},
-"BdPhO_2025_National_A_P05": {
-"box": [
-82,
-467,
-530,
-729
-],
-"box2": [
-82,
-88,
-530,
-274
-],
-"f": "BdPhO_2025_National_A_P05.webp",
-"h": 917,
-"last": 1,
-"p": 5,
-"p2": 6,
-"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/National/Category_A/1795187682_National round Cat-A.pdf",
-"w": 898
 },
 "BdPhO_2025_National_A_P06": {
 "box": [

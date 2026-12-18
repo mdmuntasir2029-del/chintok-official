@@ -20,7 +20,10 @@
                                  published only when the owner runs this with --loose; one whose group is "answer could
                                  show", "file prints the answers" or "forum transcription" only with --loose-risky
                                  (each of those breaks a hard rule, so the owner confirms them separately)
-  best-effort cut Rejected    -> nothing changes: the decision is kept, and the problem stays off the site
+  best-effort cut Rejected    -> nothing changes: the decision is kept, and the problem stays off the site. For a problem
+                                 already rejected ("rejected before"), the cut's box is recorded in review/rejected.json,
+                                 so the same cut is not offered again; an accepted one, once published, leaves
+                                 crops_rejected.txt
   visitor report decided      -> (review/visitor_decisions.csv, see visitor_reports.py) "take the picture down": as a
                                  site picture marked Wrong; "change the tags": already in review/visitor_tag_corrections.csv,
                                  applied to the archive by hand; "not a fault": nothing. With --yes, each decided report's
@@ -66,7 +69,7 @@ hold = read_hold()
 
 dec = decisions()
 wrong, accept, reject, held, stale, ok = [], [], [], [], 0, 0
-loose_wait, loose_rej = [], 0
+loose_wait, loose_rej, loose_rec = [], 0, []
 for (mode, pid), d in sorted(dec.items()):
     if mode not in ('pictures', 'candidates', 'held', 'scans', 'recuts', 'loose'): continue
     src = crops if mode == 'pictures' else QUEUE[mode][0]
@@ -82,7 +85,10 @@ for (mode, pid), d in sorted(dec.items()):
         if d['decision'] == 'accept' or ('held', pid) in dec: continue        # the owner's decision on it counts
     if d['sig'] != sig(v): stale += 1; continue
     if mode == 'loose':
-        if d['decision'] == 'reject': loose_rej += 1; continue
+        if d['decision'] == 'reject':
+            loose_rej += 1
+            if pid in rejected: loose_rec.append((pid, d))      # a rejected problem's best-effort cut: its box is recorded
+            continue
         if not loose_ok or (v.get('group') in RISKY and not loose_risky): loose_wait.append(pid); continue
     if mode == 'pictures' and d['decision'] == 'wrong': wrong.append((pid, d))
     elif mode == 'pictures' and d['decision'] == 'ok': ok += 1
@@ -155,7 +161,12 @@ for pid, d, m in accept:
                      'recuts': f"re-cut after a rejection, accepted in review by {d['reviewer']} {d['time'][:10]}",
                      'loose': f"best-effort cut ({v.get('why')}), approved by the owner in review ({d['reviewer']} {d['time'][:10]})"}[m]
     crops[pid] = e
-    if m == 'recuts': unrej.add(pid); rej_rec.pop(pid, None)
+    if m == 'recuts' or (m == 'loose' and pid in rejected): unrej.add(pid); rej_rec.pop(pid, None)
+for pid, d in loose_rec:            # a rejected problem's best-effort cut, rejected too: not offered again
+    v = loose.pop(pid)
+    record(pid, v, rej_rec.get(pid, {}).get('reason') or why(d, 'best-effort re-cut rejected'))
+    fn = os.path.join(LOOSE_DIR, v['f'])
+    if os.path.exists(fn): os.remove(fn)
 hold_out = {p for p in hold if p not in cands}          # decided (published or rejected): off the hold list
 if hold_out and os.path.exists(HOLD_P):
     keep = [l for l in open(HOLD_P, encoding='utf-8') if l.split('\t')[0].strip() not in hold_out]
