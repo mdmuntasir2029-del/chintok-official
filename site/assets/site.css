@@ -16,6 +16,7 @@
   --navy: #1b2f6b; --navy-ink: #ffffff; --shell: #1b2f6b;
   --accent: #1b2f6b; --accent-ink: #ffffff; --accent-soft: #e6ecf8; --pho: #9a3412; --mo: #1b2f6b;
   --red: #c8323c; --red-soft: #fbeaeb;
+  --sel: #f4e2a6; --sel-ink: #111a3a;
   --chrome: #ffffff; --scrim: rgba(17, 26, 58, 0.36);
   --s1: #3aa0c8; --s2: #f08a24; --s3: #6aa84f; --s4: #e9c46a; --s5: #e07a9f; --so: #5f6b8a;
   --q0: #f3f6fc; --q1: #bfd0f2; --q2: #a3b8e2; --q3: #6582c6; --q4: #34529e; --q5: #1b2f6b;
@@ -38,6 +39,7 @@
   --navy: #c9d6ff; --navy-ink: #0d1426; --shell: #142250;
   --accent: #c9d6ff; --accent-ink: #0d1426; --accent-soft: #1b2850; --pho: #ffa36e; --mo: #9db4ff;
   --red: #f06a70; --red-soft: #3a1820;
+  --sel: #5b4a16; --sel-ink: #fff8e1;
   --chrome: #000000; --scrim: rgba(0, 0, 0, 0.6);
   --s1: #4fb3da; --s2: #f29a45; --s3: #7fbf63; --s4: #e9c46a; --s5: #ea8fb0; --so: #b9c2da;
   --q0: #141e38; --q1: #b9cbff; --q2: #7896f2; --q3: #4469d0; --q4: #2f4a96; --q5: #22305c;   /* light = fewer, dark = more, as in the light theme */
@@ -51,7 +53,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(
 img, svg { max-width: 100%; }
 a { color: var(--navy); text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 a:hover { text-decoration-color: currentColor; }
-::selection { background: color-mix(in srgb, var(--s4) 55%, transparent); color: var(--ink); }
+/* an opaque highlight: with a see-through one, lines whose boxes overlap (tight headings) show darker bands where they meet */
+::selection { background: var(--sel); color: var(--sel-ink); }
 input, select { caret-color: var(--red); }
 html { scrollbar-color: color-mix(in srgb, var(--navy) 35%, transparent) transparent; }
 .matrix-scroll, .table-scroll, .navlinks { scrollbar-width: thin; }
@@ -347,6 +350,10 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 2px; font-size: 14px; font-weight: 500; background: var(--bg2); border: 1px solid var(--hair); white-space: nowrap; }
 .tag.sec { background: transparent; border-color: var(--line); color: var(--ink2); }
 .tag .sw { width: 8px; height: 8px; border-radius: 1px; }
+/* beside the topics: opens the report form with "Suggest a different topic" already chosen */
+.topicbtn { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px dashed var(--line); border-radius: 2px; background: transparent; color: var(--navy); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.topicbtn:hover { border-style: solid; border-color: var(--navy); }
+@media (pointer: coarse) { .topicbtn { min-height: 36px; } }
 /* the problem as printed: white like the paper, whatever the theme */
 .pic { position: relative; margin: 2px 0 0; border-radius: 2px; overflow: hidden; background: #ffffff; box-shadow: 0 0 0 1px var(--line); }
 .pic img { display: block; width: 100%; height: auto; }
@@ -597,7 +604,7 @@ p, li { text-wrap: pretty; }
   body::before { display: none; }
 }
 @media print {
-  .nav, .toolbar, .acts, .repbtn, .repform, .more, .search, .sumbar button, .skipres { display: none !important; }
+  .nav, .toolbar, .acts, .repbtn, .topicbtn, .repform, .more, .search, .sumbar button, .skipres { display: none !important; }
   .sumbar { position: static; }
   .view { display: block !important; animation: none !important; }
 }

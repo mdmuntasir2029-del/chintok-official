@@ -194,9 +194,10 @@ function route() {
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
-  if (view === 'settings') syncThemeSeg();
+  if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); }
   pmHere(view);
-  if (changed) scrollTo(0, 0);
+  if (view === 'settings' && tokens[0] === 'report') requestAnimationFrame(() => $('#set-report').scrollIntoView({ block: 'start' }));
+  else if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
@@ -830,8 +831,10 @@ $('#prob-sumclear').addEventListener('click', () => { Object.assign(QS, QS_CLEAR
 $('#prob-list').addEventListener('click', e => {
   const rb = e.target.closest('.repbtn');
   if (rb) { toggleReport(rb); return; }
+  const tb = e.target.closest('.topicbtn');
+  if (tb) { toggleReport(tb.closest('.pcard').querySelector('.repbtn'), 'wrong_topic'); return; }
   const rc = e.target.closest('.repcancel');
-  if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); toggleReport(b); b.focus(); return; }
+  if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); rc.closest('.repform').remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); return; }
   const d = e.target.closest('.donebtn');
   if (d) {
     // changes in place: the card stays where it is even when a done filter is on, until the list is next drawn
@@ -852,48 +855,58 @@ $('#prob-list').addEventListener('click', e => {
    The picture can be wrong (only when the problem has one), or the topic tags (only when it is tagged). */
 const REPORT_KINDS = [['cut_off', 'Part of the problem is cut off or missing', 'pic'], ['wrong_problem', 'The picture shows a different problem', 'pic'],
   ['shows_answer', 'The picture shows the answer', 'pic'], ['hard_to_read', 'The picture is hard to read', 'pic'],
-  ['wrong_topic', 'The topics are wrong', 'tags'], ['other', 'Something else', '']];
+  ['wrong_topic', 'Suggest a different topic', 'tags'], ['other', 'Something else', '']];
 const ONLINE = /^https?:$/.test(location.protocol);
 let repSeq = 0;
 // how a report names a problem: the paper's file, the category, and its number (or its place, when the number could not be read)
 const problemRef = r => r.p.f + '#' + r.cat + '#' + (r.printed ? 'P' : 'pos') + r.num;
-function toggleReport(b) {
-  const card = b.closest('.pcard'), open = card.querySelector('.repform');
-  if (open) { open.remove(); b.setAttribute('aria-expanded', 'false'); return; }
-  const n = ++repSeq, hasPic = !!b.dataset.pic, tags = b.dataset.tags ? b.dataset.tags.split(' ') : [];
+/* the report form for one problem; `preset` picks a kind ahead (the "Suggest a different topic" button) */
+function reportForm(r, preset) {
+  const n = ++repSeq, hasPic = !!r.pic, tags = r.st !== 'u' ? r.prim.concat(r.sec) : [];
   const kinds = REPORT_KINDS.filter(([, , need]) => need === '' || (need === 'pic' ? hasPic : tags.length));
-  const tops = tags.length ? A.topics[b.dataset.o] : [];
-  card.insertAdjacentHTML('beforeend', '<form class="repform" novalidate><fieldset><legend>What is wrong?</legend>' +
-    kinds.map(([v, l], i) => '<label><input type="radio" name="kind' + n + '" value="' + v + '"' + (i ? '' : ' required') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
-    (tags.length ? '<fieldset class="reptopics" hidden><legend>Tagged now: ' + esc(tags.map(tagLabel).join(', ')) + '</legend>' +
-      '<p class="muted">What should it be? <span class="muted">(optional)</span></p>' +
+  const tops = tags.length ? A.topics[r.o] : [];
+  return '<form class="repform" novalidate data-row="' + r.i + '"><fieldset><legend>What is wrong?</legend>' +
+    kinds.map(([v, l], i) => '<label><input type="radio" name="kind' + n + '" value="' + v + '"' + (i ? '' : ' required') + (v === preset ? ' checked' : '') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
+    (tags.length ? '<fieldset class="reptopics"' + (preset === 'wrong_topic' ? '' : ' hidden') + '><legend>Tagged now: ' + esc(tags.map(tagLabel).join(', ')) + '</legend>' +
+      '<p class="muted">Which topics should it have? <span class="muted">(optional)</span></p>' +
       tops.map(([t, l]) => '<label><input type="checkbox" value="' + esc(t) + '"> ' + esc(l) + '</label>').join('') + '</fieldset>' : '') +
     '<label class="repnote"><span>Anything else we should know? <span class="muted">(optional)</span></span><textarea maxlength="500" rows="2"></textarea></label>' +
     '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
     '<div class="repacts"><button type="submit" class="btn sm pressable">Send report</button><button type="button" class="btn ghost sm repcancel">Cancel</button></div>' +
-    '<p class="repmsg" role="status" aria-live="polite"></p></form>');
-  b.setAttribute('aria-expanded', 'true');
-  card.querySelector('.repform input[type=radio]').focus();
+    '<p class="repmsg" role="status" aria-live="polite"></p></form>';
 }
-// the topic choices show only while "The topics are wrong" is picked
-$('#prob-list').addEventListener('change', e => {
+function toggleReport(b, preset) {
+  const card = b.closest('.pcard'), open = card.querySelector('.repform');
+  const want = preset || '';
+  if (open) {
+    const same = (open.dataset.preset || '') === want;
+    open.remove(); b.setAttribute('aria-expanded', 'false');
+    if (same) return;   // a second press of the same button closes the form; the other button reopens it at its choice
+  }
+  card.insertAdjacentHTML('beforeend', reportForm(ROWS[+b.dataset.row], want));
+  const f = card.querySelector('.repform'); f.dataset.preset = want;
+  b.setAttribute('aria-expanded', 'true');
+  (f.querySelector('input[type=radio]:checked') || f.querySelector('input[type=radio]')).focus();
+}
+// the topic choices show only while "Suggest a different topic" is picked
+document.addEventListener('change', e => {
   const f = e.target.closest('.repform'); if (!f || e.target.type !== 'radio') return;
   const box = f.querySelector('.reptopics'); if (box) box.hidden = e.target.value !== 'wrong_topic';
 });
-$('#prob-list').addEventListener('submit', e => {
+document.addEventListener('submit', e => {
   const f = e.target.closest('.repform'); if (!f) return;
   e.preventDefault();
   const msg = f.querySelector('.repmsg'), btn = f.querySelector('button[type=submit]'), pick = f.querySelector('input[type=radio]:checked');
   if (!pick) { msg.textContent = 'Please choose what is wrong.'; return; }
   btn.disabled = true; msg.textContent = 'Sending...';
-  const rb = f.closest('.pcard').querySelector('.repbtn'), kind = pick.value;
+  const r = ROWS[+f.dataset.row], kind = pick.value;
   const topics = kind === 'wrong_topic' ? $$('.reptopics input:checked', f).map(c => c.value) : undefined;
   fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-    picture: rb.dataset.pic || undefined, problem: rb.dataset.prob, kind, topics,
+    picture: r.pic ? r.pic[0] : undefined, problem: problemRef(r), kind, topics,
     note: f.querySelector('textarea').value, website: f.querySelector('.hp').value }) })
     .then(r => r.json().catch(() => ({})).then(j => ({ ok: r.ok, status: r.status, j })))
     .then(({ ok, status, j }) => {
-      if (ok) { f.innerHTML = '<p class="repmsg done" role="status">Thank you. The report was sent, and ' + (kind === 'wrong_topic' ? 'the topics will be checked against the problem.' : kind === 'other' ? 'it will be checked.' : 'the picture will be checked against the paper.') + '</p>'; return; }
+      if (ok) { f.innerHTML = '<p class="repmsg done" role="status">Thank you. The report was sent, and ' + (kind === 'wrong_topic' ? 'the topics will be checked against the problem.' : kind === 'other' ? 'it will be checked.' : 'the picture will be checked against the paper.') + '</p>'; f.dataset.sent = '1'; return; }
       btn.disabled = false;
       msg.textContent = status === 503 ? 'Reporting is not switched on yet. Please try again another day.' : (j.error || 'The report could not be sent. Please try again later.');
     })
@@ -937,13 +950,12 @@ function probCard(r) {
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
     pictureOf(r) +
-    '<div class="tags">' + tags + '</div>' +
+    '<div class="tags">' + tags + (r.st !== 'u' && ONLINE ? '<button type="button" class="topicbtn pressable">Suggest a different topic<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
     doneButton(r.key, done, r.num) + '</div>' +
     // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
-    ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn"' + (r.pic ? ' data-pic="' + esc(r.pic[0]) + '"' : '') +
-      ' data-prob="' + esc(problemRef(r)) + '" data-o="' + esc(p.o) + '"' + (r.st !== 'u' ? ' data-tags="' + esc(r.prim.concat(r.sec).join(' ')) + '"' : '') +
+    ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn" data-row="' + r.i + '"' +
       ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
 }
 
@@ -1217,6 +1229,33 @@ if (msgForm) {
     status.textContent = 'Your email app should open with the message. Send it from there.';
   });
 }
+
+/* ============================================================ Settings: report a mistake in any problem */
+// The same form as under each problem card, for someone who arrives here first: pick the olympiad, the paper and
+// the problem, then say what is wrong.
+const SR = { o: 'BdMO', pi: '', ri: '' };
+const reportable = r => r.pic || r.st !== 'u';
+function renderSetReport() {
+  const box = $('#setrep'); if (!box) return;
+  if (!ONLINE) { box.innerHTML = '<p class="small muted">Reports can be sent from the website only, not from a copy opened from disk.</p>'; return; }
+  const papers = P.map((p, i) => [p, i]).filter(([p, i]) => p.o === SR.o && ROWS.some(r => r.pi === i && reportable(r)));
+  papers.sort((a, b) => (b[0].y || 0) - (a[0].y || 0) || A.rounds.indexOf(a[0].r) - A.rounds.indexOf(b[0].r) || a[0].name.localeCompare(b[0].name));
+  const rows = SR.pi === '' ? [] : ROWS.filter(r => r.pi === +SR.pi && reportable(r));
+  box.innerHTML = '<div class="frow">' + seg('sr-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], SR.o, 'Olympiad') + '</div>' +
+    '<div class="frow"><div class="field"><label for="sr-p">Paper</label><select id="sr-p">' + options([['', 'Choose a paper']].concat(papers.map(([p, i]) =>
+      [String(i), paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)])), SR.pi) + '</select></div>' +
+    (rows.length ? '<div class="field"><label for="sr-r">Problem</label><select id="sr-r">' + options([['', 'Choose a problem']].concat(rows.map(r =>
+      [String(r.i), (r.printed ? 'Problem ' : 'Position ') + r.num + (r.cat !== P[r.pi].c ? ', ' + catLabel(r.cat) : '')])), SR.ri) + '</select></div>' : '') + '</div>' +
+    (SR.ri !== '' ? reportForm(ROWS[+SR.ri], '') : '');
+  bindSeg($('#sr-o'), v => { SR.o = v; SR.pi = SR.ri = ''; renderSetReport(); });
+  placeThumb($('#sr-o'), false);
+  $('#sr-p').addEventListener('change', e => { SR.pi = e.target.value; SR.ri = ''; renderSetReport(); const n = $('#sr-r'); if (n) n.focus(); });
+  const rs = $('#sr-r'); if (rs) rs.addEventListener('change', e => { SR.ri = e.target.value; renderSetReport(); const f = $('#setrep .repform input[type=radio]'); if (f) f.focus(); });
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('#setrep .repcancel'); if (!c) return;
+  SR.ri = ''; renderSetReport(); $('#sr-r') && $('#sr-r').focus();
+});
 
 /* ============================================================ start */
 // The page is drawn at once, as built. cms.js fetches published menus and settings, and (for signed-in
