@@ -29,7 +29,7 @@ The only place that holds the whole run of papers (BdMO 2004 to 2026, BdPhO 2012
 ## Capabilities and Constraints
 
 - Static site (site/index.html, assets/site.css, assets/app.js, data/archive.js), hash routing, plus a single-file build (build/make_single_file.py).
-- Keep every current page and feature: Home with the coverage grid, Papers, Problems (filters, presets, done marks), Topics, Study plan, About, FAQ.
+- Keep every current page and feature: Home with the coverage grid, Papers, Problems (filters, presets, and with a free account solved/attempted/stuck marks, sets, worksheets and timed tests), Topics, Study plan, About, FAQ.
 - Keep light and dark modes and the theme switch.
 - Site text must stay ASCII; build/check_site.py rejects anything else.
 - Never invent numbers; every figure comes from the archive.

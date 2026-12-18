@@ -157,13 +157,20 @@ Topic shares describe past papers, not future exams.
 
 A static site: plain HTML, CSS and JavaScript, no build tools. Visual style follows the apple-design skill. An admin panel (section 16) adds a small API next to it; the site works without it and falls back to the page as built.
 
-**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about, FAQ, settings and help.
+**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about (with "Send us a paper"), FAQ, settings and help; with an account, also my progress, similar problems, my set, worksheet, timed test and shared sets.
 
 **Navigation (2026-12-17):** the header holds the logo, Papers, Problems by topic and Topic frequency, and the theme button; on phones it is one row ("Problems", "Frequency", the name left to the logo's label), and since 2026-12-18 it slides away while scrolling down and comes back on any scroll up (never near the top, while the menu is open or while focus is in it; the Problems count bar moves up with it). About, FAQ, Settings and help (and the study plan on staging) are in the ☰ menu in the margin square and in the footer.
 
 **Search:** a word of one or two letters matches whole words only ("Category C" finds the Category C papers, not every paper with a "c" in it). When a paper search finds three papers or fewer, the list offers the same words as a problem search: the topics, subtopics, category, round and years in it become the Problems view's filters, and the rest searches paper names ("geometry": no paper, 2,326 problems).
 
 **Years with no papers:** a year the archive lists as missing altogether (`missing.csv`: BdMO 2025, no paper found in the official sources) is striped in the home page's year grid, with a line in its key, instead of plain grey.
+
+**Accounts (2026-12-18):** a free account (the "Sign in" button at the right of the header, `#account-signup` / `#account-signin`) unlocks the practice tools, all in `site/assets/learn.js`. Without one they are still shown, dimmed with a lock, and pressing one opens the sign-up page. Reporting a mistake, suggesting a topic and sending a paper never need an account.
+- **On each problem:** Solved, Attempted or Stuck (replacing the old browser-only "Mark done"; those marks become "solved" at sign-up), "Remind me in" 3, 7 or 21 days for attempted or stuck ones, "Add to my set", and "Similar problems" (`#similar-<id>`: same subtopic, then the same mix of topics, then the same main topic and category).
+- **On a filtered list** (Problems by topic): a worksheet of 5, 10 or 15 problems at random from the filters (problems with a picture and unsolved ones first), a timed test (5 problems in 30 minutes or 10 in 60, the clock survives a reload), and "Share this view".
+- **Sets:** "My set" (`#myset`, up to 60 picked problems), worksheets and saved sets print as a clean sheet of the pictures and can be sent to a class as a link (`#set-<id>`), which anyone can open without an account.
+- **My progress** (`#me`): the streak (a day counts when a problem is marked or a test taken), the problem of the day for each olympiad (the same for everyone on a date, from problems with a picture), reminders due, per-topic completion bars ("Geometry: 14 of 62 solved"), saved sets, past tests and the account's details. The home page shows the streak and problem of the day too.
+- **Storage:** a learner's progress is one JSON document, kept in the browser and saved to the account (`/api/account/data`) a moment after each change, so it works offline and on every device. The account side is in section 16 ("Learner accounts"); until Supabase is connected, signing up says accounts are not switched on yet.
 
 **Look:** the site is drawn as a white ruled exercise book (khata) and opens in the light theme for everyone, whatever the device's dark-mode setting. The moon/sun button at the right of the navigation bar switches to dark and remembers the choice in the browser (`localStorage`, key `theme-v2`); a small script in the page head applies it before the page draws.
 
@@ -175,6 +182,7 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 | `site/data/archive.js` | All data the site shows, generated. Never edit by hand. |
 | `site/Olympiad-Paper-Archive.html` | Single-file copy of the site. |
 | `site/list.html` | Every paper as a plain list of links, no JavaScript (for old or slow devices; the page's `<noscript>` and footer link to it). Made by `make_static_list.py`. |
+| `site/assets/learn.js` | Accounts and the practice tools that need one (marks, reminders, sets, worksheets, tests, sharing, My progress, the sign-up page). Loads before `app.js`, which hands it the data (`LEARN.init`). |
 | `site/sw.js`, `site/manifest.webmanifest` | Installable app and offline use: the page and pictures are kept after a visit; papers only when the reader presses "Save offline" (Papers page, or all papers in a list at once; Settings and help lists and removes them). |
 | `build/` | The scripts (below). Kept in git, not deployed (`.vercelignore`). |
 | `tag_checks/` | Tag-check packets. Never in git or deployed: the key links codes to problems. |
@@ -505,7 +513,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 | `api/admin.js` | Every `/api/admin/...` route in one Vercel function (`vercel.json` rewrites the path to `?r=`). |
 | `api/report.js` | A visitor's "Report a mistake" (the link under every problem on the public site): the picture is wrong, or the topic tags are. Checks the values, refuses other sites, drops bot posts (a hidden field), and stores the report through `report_problem()` (migration 0003), which limits each sender (a salted hash of the address) to 10 an hour and one report of each sort (picture or topics) per problem a day, and all senders to 500 a day. |
 | `api/account.js` | Learner accounts (`/api/account/...`, rewritten to `?r=`): sign up, sign in, a 6-digit code by email, sign out, profile, delete, saving a learner's progress, and share links. Not staff accounts: see "Learner accounts" below. |
-| `api/submit.js` | "Send us a paper": anyone may send a missing or unknown paper, with or without a file. Stores it through `submit_paper()` (migration 0004; 5 an hour per sender, 100 a day in all) and hands back a signed upload link into a private bucket; staff decide them under **Sent papers**. |
+| `api/submit.js` | "Send us a paper": anyone may send the file of a missing or unknown paper (the form under About). Stores it through `submit_paper()` (migration 0004; 5 an hour per sender, 100 a day in all) and hands back a signed upload link into a private bucket; staff decide them under **Sent papers**. |
 | `api/content.js` | Published content for the public site, edge-cached 5 seconds, so a publish is live within about 5 seconds. `?preview=1` gives staff the drafts. |
 | `api/_lib/` | Cookies and CSRF checks, Supabase clients, sessions, validation. |
 | `api/_data/staff_extras.json` | Written by `build_data.py`: tag confidence and archive ids per problem. Served only to signed-in staff. |
@@ -525,7 +533,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 - Every sign-in, the first included, is confirmed by a 6-digit code sent by email (`signInWithOtp` with `shouldCreateUser: false`, then `verifyOtp`). The session lives in httpOnly cookies on `/api` only. Sign-up and sign-in are rate-limited per address through `login_attempts`.
 - A learner's progress is one JSON document (`learner_data`, at most 600 kB, row-level security: own row only; staff cannot read it). Share links live in `shared_sets` (up to 60 problems or a filtered view, 200 per learner), opened by anyone through `get_shared_set()`.
 
-**Sent papers** (migration `0004`, `api/submit.js`): anyone can send a paper the archive is missing, or a fact about one. Files (PDF, JPEG or PNG, up to 25 MB) go straight from the browser into the private `paper-submissions` bucket through a signed upload link; the function never carries the file. Staff see them under **Sent papers** in the admin panel, download the file through a one-hour link, and mark each New, Accepted, Duplicate or Rejected with a note. Only the status and note can change; every change is in the audit log. An accepted paper is added to the archive by hand, as any other paper (the archive itself stays read-only to the site).
+**Sent papers** (migration `0004`, `api/submit.js`): anyone can send a paper the archive is missing, or one it does not list, from the form at the foot of the About page (no account needed). Files (PDF, JPEG or PNG, up to 25 MB) go straight from the browser into the private `paper-submissions` bucket through a signed upload link; the function never carries the file. Staff see them under **Sent papers** in the admin panel, download the file through a one-hour link, and mark each New, Accepted, Duplicate or Rejected with a note. Only the status and note can change; every change is in the audit log. An accepted paper is added to the archive by hand, as any other paper (the archive itself stays read-only to the site).
 
 ### Merging the review tool into the admin panel
 
