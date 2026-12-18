@@ -412,6 +412,30 @@ null
 ]
 ]
 },
+"BdMO_2021_Regional_HigherSecondary_P08": {
+"box": [
+39,
+112,
+479,
+160
+],
+"p": 3,
+"pdf": "D:/Olympiad/BdMO/Papers/2021/Regional/HigherSecondary/BDMO Regional 2021 Higher Secondary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+3,
+[
+39,
+112,
+479,
+160
+],
+null,
+null
+]
+]
+},
 "BdMO_2021_Regional_Primary_P01": {
 "box": [
 39,
@@ -518,6 +542,42 @@ null
 ]
 ]
 },
+"BdMO_2022_National_Secondary_P04": {
+"box": [
+59,
+649,
+536,
+746
+],
+"box2": [
+59,
+211,
+536,
+259
+],
+"p": 9,
+"p2": 10,
+"pdf": "D:/Olympiad/BdMO/Papers/2022/National/_CategoryUnlabelledAtSource_or_AllCategories/4. BdMO-2022-National-Questions.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-15)",
+"rejected_boxes": [
+[
+9,
+[
+59,
+649,
+536,
+746
+],
+10,
+[
+59,
+211,
+536,
+259
+]
+]
+]
+},
 "BdMO_2023_Regional-RegionUnlabelled02_Junior_P07": {
 "box": [
 38,
@@ -560,6 +620,30 @@ null
 154,
 490,
 245
+],
+null,
+null
+]
+]
+},
+"BdMO_2023_Regional-RegionUnlabelled05_Primary_P05": {
+"box": [
+38,
+752,
+478,
+783
+],
+"p": 1,
+"pdf": "D:/Olympiad/BdMO/Papers/2023/Regional/Primary/BdMO_2023_Regional_RegionUnlabelled05_Primary.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+1,
+[
+38,
+752,
+478,
+783
 ],
 null,
 null
@@ -704,6 +788,66 @@ null
 ]
 ]
 },
+"BdPhO_2018_Regional-Set1_B_P07": {
+"box": [
+54,
+533,
+583,
+617
+],
+"box2": [
+54,
+200,
+583,
+337
+],
+"p": 3,
+"p2": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
+"reason": "site picture marked wrong, cut off, figure missing (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+3,
+[
+54,
+533,
+583,
+617
+],
+4,
+[
+54,
+200,
+583,
+337
+]
+]
+]
+},
+"BdPhO_2018_Regional-Set1_B_P09": {
+"box": [
+54,
+69,
+574,
+728
+],
+"p": 5,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912774_Regional round Cat-B set-1.pdf",
+"reason": "site picture marked wrong, wrong problem (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+5,
+[
+54,
+69,
+574,
+728
+],
+null,
+null
+]
+]
+},
 "BdPhO_2018_Regional-Set1_C_P08": {
 "box": [
 54,
@@ -793,6 +937,54 @@ null
 96,
 583,
 346
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_B_P08": {
+"box": [
+36,
+240,
+570,
+619
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912796_Regional round Cat-B set-2.pdf",
+"reason": "site picture marked wrong, wrong problem (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+4,
+[
+36,
+240,
+570,
+619
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set2_C_P02": {
+"box": [
+36,
+289,
+569,
+577
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913099_Regional round Cat-C set-2.pdf",
+"reason": "site picture marked wrong, wrong problem, part of another problem visible (review tool, Muntasir, 2026-12-17)",
+"rejected_boxes": [
+[
+2,
+[
+36,
+289,
+569,
+577
 ],
 null,
 null
@@ -912,23 +1104,113 @@ null
 ]
 ]
 },
-"BdPhO_2018_Regional-Set5_B_P01": {
-"p": 1,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"BdPhO_2018_Regional-Set4_A_P02": {
+"box": [
+36,
+251,
+565,
+597
+],
+"box2": [
+36,
+494,
+565,
+637
+],
+"p": 3,
+"p2": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912595_Regional round Cat-A set-4.pdf",
+"reason": "site picture marked wrong, wrong problem, part of another problem (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+3,
+[
+36,
+251,
+565,
+597
+],
+4,
+[
+36,
+494,
+565,
+637
+]
+]
+]
 },
-"BdPhO_2018_Regional-Set5_B_P02": {
+"BdPhO_2018_Regional-Set4_A_P03": {
+"box": [
+36,
+632,
+560,
+721
+],
+"p": 4,
+"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_A/1707912595_Regional round Cat-A set-4.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+4,
+[
+36,
+632,
+560,
+721
+],
+null,
+null
+]
+]
+},
+"BdPhO_2018_Regional-Set5_B_P01": {
+"box": [
+54,
+71,
+597,
+188
+],
 "p": 1,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"reason": "re-cut rejected: re-cut; the earlier cut was rejected: file prints worked answers (\"(Ans) (MEDIUM, EM)\"), cut off (review tool, Muntasir, 2026-12-18)",
+"rejected_boxes": [
+[
+1,
+[
+54,
+71,
+597,
+188
+],
+null,
+null
+]
+]
 },
 "BdPhO_2018_Regional-Set5_B_P03": {
+"box": [
+54,
+317,
+597,
+554
+],
 "p": 1,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"reason": "re-cut rejected: re-cut; the earlier cut was rejected: file prints worked answers (\"(Ans) (MEDIUM, EM)\"), cut off (review tool, Muntasir, 2026-12-18)",
+"rejected_boxes": [
+[
+1,
+[
+54,
+317,
+597,
+554
+],
+null,
+null
+]
+]
 },
 "BdPhO_2018_Regional-Set5_B_P04": {
 "p": 1,
@@ -948,17 +1230,29 @@ null
 "reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
 "rejected_boxes": []
 },
-"BdPhO_2018_Regional-Set5_B_P07": {
-"p": 3,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
-},
 "BdPhO_2018_Regional-Set5_B_P08": {
+"box": [
+54,
+226,
+597,
+365
+],
 "p": 3,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912880_Regional round Cat-B set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"reason": "re-cut rejected: re-cut; the earlier cut was rejected: file prints worked answers (\"(Ans) (MEDIUM, EM)\"), cut off (review tool, Muntasir, 2026-12-18)",
+"rejected_boxes": [
+[
+3,
+[
+54,
+226,
+597,
+365
+],
+null,
+null
+]
+]
 },
 "BdPhO_2018_Regional-Set5_C_P02": {
 "p": 1,
@@ -974,18 +1268,6 @@ null
 },
 "BdPhO_2018_Regional-Set5_C_P05": {
 "p": 2,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913072_Regional round Cat-C set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
-},
-"BdPhO_2018_Regional-Set5_C_P06": {
-"p": 3,
-"pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913072_Regional round Cat-C set-5.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
-},
-"BdPhO_2018_Regional-Set5_C_P07": {
-"p": 3,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_C/1707913072_Regional round Cat-C set-5.pdf",
 "reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
 "rejected_boxes": []
@@ -1015,16 +1297,52 @@ null
 ]
 },
 "BdPhO_2018_Regional-Set6_B_P01": {
+"box": [
+54,
+71,
+597,
+185
+],
 "p": 1,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912909_Regional round Cat-B set-6.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"reason": "re-cut rejected: re-cut; the earlier cut was rejected: file prints worked answers (\"(Ans) (MEDIUM, EM)\"), cut off (review tool, Muntasir, 2026-12-18)",
+"rejected_boxes": [
+[
+1,
+[
+54,
+71,
+597,
+185
+],
+null,
+null
+]
+]
 },
 "BdPhO_2018_Regional-Set6_B_P03": {
+"box": [
+54,
+426,
+597,
+623
+],
 "p": 1,
 "pdf": "D:/Olympiad/BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912909_Regional round Cat-B set-6.pdf",
-"reason": "file prints worked answers (\"(Ans) (MEDIUM, EM)\")",
-"rejected_boxes": []
+"reason": "re-cut rejected: re-cut; the earlier cut was rejected: file prints worked answers (\"(Ans) (MEDIUM, EM)\"), cut off (review tool, Muntasir, 2026-12-18)",
+"rejected_boxes": [
+[
+1,
+[
+54,
+426,
+597,
+623
+],
+null,
+null
+]
+]
 },
 "BdPhO_2018_Regional-Set6_B_P05": {
 "p": 2,
@@ -1146,6 +1464,42 @@ null
 ]
 ]
 },
+"BdPhO_2020_Regional-Set1_C_P09": {
+"box": [
+60,
+379,
+548,
+585
+],
+"box2": [
+60,
+394,
+548,
+417
+],
+"p": 4,
+"p2": 5,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_C/1701691740_Regional round Set 1 Cat-C.pdf",
+"reason": "site picture marked wrong, cut off, cut off + shows answer as D (review tool, Muntasir, 2026-12-15)",
+"rejected_boxes": [
+[
+4,
+[
+60,
+379,
+548,
+585
+],
+5,
+[
+60,
+394,
+548,
+417
+]
+]
+]
+},
 "BdPhO_2020_Regional-Set1_C_P10": {
 "box": [
 60,
@@ -1227,6 +1581,30 @@ null
 548,
 370
 ]
+]
+]
+},
+"BdPhO_2020_Regional-Set2_B_P05": {
+"box": [
+60,
+687,
+540,
+725
+],
+"p": 2,
+"pdf": "D:/Olympiad/BdPhO/Papers/10th_BdPhO_2020/Regional/Category_B/1701691591_Regional round Set 2 Cat-B.pdf",
+"reason": "site picture marked wrong, cut off (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+2,
+[
+60,
+687,
+540,
+725
+],
+null,
+null
 ]
 ]
 },
@@ -1380,6 +1758,42 @@ null
 ]
 ]
 },
+"BdPhO_2021_National_B_P02": {
+"box": [
+114,
+460,
+545,
+698
+],
+"box2": [
+114,
+197,
+545,
+290
+],
+"p": 2,
+"p2": 3,
+"pdf": "D:/Olympiad/BdPhO/Papers/11th_BdPhO_2021/National/Category_B/1707913627_2021 National Cat-B.pdf",
+"reason": "site picture marked wrong, cut off, option e cut off  (review tool, Muntasir, 2026-12-15)",
+"rejected_boxes": [
+[
+2,
+[
+114,
+460,
+545,
+698
+],
+3,
+[
+114,
+197,
+545,
+290
+]
+]
+]
+},
 "BdPhO_2023_Regional-Set1-OCR_A_P07": {
 "pdf": "D:/Olympiad/BdPhO/Papers/13th_BdPhO_2023/Regional/Category_A/1701353129_Regional Round Cat-A set 1.pdf",
 "reason": "also holds problem 8 (its line starts \"8 4 ...\", 2026-12-05)",
@@ -1483,6 +1897,42 @@ null
 64,
 589,
 205
+]
+]
+]
+},
+"BdPhO_2025_National_A_P05": {
+"box": [
+82,
+467,
+530,
+729
+],
+"box2": [
+82,
+88,
+530,
+274
+],
+"p": 5,
+"p2": 6,
+"pdf": "D:/Olympiad/BdPhO/Papers/15th_BdPhO_2025/National/Category_A/1795187682_National round Cat-A.pdf",
+"reason": "site picture marked wrong, wrong problem, part  of another problem is visible (review tool, Muntasir, 2026-12-16)",
+"rejected_boxes": [
+[
+5,
+[
+82,
+467,
+530,
+729
+],
+6,
+[
+82,
+88,
+530,
+274
 ]
 ]
 ]
