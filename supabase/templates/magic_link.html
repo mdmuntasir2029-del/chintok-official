@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Your Chintok code</title>
+</head>
+<!-- The learner sign-in and sign-up email (Supabase "Magic Link" template, pushed with `supabase config push`;
+     see supabase/config.toml). The site asks for the 6-digit code, so {{ .Token }} must stay in it.
+     Styled like the site: white ruled exercise-book paper, a red margin line, navy ink. Email clients ignore
+     most CSS, so the layout is tables with inline styles only. -->
+<body style="margin:0; padding:0; background:#f5f5f6;">
+<div style="display:none; max-height:0; overflow:hidden; color:#f5f5f6;">Your code is {{ .Token }}. It works for 15 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f5f6;">
+  <tr>
+    <td align="center" style="padding:28px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px; background:#ffffff; border:1px solid #c6c8ce; border-radius:4px; border-collapse:separate;">
+        <!-- header: the logo, over a red rule like the site's header -->
+        <tr>
+          <td style="padding:22px 28px 18px 28px; border-bottom:2px solid #e58c93;">
+            <a href="https://chintok.vercel.app/" style="text-decoration:none;">
+              <img src="https://chintok.vercel.app/assets/logo-light.png" width="92" height="48" alt="Chintok" style="display:block; border:0; width:92px; height:48px;">
+            </a>
+          </td>
+        </tr>
+        <!-- the page: a red margin line at the left, as in the site's exercise book -->
+        <tr>
+          <td style="padding:0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="26" style="width:26px; border-right:2px solid #e58c93; font-size:0; line-height:0;">&nbsp;</td>
+                <td style="padding:26px 28px 8px 24px; font-family:'Hind Siliguri', 'Segoe UI', Roboto, Arial, sans-serif; color:#111a3a;">
+                  <h1 style="margin:0 0 12px 0; font-size:24px; line-height:1.25; font-weight:700; color:#111a3a;">Your sign-in code</h1>
+                  <p style="margin:0 0 18px 0; font-size:16px; line-height:1.55; color:#4a5068;">Hi {{ .Data.name }}, enter this code on the Olympiad Paper Archive to sign in.</p>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px 0;">
+                    <tr>
+                      <td style="padding:14px 22px; background:#e6ecf8; border:1.5px solid #1b2f6b; border-radius:4px; font-family:'Courier New', Courier, monospace; font-size:32px; line-height:1; font-weight:700; letter-spacing:8px; color:#1b2f6b;">{{ .Token }}</td>
+                    </tr>
+                  </table>
+                  <p style="margin:0 0 8px 0; font-size:15px; line-height:1.55; color:#111a3a;"><strong>It works for 15 minutes.</strong> After that, ask for a new one on the sign-in page.</p>
+                  <p style="margin:0 0 22px 0; font-size:15px; line-height:1.55; color:#4a5068;">If you did not try to sign in or make an account, you can ignore this email: nobody can sign in without the code.</p>
+                  <p style="margin:0 0 22px 0; font-size:15px; line-height:1.55;"><a href="https://chintok.vercel.app/" style="color:#1b2f6b; font-weight:600;">chintok.vercel.app</a></p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <!-- footer, like the site's: independent, not official -->
+        <tr>
+          <td style="padding:16px 28px; background:#1b2f6b; border-radius:0 0 3px 3px; font-family:'Hind Siliguri', 'Segoe UI', Roboto, Arial, sans-serif; font-size:13px; line-height:1.5; color:#d7def2;">
+            <strong style="color:#ffffff;">Independent archive, not an official site.</strong> Not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad, the Bangladesh Physics Olympiad or their organising committees.
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
