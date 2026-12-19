@@ -659,6 +659,11 @@ p, li { text-wrap: pretty; }
 .picktray { position: fixed; z-index: 90; right: 16px; bottom: 16px; display: inline-flex; gap: 6px; align-items: center; padding: 10px 16px; border-radius: var(--radius); background: var(--navy); color: var(--navy-ink); font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: 0 6px 18px rgba(17, 26, 58, .22); }
 .picktray:hover { background: color-mix(in srgb, var(--navy) 86%, var(--bg)); }
 
+.lockchip { opacity: .6; border-style: dashed; color: var(--ink2); }
+.lockchip .lock { flex: none; }
+.lockchip:hover, .lockchip:focus-visible { opacity: 1; }
+.mkbar { margin: 4px 0 6px; }
+.pcard[hidden] { display: none; }
 .sharebox { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; }
 .buildbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 18px 0 8px; padding: 14px 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
 .buildbar p { margin: 0; }
