@@ -369,9 +369,9 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .pcard .src { font-size: 16px; line-height: 1.4; }
 .pcard .src b { font-weight: 700; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 2px; font-size: 14px; font-weight: 500; background: var(--bg2); border: 1px solid var(--hair); white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 2px; font-size: 14px; font-weight: 500; background: var(--bg2); border: 1px solid var(--hair); }
 .tag.sec { background: transparent; border-color: var(--line); color: var(--ink2); }
-.tag .sw { width: 8px; height: 8px; border-radius: 1px; }
+.tag .sw { flex: none; width: 8px; height: 8px; border-radius: 1px; }
 /* beside the topics: opens the report form with "Suggest a different topic" already chosen */
 .topicbtn { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px dashed var(--line); border-radius: 2px; background: transparent; color: var(--navy); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .topicbtn:hover { border-style: solid; border-color: var(--navy); }
@@ -1264,7 +1264,8 @@ for (const o of OLYS) A.topics[o].forEach(([code, label], i) => {
 /* text on a coloured block: dark ink clears 4.5:1 on every series hue in both themes (white on the blue
    does not: 4.3:1 light, 3.4:1 dark); the grey "Other" flips with the theme */
 const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : '#111a3a';
-const tagLabel = t => (SUB[t] ? SUB[t].label : TOPIC[t].label);
+// a subtopic always names its main (coloured) topic too: "Geometry: Circles"
+const tagLabel = t => (SUB[t] ? TOPIC[SUB[t].top].label + ': ' + SUB[t].label : TOPIC[t].label);
 const top = t => t.split('/')[0];
 const catLabel = c => A.catLabel[c] || c;
 const catClasses = c => A.catClasses[c] ? A.catClasses[c].split(',')[0].replace(/^Classes /, 'classes ') : '';   // as the archive records it; none invented

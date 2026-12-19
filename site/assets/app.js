@@ -27,7 +27,8 @@ for (const o of OLYS) A.topics[o].forEach(([code, label], i) => {
 /* text on a coloured block: dark ink clears 4.5:1 on every series hue in both themes (white on the blue
    does not: 4.3:1 light, 3.4:1 dark); the grey "Other" flips with the theme */
 const inkOn = color => color === 'var(--so)' ? 'var(--bg)' : '#111a3a';
-const tagLabel = t => (SUB[t] ? SUB[t].label : TOPIC[t].label);
+// a subtopic always names its main (coloured) topic too: "Geometry: Circles"
+const tagLabel = t => (SUB[t] ? TOPIC[SUB[t].top].label + ': ' + SUB[t].label : TOPIC[t].label);
 const top = t => t.split('/')[0];
 const catLabel = c => A.catLabel[c] || c;
 const catClasses = c => A.catClasses[c] ? A.catClasses[c].split(',')[0].replace(/^Classes /, 'classes ') : '';   // as the archive records it; none invented
