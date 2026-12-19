@@ -449,7 +449,7 @@ window.LEARN = (function () {
     }).join('');
     const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
     const days = new Set(S.data.days);
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.</p><p class="small muted" id="me-sync" role="status"></p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.</p><p><button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
       '<div class="wrap me-grid">' +
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
@@ -500,7 +500,7 @@ window.LEARN = (function () {
     const up = ACC.mode === 'signup';
     const flow = FLOW.map(t => '<li>' + esc(t) + '</li>').join('');
     const form = ACC.step === 'code'
-      ? '<h1 class="title">Check your email</h1><p class="lede">We sent a 6-digit code to <b>' + esc(ACC.email) + '</b>. Enter it here to ' + (up ? 'finish making your account' : 'sign in') + '.</p>' +
+      ? '<h1 class="title">Check your email</h1><p class="lede">We sent a 6-digit code to <b>' + esc(ACC.email) + '</b>. Enter it here to ' + (up ? 'finish making your account' : 'sign in') + '. It works for 15 minutes.</p>' +
         '<form class="acctform" id="acc-code" novalidate><label>Code <input class="input codein" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>' +
         '<button type="submit" class="btn pressable wide">' + (up ? 'Confirm and sign in' : 'Sign in') + '</button>' +
         '<p class="small muted">No email? Check your spam folder, or <button type="button" class="linkbtn" id="acc-resend">send a new code</button>. <button type="button" class="linkbtn" id="acc-back">Use a different email</button></p>' +
@@ -547,15 +547,120 @@ window.LEARN = (function () {
       c.addEventListener('submit', e => {
         e.preventDefault(); const b = c.querySelector('button[type=submit]'); b.disabled = true; msg.textContent = 'Checking the code...';
         api('POST', 'verify', { email: ACC.email, code: c.code.value.trim() }).then(r => {
-          setUser(r.user, r.data); if (!r.data) save();
+          const fresh = !r.data; setUser(r.user, r.data); if (fresh) save();
           ACC.step = 'form'; const back = store.get(BACK); store.set(BACK, null); refresh();
           location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me';
+          if (fresh && !S.data.pref.tour) setTimeout(tourStart, 600);   // a new account: the welcome tour, once
         }).catch(fail);
       });
       $('#acc-resend').addEventListener('click', () => { msg.textContent = 'Sending a new code...'; api('POST', 'resend', { email: ACC.email }).then(() => { msg.textContent = 'A new code is on its way.'; }).catch(fail); });
       $('#acc-back').addEventListener('click', () => { ACC.step = 'form'; accountView([]); });
     }
   }
+
+
+  /* ---------------------------------------------------------------- the welcome tour
+     A walk through every account feature on the real pages: the page dims, one feature stays lit, and a card beside it
+     says what it does. It starts once after a new account is made; "Take the tour" on My progress runs it again.
+     Nothing is marked or saved by the tour itself. */
+  const TOUR = [
+    { title: 'Welcome to your account', text: 'Here is a short tour of what your free account unlocks: about a minute. Use Next, or the arrow keys; Esc ends it at any time.' },
+    { hash: 'problems-bdmo', sel: '#prob-list .pcard .markseg', title: 'Mark each problem', text: 'Solved, Attempted or Stuck. Your marks are kept in your account, on every device you sign in on. A day with a mark keeps your streak going.' },
+    { hash: 'problems-bdmo', sel: '#prob-list .pcard .markseg', title: 'Remind me in 3, 7 or 21 days', text: 'Mark a problem Attempted or Stuck and a "Remind me in" choice appears beside it. When the days are up, the problem comes back under My progress, and a number shows on your account button.' },
+    { hash: 'problems-bdmo', sel: '#prob-list .pcard .pickbtn', title: 'Save problems', text: 'Save keeps a problem in Saved (the button at the foot of the screen). Print Saved as a clean sheet, share it with your class by link, or keep it as a named collection.' },
+    { hash: 'problems-bdmo', sel: '#prob-list .pcard .simlink', title: 'Similar problems', text: 'Opens problems that share this one\'s technique, then its mix of topics, then its main topic: the closest first.' },
+    { hash: 'problems-bdmo', sel: '#prob-filters [data-mk]', box: el => el.closest('.chips'), title: 'Filter by your marks', text: 'Show only what you have solved, what you are stuck on, or what you have not touched yet. The same chips sit over every list of problems.' },
+    { hash: 'problems-bdmo', sel: '#prob-filters .sharebox', title: 'Share this view', text: 'Copies a link to exactly these filters. Anyone can open it, with or without an account: handy for a class.' },
+    { hash: 'problems-bdmo', sel: '#probmenu', before: () => OM.openProbMenu && OM.openProbMenu(true), title: 'Worksheets and timed tests', text: 'Point at Problems (on a phone, tap it once) for the Custom worksheet, 5, 10 or 15 problems from any filters, ready to print, and the Timed test: 5 problems in 30 minutes or 10 in 60, with a clock.' },
+    { hash: 'home', sel: '#home-practice .practice', title: 'Your practice, every day', text: 'Your streak and a new problem of the day for each olympiad, the same for everyone. Press one to open it here.' },
+    { hash: 'me', sel: '#v-me .me-grid', title: 'My progress', text: 'Your streak, the problems of the day, and how many problems you have marked.' },
+    { hash: 'me', sel: '#v-me .topicbars', title: 'Topic by topic', text: 'How much of each topic you have solved, attempted or are stuck on, by olympiad and category. Each topic opens its problems.' },
+    { hash: 'me', sel: '#acct-btn', title: 'All in one place', text: 'Your account button leads back to My progress. Run this tour again from there with "Take the tour". Good luck!' },
+  ];
+  const T = { i: -1, el: null, spot: null, pop: null, block: null, raf: 0 };
+  function tourStart() {
+    if (!signedIn() || T.i >= 0) return;
+    T.block = document.createElement('div'); T.block.className = 'tourblock';
+    T.spot = document.createElement('div'); T.spot.className = 'tourspot';
+    T.pop = document.createElement('div'); T.pop.className = 'tourpop'; T.pop.setAttribute('role', 'dialog'); T.pop.setAttribute('aria-modal', 'true'); T.pop.setAttribute('aria-labelledby', 'tour-h'); T.pop.tabIndex = -1;
+    document.body.append(T.block, T.spot, T.pop);
+    addEventListener('resize', tourPlace); addEventListener('scroll', tourPlace, { passive: true }); document.addEventListener('keydown', tourKey, true);
+    tourGo(0);
+  }
+  function tourEnd() {
+    if (T.i < 0) return;
+    T.i = -1; [T.block, T.spot, T.pop].forEach(x => x && x.remove()); T.el = null;
+    removeEventListener('resize', tourPlace); removeEventListener('scroll', tourPlace); document.removeEventListener('keydown', tourKey, true);
+    if (OM.openProbMenu) OM.openProbMenu(false);
+    if (!S.data.pref.tour) { S.data.pref = Object.assign({}, S.data.pref, { tour: 1 }); save(); }
+  }
+  function tourKey(e) {
+    if (T.i < 0) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tourEnd(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); tourGo(T.i + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (T.i > 0) tourGo(T.i - 1); }
+    else if (e.key === 'Tab') {   // keep the keyboard inside the card
+      const f = $$('button', T.pop); if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+  function tourGo(i) {
+    if (i >= TOUR.length) { tourEnd(); return; }
+    if (i < 0) return;
+    T.i = i; const st = TOUR[i];
+    if (OM.openProbMenu) OM.openProbMenu(false);
+    if (st.hash && location.hash.slice(1) !== st.hash) location.hash = st.hash;
+    T.el = null; tourDraw(st, null);
+    if (!st.sel) return;
+    // wait for the page to draw the feature (up to 3 seconds); one that never shows is passed over
+    // features in the header (and the menu under it) are shown from the top of the page, where the header always shows
+    const top = st.sel === '#probmenu' || st.sel.startsWith('#acct-btn');
+    if (top) scrollTo(0, 0);
+    const t0 = Date.now();
+    const look = () => {
+      if (T.i !== i) return;
+      if (st.before) st.before();
+      let el = $(st.sel);
+      if (el && st.box) el = st.box(el) || el;
+      if (el && el.getClientRects().length) {
+        if (!top) el.scrollIntoView({ block: 'center' });
+        T.el = el; requestAnimationFrame(() => tourDraw(st, el));
+      } else if (Date.now() - t0 < 3000) setTimeout(look, 100);
+      else tourGo(i + 1);
+    };
+    setTimeout(look, top ? 250 : 120);
+  }
+  function tourDraw(st, el) {
+    const n = TOUR.length, last = T.i === n - 1;
+    T.pop.innerHTML = '<p class="tour-n">' + (T.i + 1) + ' of ' + n + '</p><h2 class="h3" id="tour-h">' + esc(st.title) + '</h2><p>' + esc(st.text) + '</p>' +
+      '<div class="tour-acts">' + (T.i ? '<button type="button" class="btn ghost sm pressable" data-tour="back">Back</button>' : '') +
+      '<button type="button" class="btn sm pressable" data-tour="next">' + (last ? 'Finish' : T.i ? 'Next' : 'Start the tour') + '</button>' +
+      (last ? '' : '<button type="button" class="linkbtn tour-skip" data-tour="end">Skip the tour</button>') + '</div>';
+    T.pop.classList.toggle('center', !st.sel);
+    T.spot.hidden = !el; T.block.classList.toggle('dim', !el);
+    tourPlace();
+    const b = T.pop.querySelector('[data-tour="next"]'); if (b) b.focus({ preventScroll: true });
+  }
+  function tourPlace() {
+    if (T.i < 0) return;
+    cancelAnimationFrame(T.raf);
+    T.raf = requestAnimationFrame(() => {
+      const pop = T.pop, W = innerWidth, H = innerHeight;
+      if (!T.el) { pop.style.left = pop.style.top = ''; return; }
+      const r = T.el.getBoundingClientRect(), pad = 6;
+      Object.assign(T.spot.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+      const pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 14;
+      let top = r.bottom + gap;
+      if (top + ph > H - 8) top = r.top - gap - ph >= 8 ? r.top - gap - ph : Math.max(8, H - ph - 8);
+      const left = Math.max(8, Math.min(r.left, W - pw - 8));
+      pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-tour]'); if (b && T.i >= 0) { const a = b.dataset.tour; if (a === 'next') tourGo(T.i + 1); else if (a === 'back') tourGo(T.i - 1); else tourEnd(); return; }
+    if (e.target.closest('[data-tourstart]')) tourStart();
+  });
 
   /* ---------------------------------------------------------------- header button, and redrawing after a change */
   function header() {
@@ -597,6 +702,6 @@ window.LEARN = (function () {
     worksheet: worksheetView,
     collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('collection', 'Collection'),
   };
-  return { init, views, locked, shareButton, markChips, cardActions, markOf, signedIn, tray, homePractice, header, simId,
+  return { init, views, locked, shareButton, markChips, tourStart, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
 })();

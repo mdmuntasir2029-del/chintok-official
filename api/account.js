@@ -63,12 +63,20 @@ async function requireLearner(req, res) {
   if (claims?.app_metadata?.kind !== 'learner') { clearCookies(req, res); throw new HttpError(403, 'This is not a learner account.'); }
   return { db: userClient(at), id: claims.sub, at, rt, claims };
 }
-async function sendCode(addr) {
+// a code lasts 15 minutes (owner, 2026-12-19). Supabase's own limit is "Email OTP Expiration" (set it to 900 seconds,
+// README section 16); each send is noted here too, and verify refuses a code whose last send is older than that
+const CODE_LIFE = 15 * MINUTE;
+async function sendCode(addr, ip) {
   const { error } = await anonClient().auth.signInWithOtp({ email: addr, options: { shouldCreateUser: false } });
   if (error) {
     if (/rate|seconds|too many/i.test(error.message || '')) throw new HttpError(429, 'A code was sent a moment ago. Please wait a minute before asking for another.');
     console.error(error); throw new HttpError(502, 'The code could not be emailed just now. Please try again in a few minutes.');
   }
+  await note('sent', addr, ip, true);
+}
+async function codeFresh(addr) {
+  const { data } = await serviceClient().from('login_attempts').select('at').eq('email', 'sent:' + addr).order('at', { ascending: false }).limit(1);
+  return !!(data && data[0] && Date.now() - new Date(data[0].at).getTime() <= CODE_LIFE);
 }
 async function findUser(addr) {
   // the admin API lists users page by page; learners are few enough for this to stay cheap
@@ -109,7 +117,7 @@ const routes = {
         app_metadata: { kind: 'learner', verified: false }, user_metadata: { name, country, city } });
       if (e2) throw dbError(e2);
     }
-    await sendCode(addr);
+    await sendCode(addr, ip);
     send(res, 200, { next: 'code', email: addr });
   },
   'POST signin': async (req, res) => {
@@ -120,21 +128,21 @@ const routes = {
     const { data, error } = await c.auth.signInWithPassword({ email: addr, password: pw });
     if (error) {
       await note('signin', addr, ip, false);
-      if (/not confirmed/i.test(error.message || '')) { await sendCode(addr); return send(res, 200, { next: 'code', email: addr }); }
+      if (/not confirmed/i.test(error.message || '')) { await sendCode(addr, ip); return send(res, 200, { next: 'code', email: addr }); }
       throw new HttpError(401, 'The email or password is not right.');
     }
     const kind = jwtPayload(data.session.access_token)?.app_metadata?.kind;
     await c.auth.signOut({ scope: 'local' }).catch(() => {});   // the password step gives no session of its own
     if (kind !== 'learner') throw new HttpError(403, 'This is a staff account. Staff sign in at /admin/.');
     await note('signin', addr, ip, true);
-    await sendCode(addr);
+    await sendCode(addr, ip);
     send(res, 200, { next: 'code', email: addr });
   },
   'POST resend': async (req, res) => {
     const b = await readBody(req, 2 * 1024), ip = clientIp(req), addr = email(b.email);
     if (await limited('code', addr, ip)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     await note('code', addr, ip, true);
-    await sendCode(addr);
+    await sendCode(addr, ip);
     send(res, 200, { ok: true });
   },
   'POST verify': async (req, res) => {
@@ -142,6 +150,7 @@ const routes = {
     const code = clean(b.code, 10).replace(/\s/g, '');
     if (!/^[0-9]{6,8}$/.test(code)) throw new HttpError(400, 'Enter the 6-digit code from the email.');
     if (await limited('verify', addr, ip)) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes.');
+    if (!(await codeFresh(addr))) throw new HttpError(401, 'That code has expired: codes last 15 minutes. Ask for a new one.');
     const { data, error } = await anonClient().auth.verifyOtp({ email: addr, token: code, type: 'email' });
     if (error || !data?.session) { await note('verify', addr, ip, false); throw new HttpError(401, 'That code is not right, or it has expired. Ask for a new one.'); }
     const claims = jwtPayload(data.session.access_token);

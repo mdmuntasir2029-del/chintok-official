@@ -230,6 +230,7 @@ navPhone.addEventListener('change', () => navHide(false));
 /* the Problems menu (#probmenu): hover or focus opens it on a desktop; on a touch screen the first tap on Problems
    opens it and a second tap goes to the page. It sits outside the scrolling link row, placed under the link. */
 const probMenu = $('#probmenu');
+let probMenuOpen = null;
 if (!L) $$('#probmenu [data-feature]').forEach(a => a.remove());   // the copy opened from disk has no accounts
 // whichever header link goes to Problems (the admin panel's header menu can replace the built-in links)
 const probLinkOf = el => el && el.closest && el.closest('.navlinks a[href="#problems"]');
@@ -242,7 +243,7 @@ if (probMenu) {
     probMenu.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))) + 'px';
     probMenu.style.width = w + 'px';
   };
-  const open = (on, el) => {
+  const open = (on, el) => {   // also the welcome tour's (learn.js) way to show the menu
     clearTimeout(shut);
     if (on) { link = el || link || $('.navlinks a[href="#problems"]'); if (!link) return; link.setAttribute('aria-haspopup', 'true'); link.setAttribute('aria-controls', 'probmenu'); place(); }
     probMenu.hidden = !on; if (link) link.setAttribute('aria-expanded', String(on));
@@ -268,6 +269,7 @@ if (probMenu) {
   document.addEventListener('click', e => { if (!probMenu.hidden && !probMenu.contains(e.target) && !probLinkOf(e.target)) open(false); });
   addEventListener('scroll', () => { if (!probMenu.hidden) open(false); }, { passive: true });
   addEventListener('resize', () => { if (!probMenu.hidden && link) place(); });
+  probMenuOpen = on => open(on);
 }
 const navLinks = $('.navlinks');
 const navFade = () => {
@@ -1439,6 +1441,7 @@ document.addEventListener('click', e => {
 renderHome();
 if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
   currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: () => { doneNote(); markCounts(); },
+  openProbMenu: on => { if (probMenuOpen) probMenuOpen(on); },
   newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
   filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
