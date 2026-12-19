@@ -1,0 +1,10 @@
+# Supabase project settings kept in git (chintok-official). Only what is declared here is pushed: with the CLI
+# (v3.7 and later), `npx supabase config push --remote=<project ref>` changes the declared properties and leaves
+# every other setting in the dashboard as it is. Preview first with `npx supabase config diff --remote=<project ref>`.
+project_id = "chintok-official"
+
+# The learner sign-in and sign-up email: Supabase's "Magic Link" template (api/account.js sends it with
+# signInWithOtp). The site asks for the 6-digit code, so the template must contain {{ .Token }}.
+[auth.email.template.magic_link]
+subject = "{{ .Token }} is your Chintok sign-in code"
+content_path = "./supabase/templates/magic_link.html"
