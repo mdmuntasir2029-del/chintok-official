@@ -1,7 +1,9 @@
 // Learner accounts on the public site: sign up, sign in with a code by email, saved progress, shared sets.
 // One Vercel function for every /api/account/... route (vercel.json rewrites /api/account/<route> to
 // /api/account?r=<route>). Learners are not staff: they are created here with the service key and marked
-// app_metadata.kind = 'learner' (migration 0004), so Supabase's own sign-ups can stay switched off.
+// app_metadata.kind = 'learner' (migration 0004), so Supabase's own sign-ups can stay switched off. They are made
+// already confirmed for Supabase (a code to an unconfirmed address counts as a sign-up, which is then refused); whether
+// the person has proved the address with a code is app_metadata.verified.
 //
 // Sign-up and sign-in both end with a 6-digit code sent by email (Supabase "Magic Link" email template with
 // {{ .Token }}). The code proves the address; only then is a session given, in httpOnly cookies (ol_at, ol_rt).
@@ -92,14 +94,20 @@ const routes = {
     if (await limited('signup', addr, ip)) throw new HttpError(429, 'Too many tries. Please wait 15 minutes.');
     await note('signup', addr, ip, true);
     const svc = serviceClient();
-    const { error } = await svc.auth.admin.createUser({ email: addr, password: pw, email_confirm: false,
-      app_metadata: { kind: 'learner' }, user_metadata: { name, country, city } });
+    // Supabase counts a code sent to an unconfirmed address as a new sign-up, which is refused while its own
+    // sign-ups are switched off. So the address is marked confirmed for Supabase here, and whether the person
+    // has proved it with a code is kept in app_metadata.verified (set in 'POST verify').
+    const { error } = await svc.auth.admin.createUser({ email: addr, password: pw, email_confirm: true,
+      app_metadata: { kind: 'learner', verified: false }, user_metadata: { name, country, city } });
     if (error) {
       const old = /already|registered|exists/i.test(error.message || '') ? await findUser(addr) : null;
       if (!old) { console.error(error); throw new HttpError(400, 'The account could not be made. Please check the details.'); }
-      if (old.app_metadata?.kind !== 'learner' || old.email_confirmed_at) throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
+      const unproved = old.app_metadata?.verified === false || !old.email_confirmed_at;
+      if (old.app_metadata?.kind !== 'learner' || !unproved) throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
       // a sign-up that never got its code confirmed: start again with the new details
-      await svc.auth.admin.updateUserById(old.id, { password: pw, user_metadata: { name, country, city } });
+      const { error: e2 } = await svc.auth.admin.updateUserById(old.id, { password: pw, email_confirm: true,
+        app_metadata: { kind: 'learner', verified: false }, user_metadata: { name, country, city } });
+      if (e2) throw dbError(e2);
     }
     await sendCode(addr);
     send(res, 200, { next: 'code', email: addr });
@@ -138,6 +146,11 @@ const routes = {
     if (error || !data?.session) { await note('verify', addr, ip, false); throw new HttpError(401, 'That code is not right, or it has expired. Ask for a new one.'); }
     const claims = jwtPayload(data.session.access_token);
     if (claims?.app_metadata?.kind !== 'learner') throw new HttpError(403, 'This is a staff account. Staff sign in at /admin/.');
+    if (claims.app_metadata.verified === false) {
+      // the code proved the address: from now on a new sign-up with it is refused
+      const { error: e2 } = await serviceClient().auth.admin.updateUserById(claims.sub, { app_metadata: { kind: 'learner', verified: true } });
+      if (e2) throw dbError(e2);
+    }
     setCookies(req, res, data.session);
     const { data: row } = await userClient(data.session.access_token).from('learner_data').select('data, updated_at').maybeSingle();
     send(res, 200, { user: profileOf({ ...claims, email: addr }), data: row?.data || null, updated_at: row?.updated_at || null });
