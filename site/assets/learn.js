@@ -206,6 +206,25 @@ window.LEARN = (function () {
     if (potdPopup(a.dataset.potd)) e.preventDefault();
   });
 
+  /* my marks as a filter: chips for the Problems filters (and the worksheet and test pages, which share them), and a
+     bar over any other list of problems (Saved, collections, worksheets, shared sets, similar problems) */
+  const MK = [['', 'All'], ['none', 'Not marked'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']];
+  const mkCount = (rows, v) => v === '' ? rows.length : rows.filter(r => (markOf(r.key) || 'none') === v).length;
+  function markChips(value, rows) {
+    if (!signedIn()) return MK.slice(2).map(([, l]) => '<button type="button" class="chip pressable lockchip" data-locked="1" title="Sign up (free) to mark problems">' + LOCK + esc(l) + '</button>').join('');
+    return MK.map(([v, l]) => '<button type="button" class="chip pressable" data-mk="' + v + '" aria-pressed="' + ((value || '') === v) + '">' + esc(l) + ' <span class="ct">' + OM.fmt(mkCount(rows, v)) + '</span></button>').join('');
+  }
+  function markBar(rows) {
+    if (!signedIn() || rows.length < 2) return '';
+    return '<div class="chips mkbar" role="group" aria-label="Show by my marks">' + MK.map(([v, l]) => '<button type="button" class="chip pressable" data-mkbar="' + v + '" aria-pressed="' + (v === '') + '">' + esc(l) + ' <span class="ct">' + mkCount(rows, v) + '</span></button>').join('') + '</div>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-mkbar]'); if (!b) return;
+    const scope = b.closest('[data-mkscope]'), v = b.dataset.mkbar; if (!scope) return;
+    $$('[data-mkbar]', scope).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $$('.pcard[data-key]', scope).forEach(c => { c.hidden = v !== '' && (markOf(c.dataset.key) || 'none') !== v; });
+  });
+
   /* ---------------------------------------------------------------- views */
   const view = name => $('#v-' + name);
   function problemCards(rows, opts) { return '<ul class="plist' + (opts && opts.compact ? ' compact' : '') + '">' + rows.map(r => OM.probCard(r)).join('') + '</ul>'; }
@@ -230,7 +249,7 @@ window.LEARN = (function () {
     const sameMain = take(x => mainT.some(t => x.tPrim.has(t)) && x.cat === r.cat, 12);
     const sec = (h, sub, rows) => rows.length ? '<h2 class="h2 simh">' + esc(h) + ' <span class="muted small">' + rows.length + '</span></h2><p class="small muted">' + esc(sub) + '</p>' + problemCards(rows) : '';
     v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Similar problems</h1><p class="lede">Problems that share a technique or a topic with this one, closest first: same category, then nearby years.</p></div>' +
-      '<div class="wrap">' + problemCards([r]) +
+      '<div class="wrap" data-mkscope="1">' + markBar([r].concat(bySub, sameSet, sameMain)) + problemCards([r]) +
       sec('Same technique', 'They share a subtopic: ' + subs.map(OM.tagLabel).join(', ') + '.', bySub) +
       sec('Same mix of topics', 'Tagged with exactly ' + [...r.tAll].map(t => OM.TOPIC[t].label).join(' and ') + '.', sameSet) +
       sec('Same main topic, same category', OM.catLabel(r.cat) + ' problems whose main topic is ' + mainT.map(t => OM.TOPIC[t].label).join(' or ') + '.', sameMain) +
@@ -253,7 +272,7 @@ window.LEARN = (function () {
     v.innerHTML = '<div class="wrap viewhead' + (opts.into ? ' sethead' : '') + '"><' + H + ' class="title">' + esc(title) + '</' + H + '>' +
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
-      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
+      '<div class="wrap" data-mkscope="1">' + (rows.length ? markBar(rows) + problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
     v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
   }
   document.addEventListener('click', e => {
@@ -436,7 +455,7 @@ window.LEARN = (function () {
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
         '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
       '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '" data-potd="' + o + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
-      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems ("My marks" under More filters).</p></section>' +
+      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems, filtered by "My marks".</p></section>' +
       '</div>' +
       '<div class="wrap" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
       '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
@@ -578,6 +597,6 @@ window.LEARN = (function () {
     worksheet: worksheetView,
     collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('collection', 'Collection'),
   };
-  return { init, views, locked, shareButton, cardActions, markOf, signedIn, tray, homePractice, header, simId,
+  return { init, views, locked, shareButton, markChips, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
 })();

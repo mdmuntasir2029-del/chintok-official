@@ -732,7 +732,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   const regionOpts = Array.from(new Set(mineRows.flatMap(r => r.p.regions || []))).sort();
   if (S.region && !regionOpts.includes(S.region)) regionOpts.push(S.region);
   const pairKey0 = S.tops.length === 2 && S.mode === 'exact' ? S.tops.join('+') : '';
-  const moreActive = [S.y0, S.y1, S.rg, S.region, S.q, S.main, S.hideRep, S.pics, S.status, S.sort !== 'new', pairKey0].filter(Boolean).length;
+  const moreActive = [S.y0, S.y1, S.rg, S.region, S.q, S.main, S.hideRep, S.pics, S.sort !== 'new', pairKey0].filter(Boolean).length;
   if (S.moreOpen === undefined) S.moreOpen = moreActive > 0;
   const presets = PRESETS[S.o].map(([l, pr]) => { const st = presetState(S.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(S, st) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(S.o, pr) + '</span>' : '') + '</button>'; }).join('');
   const catKey = A.cats[S.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
@@ -753,6 +753,9 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
     (S.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], S.mode, 'How to combine topics') +
       '<span class="small muted">' + (S.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
     (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), S.sub) + '</select></div></div>' : '') +
+    // my marks: solved, attempted, stuck (an account's; shown locked without one), counted among the other filters' problems
+    (L ? '<div><p class="flabel" style="margin:0 0 8px">My marks</p><div class="chips" role="group" aria-label="My marks">' +
+      L.markChips(S.status, L.signedIn() ? (() => { const st = Object.assign({}, S, { status: '' }); return baseRows(st).filter(r => topicMatch(r, st)); })() : []) + '</div></div>' : '') +
     '<details class="moref" id="qf-more"' + (S.moreOpen ? ' open' : '') + '><summary>More filters' +
       (moreActive ? ' <span class="ct">' + moreActive + ' on</span>' : '') + '</summary>' +
     (pairs.length ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">Common combinations' + (S.c ? ' in ' + esc(catLabel(S.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
@@ -765,8 +768,6 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
       '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), S.rg) + '</select></div>' +
       (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), S.region) + '</select></div>' : '') +
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
-      (L && L.signedIn() ? '<div class="field"><label for="qf-status">My marks</label><select id="qf-status">' + options(L.statusOptions(), S.status) + '</select></div>' :
-        L ? '<div class="field"><span class="flabel">My marks</span>' + L.locked('Solved, attempted, stuck') + '</div>' : '') +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
@@ -780,6 +781,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   const rerender = () => { S.limit = 48; onChange(); };
   bindSeg($('#qf-o'), v => { S.switched = !!(S.c || S.tops.length || S.sub || S.y0 || S.y1 || S.rg || S.region || S.paper !== null); S.o = v; S.c = S.sub = ''; S.tops = []; S.mode = 'all'; S.paper = null; S.y0 = S.y1 = S.rg = S.region = ''; rerender(); });
   $$(BOX + ' [data-c]').forEach(b => b.addEventListener('click', () => { S.c = b.dataset.c; rerender(); }));
+  $$(BOX + ' [data-mk]').forEach(b => b.addEventListener('click', () => { S.status = S.status === b.dataset.mk ? '' : b.dataset.mk; rerender(); }));
   $$(BOX + ' [data-t]').forEach(b => b.addEventListener('click', () => {
     const t = b.dataset.t;
     if (!t) S.tops = [];
@@ -826,7 +828,7 @@ function doneNote() {
   $('#prob-done').innerHTML = n ? CHECK + '<span>' + fmt(n) + ' of these solved</span>' : '';
 }
 /* the filters are redrawn on every change: remember which control had keyboard focus, and give it back after */
-const FOCUS_ATTRS = ['data-c', 'data-t', 'data-pair', 'data-preset', 'data-v'];
+const FOCUS_ATTRS = ['data-c', 'data-t', 'data-mk', 'data-pair', 'data-preset', 'data-v'];
 function focusKey(BOX = '#prob-filters') {
   const el = document.activeElement, box = $(BOX);
   if (!el || !box || !box.contains(el)) return null;
@@ -850,6 +852,12 @@ function summaryOf(S) {
     own('y0') && own('y1') ? [] : S.y0 && S.y0 === S.y1 ? [S.y0] : (S.y0 || S.y1) ? [(S.y0 || 'first') + ' to ' + (S.y1 || 'latest')] : [],
     S.rg && !own('rg') ? [roundName(S.rg)] : [], S.region && !own('region') ? [S.region] : [], S.q ? ['"' + S.q + '"'] : [], S.main ? ['main topics only'] : [], S.pics ? ['with pictures'] : [], S.hideRep ? ['no repeats'] : [], S.status === 'none' ? ['not marked yet'] : S.status ? [S.status] : []);
   return sumBits.join(', ');
+}
+/* after a problem is marked: the My marks chips' counts follow at once (the list itself is redrawn on the next change) */
+function markCounts() {
+  const chips = $$('#prob-filters [data-mk]'); if (!chips.length) return;
+  const st = Object.assign({}, QS, { status: '' }), rows = baseRows(st).filter(r => topicMatch(r, st));
+  chips.forEach(b => { const v = b.dataset.mk, n = v === '' ? rows.length : rows.filter(r => (markOf(r.key) || 'none') === v).length; const ct = b.querySelector('.ct'); if (ct) ct.textContent = fmt(n); });
 }
 const probChanged = how => { if (how !== 'q') syncProbHash(); renderProblems(); };
 function renderProblemsNow() {
@@ -1430,7 +1438,7 @@ document.addEventListener('click', e => {
 // view redrawn (the title template, the staff notes on problem cards).
 renderHome();
 if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
-  currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: doneNote,
+  currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: () => { doneNote(); markCounts(); },
   newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
   filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
