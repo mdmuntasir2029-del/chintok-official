@@ -94,14 +94,14 @@ window.LEARN = (function () {
   const simId = key => { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   function cardActions(r) {
     if (!signedIn()) {
-      return '<div class="lacts locked-row">' + locked('Solved') + locked('Attempted') + locked('Stuck') + locked('Add to my set') + locked('Similar problems') + '</div>';
+      return '<div class="lacts locked-row">' + locked('Solved') + locked('Attempted') + locked('Stuck') + locked('Save') + locked('Similar problems') + '</div>';
     }
     const m = S.data.marks[r.key], s = m ? m.s : null, picked = S.data.pick.includes(r.key);
     return '<div class="lacts"><div class="markseg" role="group" aria-label="My progress on problem ' + esc(r.num) + '">' +
       MARKS.map(([v, l]) => '<button type="button" class="pressable mk-' + v + '" data-mark="' + v + '" data-key="' + esc(r.key) + '" aria-pressed="' + (s === v) + '">' + l + '</button>').join('') + '</div>' +
       (s && s !== 'solved' ? '<label class="remind">Remind me in <select data-remind="' + esc(r.key) + '">' +
         [['', 'no reminder']].concat(REMIND.map(d => [String(d), d + ' days'])).map(([v, l]) => '<option value="' + v + '"' + (String(m.r || '') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' : '') +
-      '<button type="button" class="pickbtn pressable" data-pick="' + esc(r.key) + '" aria-pressed="' + picked + '">' + (picked ? 'In my set' : 'Add to my set') + '</button>' +
+      '<button type="button" class="pickbtn pressable" data-pick="' + esc(r.key) + '" aria-pressed="' + picked + '">' + (picked ? 'Saved' : 'Save') + '</button>' +
       '<a class="simlink" href="#similar-' + simId(r.key) + '">Similar problems</a></div>';
   }
   function redrawCard(key) {
@@ -117,7 +117,7 @@ window.LEARN = (function () {
     const b = e.target.closest('[data-mark]');
     if (b) { setMark(b.dataset.key, b.dataset.mark); redrawCard(b.dataset.key); const nb = $$('[data-mark="' + b.dataset.mark + '"]').find(x => x.dataset.key === b.dataset.key); if (nb) nb.focus(); return; }
     const p = e.target.closest('[data-pick]');
-    if (p) { const k = p.dataset.pick, i = S.data.pick.indexOf(k); if (i >= 0) S.data.pick.splice(i, 1); else if (S.data.pick.length < 60) S.data.pick.push(k); else { alert('A set holds up to 60 problems.'); return; } save(); redrawCard(k); return; }
+    if (p) { const k = p.dataset.pick, i = S.data.pick.indexOf(k); if (i >= 0) S.data.pick.splice(i, 1); else if (S.data.pick.length < 60) S.data.pick.push(k); else { alert('Saved holds up to 60 problems.'); return; } save(); redrawCard(k); return; }
   });
   document.addEventListener('change', e => {
     const s = e.target.closest('select[data-remind]'); if (!s) return;
@@ -130,7 +130,7 @@ window.LEARN = (function () {
     const n = signedIn() ? S.data.pick.length : 0;
     if (!n || ['myset', 'print', 'test', 'account'].includes(document.body.dataset.view)) { if (t) t.remove(); return; }
     if (!t) { t = document.createElement('a'); t.id = 'picktray'; t.className = 'picktray'; t.href = '#myset'; document.body.appendChild(t); }
-    t.innerHTML = 'My set: <b>' + n + '</b> ' + (n === 1 ? 'problem' : 'problems') + '<span class="sr">. Open it to print or share.</span>';
+    t.innerHTML = 'Saved: <b>' + n + '</b> ' + (n === 1 ? 'problem' : 'problems') + '<span class="sr">. Open it to print or share.</span>';
   }
 
   /* ---------------------------------------------------------------- "Share this view", beside the Problems filters */
@@ -223,12 +223,12 @@ window.LEARN = (function () {
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
-      (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty my set</button>' : '') +
+      (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty Saved</button>' : '') +
       '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Save to my sets</button>';
     v.innerHTML = '<div class="wrap viewhead' + (opts.into ? ' sethead' : '') + '"><' + H + ' class="title">' + esc(title) + '</' + H + '>' +
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
-      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Add to my set" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
+      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
     v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
   }
   document.addEventListener('click', e => {
@@ -250,7 +250,7 @@ window.LEARN = (function () {
       S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My set', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
       v.querySelector('.setmsg').textContent = 'Saved under My progress.'; return;
     }
-    if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of your set?')) { S.data.pick = []; save(); route(); } return; }
+    if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of Saved?')) { S.data.pick = []; save(); route(); } return; }
     if (e.target.closest('[data-regen]')) {
       const sh = S.data.sheet; if (sh && sh.st) makeSheet(sh.st, sh.keys.length);
       return;
@@ -417,7 +417,7 @@ window.LEARN = (function () {
       '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
         '<p class="small muted"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
-      '<div class="wrap"><h2 class="h2">My sets</h2>' + (S.data.pick.length ? '<p><a href="#myset">My set: ' + S.data.pick.length + ' picked problems</a></p>' : '') +
+      '<div class="wrap"><h2 class="h2">My sets</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
         (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#saved-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No saved sets yet.</p>') + '</div>' +
       pastTests() +
       '<div class="wrap"><h2 class="h2">Account</h2><form class="acctform" id="me-profile" novalidate>' +
@@ -549,7 +549,7 @@ window.LEARN = (function () {
     }
   }
   const views = { account: accountView, me: meView, similar, set: sharedSet, test: testView,
-    myset: () => signedIn() ? setView('myset', 'My set', S.data.pick, { clear: true, lede: 'Problems you picked with "Add to my set"' }) : needAccount('myset', 'My set'),
+    myset: () => signedIn() ? setView('myset', 'Saved', S.data.pick, { clear: true, lede: 'Problems you saved with "Save"' }) : needAccount('myset', 'Saved'),
     worksheet: worksheetView,
     saved: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('saved', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('saved', 'Saved set'),
   };
