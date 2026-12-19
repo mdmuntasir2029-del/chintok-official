@@ -203,7 +203,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', saved: 'Saved set' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);

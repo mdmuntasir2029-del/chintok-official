@@ -678,6 +678,17 @@ p, li { text-wrap: pretty; }
 .streakbox .big, .mebox .big { font-size: 40px; font-weight: 700; line-height: 1; color: var(--red); font-variant-numeric: tabular-nums; }
 .potd { display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
 .potd:hover { border-color: var(--navy); }
+.potddlg { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 18px 24px 8px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); box-shadow: 0 18px 50px rgba(17, 26, 58, .28); overflow: auto; }
+.potddlg::backdrop { background: var(--scrim); }
+.potddlg .dlghead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.potddlg .dlghead .h3 { margin: 0; }
+.potddlg .dlgsub { margin: 4px 0 0; }
+.potddlg .plist { margin: 0; padding: 0; list-style: none; }
+.potddlg .pcard { border-bottom: 0; }
+.dlgclose { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer; }
+.dlgclose:hover { background: var(--bg2); }
+.dlgclose:focus-visible { outline: 2px solid var(--red); outline-offset: 0; }
+@media (max-width: 520px) { .potddlg { padding: 14px 14px 6px; } }
 .me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 28px; }
 .mebox .h3 { margin: 0 0 8px; }
 .days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 10px 0 6px; }

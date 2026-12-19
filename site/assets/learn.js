@@ -177,9 +177,34 @@ window.LEARN = (function () {
     box.innerHTML = '<div class="wrap practice"><div class="pr-head"><h2 class="h2">Your practice</h2><a href="#me">My progress</a></div>' +
       '<div class="pr-grid"><div class="streakbox"><span class="big">' + st.n + '</span> <span>' + (st.n === 1 ? 'day' : 'days') + ' in a row</span>' +
       '<p class="small muted">' + (st.today ? 'You have practised today.' : 'Mark a problem today to keep it going.') + (d.length ? ' <a href="#me-due">' + d.length + ' reminder' + (d.length === 1 ? '' : 's') + ' due</a>.' : '') + '</p></div>' +
-      ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<a class="potd" href="#similar-' + simId(r.key) + '"><span class="small muted">Problem of the day, ' + o + '</span><b>' + esc(OM.paperHead(r.p)) + ' ' + esc(OM.catLabel(r.cat)) + ', problem ' + esc(r.num) + '</b><span class="small">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></a>' : ''; }).join('') +
+      ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<a class="potd" href="#similar-' + simId(r.key) + '" data-potd="' + o + '"><span class="small muted">Problem of the day, ' + o + '</span><b>' + esc(OM.paperHead(r.p)) + ' ' + esc(OM.catLabel(r.cat)) + ', problem ' + esc(r.num) + '</b><span class="small">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></a>' : ''; }).join('') +
       '</div></div>';
   }
+
+  /* the problem of the day opens in a popup over the page: its card (picture, marks, Open paper), and a way on to
+     similar problems. The link still goes to the similar-problems page where a popup cannot open. */
+  function potdPopup(o) {
+    const r = potd(o); if (!r) return false;
+    let d = $('#potd-dlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'potd-dlg'; d.className = 'potddlg'; d.setAttribute('aria-labelledby', 'potd-h');
+      document.body.appendChild(d);
+      d.addEventListener('click', e => {
+        if (e.target === d || e.target.closest('.dlgclose') || e.target.closest('a[href^="#"]')) d.close();   // the backdrop, Close, or a link on
+      });
+    }
+    d.innerHTML = '<div class="dlghead"><h2 class="h3" id="potd-h">Problem of the day, ' + esc(o) + '</h2>' +
+      '<button type="button" class="dlgclose" aria-label="Close">' + '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>' +
+      '<p class="small muted dlgsub">The same problem for everyone today; a new one tomorrow. Mark it to keep your streak.</p>' +
+      '<ul class="plist">' + OM.probCard(r) + '</ul>';
+    if (typeof d.showModal !== 'function') return false;
+    d.showModal(); d.querySelector('.dlgclose').focus();
+    return true;
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-potd]'); if (!a) return;
+    if (potdPopup(a.dataset.potd)) e.preventDefault();
+  });
 
   /* ---------------------------------------------------------------- views */
   const view = name => $('#v-' + name);
@@ -219,12 +244,12 @@ window.LEARN = (function () {
     const gone = keys.length - rows.length;
     const v = opts.into || view(name), H = opts.into ? 'h2' : 'h1';
     v.dataset.blk = name;
-    const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Save a copy to my sets</button>' : '') :
+    const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Add a copy to my collections</button>' : '') :
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
       (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty Saved</button>' : '') +
-      '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Save to my sets</button>';
+      '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Add to my collections</button>';
     v.innerHTML = '<div class="wrap viewhead' + (opts.into ? ' sethead' : '') + '"><' + H + ' class="title">' + esc(title) + '</' + H + '>' +
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
@@ -246,9 +271,9 @@ window.LEARN = (function () {
     const k = e.target.closest('[data-keepset]');
     if (k) {
       const v = blk(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
-      const title = prompt('Name this set:', v.dataset.title || 'My set'); if (title === null) return;
-      S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My set', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
-      v.querySelector('.setmsg').textContent = 'Saved under My progress.'; return;
+      const title = prompt('Name this collection:', v.dataset.title || 'My collection'); if (title === null) return;
+      S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My collection', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
+      v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.'; return;
     }
     if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of Saved?')) { S.data.pick = []; save(); route(); } return; }
     if (e.target.closest('[data-regen]')) {
@@ -257,7 +282,7 @@ window.LEARN = (function () {
     }
     if (e.target.closest('[data-savecopy]')) {
       const v = blk('set'); S.data.sets.unshift({ t: Date.now(), title: v.dataset.title, keys: JSON.parse(v.dataset.keys || '[]') }); save();
-      v.querySelector('.setmsg').textContent = 'Saved under My progress.';
+      v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.';
     }
   });
   function sharedSet(tokens) {
@@ -405,20 +430,20 @@ window.LEARN = (function () {
     }).join('');
     const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
     const days = new Set(S.data.days);
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders and sets are saved to your account.</p><p class="small muted" id="me-sync" role="status"></p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.</p><p class="small muted" id="me-sync" role="status"></p></div>' +
       '<div class="wrap me-grid">' +
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
         '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
-      '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
+      '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '" data-potd="' + o + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
       '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems ("My marks" under More filters).</p></section>' +
       '</div>' +
       '<div class="wrap" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
       '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
         '<p class="small muted"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
-      '<div class="wrap"><h2 class="h2">My sets</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
-        (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#saved-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No saved sets yet.</p>') + '</div>' +
+      '<div class="wrap"><h2 class="h2">Saved problems and collections</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
+        (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
       pastTests() +
       '<div class="wrap"><h2 class="h2">Account</h2><form class="acctform" id="me-profile" novalidate>' +
         '<label>Full name <input class="input" name="name" maxlength="80" value="' + esc(S.user.name) + '" required></label>' +
@@ -440,7 +465,7 @@ window.LEARN = (function () {
     if (tokens && tokens[0] === 'due') requestAnimationFrame(() => $('#me-due').scrollIntoView());
   }
   document.addEventListener('click', e => {
-    const d = e.target.closest('[data-dropset]'); if (d) { if (confirm('Delete this set?')) { S.data.sets.splice(+d.dataset.dropset, 1); save(); meView(); } return; }
+    const d = e.target.closest('[data-dropset]'); if (d) { if (confirm('Delete this collection?')) { S.data.sets.splice(+d.dataset.dropset, 1); save(); meView(); } return; }
     const st = e.target.closest('a[data-status]'); if (st) { OM.setStatusFilter(st.dataset.status); }
   });
 
@@ -551,7 +576,7 @@ window.LEARN = (function () {
   const views = { account: accountView, me: meView, similar, set: sharedSet, test: testView,
     myset: () => signedIn() ? setView('myset', 'Saved', S.data.pick, { clear: true, lede: 'Problems you saved with "Save"' }) : needAccount('myset', 'Saved'),
     worksheet: worksheetView,
-    saved: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('saved', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('saved', 'Saved set'),
+    collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('collection', 'Collection'),
   };
   return { init, views, locked, shareButton, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
