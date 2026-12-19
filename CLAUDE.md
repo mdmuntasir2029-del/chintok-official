@@ -88,7 +88,10 @@ The numbers in the "behind the screen" artifact's "Where the problems stand" car
    git switch main
    ```
 4. Never commit `tag_checks/`, `.env*` or `shots/`.
-5. **After every commit, recheck and update all docs in the repository** (owner, 2026-12-15): `README.md`, `CLAUDE.md`, `PRODUCT.md` and anything else that describes the project. Bring every number, script, queue and step they mention in line with what the commit changed. Commit the doc changes on their own if the commit didn't include them. Another session's docs (`DESIGN.md`, their README hunks) are checked too; a fault there is reported, not edited.
+5. **After every commit, recheck and update all docs** (owner, 2026-12-15; again 2026-12-19: "from now on always update the docs after a commit").
+   - **In the repository:** `README.md`, `CLAUDE.md`, `PRODUCT.md`, `DESIGN.md` and anything else that describes the project. Bring every number, script, queue, route, migration and step they mention in line with what the commit changed. Commit the doc changes on their own if the commit didn't include them.
+   - **Outside the repository:** the "Chintok tech stack" artifact, the "behind the screen" artifact and the workflow Claude Doc.
+   - **Another session's text** (`DESIGN.md`, their README hunks): fix it when the commit made it wrong. Raise a conflict in what the project promises (for example `PRODUCT.md`'s brand commitments) with the owner rather than editing it.
 
 ## Practical notes
 
