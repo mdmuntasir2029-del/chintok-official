@@ -26,7 +26,8 @@
     "api/content.js": { "maxDuration": 10 },
     "api/report.js": { "maxDuration": 10 },
     "api/account.js": { "maxDuration": 15 },
-    "api/submit.js": { "maxDuration": 15 }
+    "api/submit.js": { "maxDuration": 15 },
+    "api/hit.js": { "maxDuration": 5 }
   },
   "headers": [
     {

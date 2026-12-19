@@ -1443,6 +1443,17 @@ function route() {
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
   const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
+  if (changed) countView(view);
+}
+// one page view for the admin panel's Stats screen (api/hit.js): only the page's name is sent, no cookie is set.
+// Not counted: the copy opened from disk, local previews, signed-in staff, and browsers that ask not to be tracked.
+function countView(view) {
+  try {
+    if (!/^https?:$/.test(location.protocol) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || /(?:^|;\s*)om_staff=1/.test(document.cookie)) return;
+    const page = view.split('-')[0];
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/hit', JSON.stringify({ page }));
+  } catch (e) { /* a lost count does not matter */ }
 }
 addEventListener('hashchange', route);
 const navEl = $('#nav');
