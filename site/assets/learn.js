@@ -500,12 +500,12 @@ window.LEARN = (function () {
     const up = ACC.mode === 'signup';
     const flow = FLOW.map(t => '<li>' + esc(t) + '</li>').join('');
     const form = ACC.step === 'code'
-      ? '<h1 class="title">Check your email</h1><p class="lede">We sent a 6-digit code to <b>' + esc(ACC.email) + '</b>. Enter it here to ' + (up ? 'finish making your account' : 'sign in') + '. It works for 15 minutes.</p>' +
+      ? '<h1 class="title">Check your email</h1><p class="lede">We sent an 8-digit code to <b>' + esc(ACC.email) + '</b>. Enter it here to ' + (up ? 'finish making your account' : 'sign in') + '. It works for 15 minutes.</p>' +
         '<form class="acctform" id="acc-code" novalidate><label>Code <input class="input codein" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>' +
         '<button type="submit" class="btn pressable wide">' + (up ? 'Confirm and sign in' : 'Sign in') + '</button>' +
         '<p class="small muted">No email? Check your spam folder, or <button type="button" class="linkbtn" id="acc-resend">send a new code</button>. <button type="button" class="linkbtn" id="acc-back">Use a different email</button></p>' +
         '<p class="repmsg" id="acc-msg" role="status" aria-live="polite"></p></form>'
-      : '<h1 class="title">' + (up ? 'Create your account' : 'Sign in') + '</h1><p class="lede">' + (up ? 'It is free. We email you a 6-digit code to confirm your address, then you are signed in. Each later sign-in asks for a new code.' : 'Enter your email and password; we then email you a 6-digit code.') + '</p>' +
+      : '<h1 class="title">' + (up ? 'Create your account' : 'Sign in') + '</h1><p class="lede">' + (up ? 'It is free. We email you an 8-digit code to confirm your address, then you are signed in. Each later sign-in asks for a new code.' : 'Enter your email and password; we then email you an 8-digit code.') + '</p>' +
         '<form class="acctform" id="acc-form" novalidate>' +
         (up ? '<label>Full name <input class="input" name="name" autocomplete="name" maxlength="80" required></label>' : '') +
         '<label>Email address <input class="input" name="email" type="email" autocomplete="email" maxlength="254" required value="' + esc(ACC.email) + '"></label>' +
@@ -522,7 +522,7 @@ window.LEARN = (function () {
       '<div class="flowbox" aria-hidden="true"><ul class="flow">' + flow + flow + '</ul></div>' +
       '<ul class="sr">' + flow + '</ul>' +
       '<dl class="facts"><div><dt>Free</dt><dd>The account costs nothing.</dd></div><div><dt>Your progress, saved</dt><dd>Marks, reminders, streaks and sets, on every device you sign in on.</dd></div>' +
-      '<div><dt>A code by email</dt><dd>Each sign-in is confirmed with a 6-digit code.</dd></div></dl>' +
+      '<div><dt>A code by email</dt><dd>Each sign-in is confirmed with an 8-digit code.</dd></div></dl>' +
       '<p class="small muted">Papers, problems and topic charts work without an account. So do reporting a mistake and sending us a paper.</p></aside>' +
       '<div class="acct-main">' + form + '</div></div>';
     const msg = $('#acc-msg');

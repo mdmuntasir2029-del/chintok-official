@@ -8,3 +8,8 @@ project_id = "chintok-official"
 [auth.email.template.magic_link]
 subject = "{{ .Token }} is your Chintok sign-in code"
 content_path = "./supabase/templates/magic_link.html"
+
+# Where Supabase may send people from an email link. The staff invite and password-reset emails (api/admin.js)
+# lead to /admin/. Declaring this list replaces the dashboard's list, so it holds every address in use.
+[auth]
+additional_redirect_urls = ["https://chintok.vercel.app/", "https://chintok.vercel.app/admin/"]
