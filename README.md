@@ -475,11 +475,11 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 - **Crops:** 1,773 problems have no picture yet. 791 of them have a best-effort cut waiting for the owner; most of the rest are numbered only by their position in the file (447) or have no known page (294). The cutter's remaining refusals are mostly correct; what is left needs a rule per layout.
 - **Review queue:** everything waiting for a person is in `review_tool.py`. On 2026-12-15, after the fifth run's queues were applied: 791 best-effort cuts for the owner (`--loose`; the 302 showing an answer, in files printing answers, or forum transcriptions need `--loose-risky` and the owner's confirmation), and the tag-check packets. The rejected problems can be looked at there too ("Rejected").
 - **A missed defect:** BdMO 2006 National Secondary P10 held the first line of P11, a formula printed above P11's number line. The cutter has no rule for a next problem's line that starts above its number; a person found it. Worth a rule before the next cutting change.
-- **Admin panel:** connect Supabase (section 16), then build Milestones 2 and 3. Visitor reports (a wrong picture or wrong topics) start working as soon as it is connected and migrations `0002` and `0003` have run. The full list is below.
+- **Admin panel:** Supabase is connected (2026-12-19): migrations `0001` to `0004` have run (`0002` and `0003` were missed at first, which showed as "Could not find the table 'public.picture_reports' in the schema cache" under Visitor reports), learner email goes out through the owner's Brevo SMTP, and sign-up works since commit ef25b3e. Next: build Milestones 2 and 3. The full list is below.
 
 ### Once the admin panel is set up (2026-12-15)
 
-**Connect it** (the one-time setup in section 16):
+**Connect it** (the one-time setup in section 16; steps 1 to 5 done 2026-12-19, `REPORT_SALT` not confirmed):
 1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql` and `0004_learners.sql`.
 2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
 3. Add the owner as a user and make them Super Admin.
@@ -492,12 +492,12 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 8. A small settings change, such as the title, is live within about 5 seconds.
 
 **Change on the site:**
-9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems by topic and Topic frequency links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
+9. **Header menu:** a header menu set in the admin panel replaces the header's Papers, Problems and Topic frequency links (`cms.js`). Either add them to that menu, or change `cms.js` so the header links stay fixed. The ☰ menu in the margin square (About, FAQ, Settings and help) is not affected.
 10. **Footer menu:** once one exists, the built-in "About, FAQ and Settings and help" line is hidden. The footer menu must include all three.
 11. **Contact email:** the admin panel's contact setting shows in the footer, but the About page and the Settings form (`CONTACT` in `app.js`) have the address written in. Keep the three the same, or make the pages read the setting.
 12. **Settings form:** it opens the visitor's email app. Add a messages table and an endpoint, like picture reports, so messages arrive in the admin panel, with security reports visible to the Super Admin only. It fits the Hobby plan (5 of 12 functions used).
 13. **Visitor reports through `review_tool.py`:** built (2026-12-15), working by download and upload ("Visitor reports" in section 9). Once real reports arrive, try the round trip once: download, decide in the tool, `apply_reviews.py --yes`, upload the results. Later, merge the review tool into the admin panel, as planned in section 16 ("Merging the review tool into the admin panel").
-14. **Learner accounts and sent papers** (migration `0004`): set the Magic Link email template to show `{{ .Token }}` and set up custom SMTP (setup step 6 in section 16). Try a sign-up, a sign-in and a sent paper with a file once. Sent papers are decided in `review_tool.py` ("Sent papers": download from the admin panel, decide, `apply_reviews.py --yes`, upload the results), or by hand in the admin panel. The files stay in the private bucket; the tool only links to them.
+14. **Learner accounts and sent papers** (migration `0004`): the Magic Link template and custom SMTP (Brevo) are set up, and sign-up, sign-in and saving progress work on the live site (2026-12-19). Still to try once: a sent paper with a file. Sent papers are decided in `review_tool.py` ("Sent papers": download from the admin panel, decide, `apply_reviews.py --yes`, upload the results), or by hand in the admin panel. The files stay in the private bucket; the tool only links to them.
 15. **Favicon and share image:** set them in Global settings. The logo can serve as the share image, but it cannot be read at favicon size.
 
 **Still to build:**

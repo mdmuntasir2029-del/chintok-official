@@ -23,12 +23,13 @@ The only place that holds the whole run of papers (BdMO 2004 to 2026, BdPhO 2012
 
 - Problems are pictures cut from the papers (often Bangla and English together), never machine-extracted text.
 - Papers are PDFs the organisers allowed to be published; they deploy with the site.
-- Planned: practice features such as custom mock tests and topic-based mock tests, in the spirit of other practice sites. The design must leave room for them.
-- An admin panel (Supabase) lets staff change site settings.
+- Practice features, built 2026-12-18/19 behind a free account: solved/attempted/stuck marks with reminders, Saved and collections, custom worksheets, timed tests, share links, My progress with per-topic completion, and a welcome tour.
+- The site installs as an app and keeps papers for offline reading ("Save offline").
+- An admin panel (Supabase, connected 2026-12-19) lets staff change site settings and menus and see visitor reports and sent papers.
 
 ## Capabilities and Constraints
 
-- Static site (site/index.html, assets/site.css, assets/app.js, data/archive.js), hash routing, plus a single-file build (build/make_single_file.py).
+- Static site (site/index.html, assets/site.css, assets/app.js, assets/learn.js, data/archive.js), hash routing, a service worker for offline use (site/sw.js), plus a single-file build (build/make_single_file.py). Vercel functions in api/ (admin, content, report, account, submit) talk to Supabase; the site still works, as built, when they are down.
 - Keep every current page and feature: Home with the coverage grid, Papers, Problems (filters, presets, and with a free account solved/attempted/stuck marks, sets, worksheets and timed tests), Topics, Study plan, About, FAQ.
 - Keep light and dark modes and the theme switch.
 - Site text must stay ASCII; build/check_site.py rejects anything else.
