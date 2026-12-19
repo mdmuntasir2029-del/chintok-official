@@ -47,6 +47,8 @@ const api = {
   'POST reports/status-bulk': () => ({ done: { fixed: 1, not_a_fault: 1 } }),
   'GET submissions': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, olympiad: 'BdMO', year: 2005, round: 'National', category: 'Junior', region: '', gap: '2005, National, Junior', note: 'From my school library.', source: 'Printed copy', contact: '', file_name: 'bdmo2005_junior.pdf', file_size: 812345, file_type: 'application/pdf', uploaded: true, status: 'new', staff_note: '', created_at: now }] : [] }),
   'GET submissions/file': () => ({ url: '/papers/' }),
+  'GET submissions/export': () => ({ exported: now, rows: [{ id: 2, olympiad: 'BdMO', year: 2005, round: 'National', category: 'Junior', region: '', gap: '2005, National, Junior', note: 'From my school library.', source: 'Printed copy', contact: '', file_name: 'bdmo2005_junior.pdf', file_size: 812345, file_type: 'application/pdf', uploaded: true, created_at: now, file_url: 'https://example.org/signed/bdmo2005_junior.pdf' }] }),
+  'POST submissions/status-bulk': () => ({ done: { accepted: 1, duplicate: 0, rejected: 0 } }),
   'GET reports': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, picture: 'BdMO_2023_Regional-RegionUnlabelled01_Primary_P02.webp', kind: 'cut_off', note: 'The English part stops after "Beautiful".', status: 'new', created_at: now }, { id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', kind: 'shows_answer', note: null, status: 'new', created_at: now }, { id: 3, picture: null, problem: 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04', kind: 'wrong_topic', topics: ['Geometry'], note: 'It is about a circle.', status: 'new', created_at: now }] : [] }),
 };
 

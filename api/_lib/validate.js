@@ -68,6 +68,21 @@ export function reportStatuses(d = {}) {
   return out;
 }
 
+export function submissionStatuses(d = {}) {
+  const items = d && Array.isArray(d.items) ? d.items : null;
+  if (!items || !items.length) throw new HttpError(400, 'No results in the file: it should be sent_papers_status.json from the review tool.');
+  if (items.length > 500) throw new HttpError(400, 'At most 500 results at a time.');
+  const out = [], seen = new Set();
+  for (const it of items) {
+    if (!it || !['accepted', 'duplicate', 'rejected'].includes(it.status)) throw new HttpError(400, 'A result has an unknown status.');
+    const id = int(it.id, 'id', { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: null });
+    if (id === null) throw new HttpError(400, 'id: required.');
+    if (seen.has(id)) throw new HttpError(400, `Submission ${id} is in the file twice.`);
+    seen.add(id); out.push({ id, status: it.status, note: typeof it.note === 'string' ? it.note.slice(0, 1000) : '' });
+  }
+  return out;
+}
+
 export function bool(value) { return value === true || value === 'true' || value === 1; }
 
 export function isoTime(value, field, { required = false } = {}) {

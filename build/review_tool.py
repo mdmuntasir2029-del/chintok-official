@@ -24,6 +24,8 @@ Two queues:
   visitor     visitors' reports from the site (build/review/visitor_reports.json, downloaded from the admin panel):
               take the picture down, change the topic tags, or not a fault. Saved to build/review/visitor_decisions.csv;
               see visitor_reports.py (the part that moves into the admin panel when the tool is merged into it)
+  sent        papers visitors sent ("Send us a paper", build/review/sent_papers.json, downloaded from the admin panel):
+              accepted, a duplicate, or rejected. Saved to build/review/sent_decisions.csv; see sent_papers.py
   tagrev-<b>  the packet's disagreements with the archive's tags: keep the archive's, use the picture's, or something
               else. Written to tag_checks/<b>/tag_corrections_<b>.csv, which is applied to the archive by hand
 
@@ -43,6 +45,7 @@ import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import visitor_reports as VR
+import sent_papers as SP
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = 'D:/Olympiad'
@@ -233,6 +236,7 @@ class H(BaseHTTPRequestHandler):
                 out[mode] = sum(1 for it in items(mode) if (mode, it['id']) not in dec or dec[(mode, it['id'])]['sig'] != it['sig'])
             out.update(tc_queues())
             out['visitor'] = VR.todo(site_crops())
+            out['sent'] = SP.todo()
             return self.send(200, json.dumps(out))
         if path == '/api/tag/items':
             b = q.get('b', [''])[0]
@@ -257,6 +261,8 @@ class H(BaseHTTPRequestHandler):
             if not v or not v.get('pdf') or not v.get('p'): return self.send(404, '{}')
             png = page_png(norm_pdf(v['pdf']), int(v['p']), [v['box']] if v.get('box') else [])
             return self.send(200, png, 'image/png') if png else self.send(404, '{}')
+        if path == '/api/sent/items':
+            return self.send(200, json.dumps({'items': SP.items(), 'have_file': os.path.exists(SP.SRC)}, ensure_ascii=False))
         if path == '/api/visitor/items':
             tax, _ = tc_tax()
             return self.send(200, json.dumps({'items': VR.items(site_crops()), 'tax': tax, 'have_file': os.path.exists(VR.SRC)}, ensure_ascii=False))
@@ -343,13 +349,17 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path not in ('/api/decide', '/api/tag/save', '/api/tag/decide', '/api/visitor/decide'): return self.send(404, '{}')
+        if path not in ('/api/decide', '/api/tag/save', '/api/tag/decide', '/api/visitor/decide', '/api/sent/decide'): return self.send(404, '{}')
         if self.headers.get('Origin') not in (None, f'http://127.0.0.1:{PORT}', f'http://localhost:{PORT}'): return self.send(403, '{}')
         n = int(self.headers.get('Content-Length') or 0)
         if n > 4000: return self.send(413, '{}')
         try: b = json.loads(self.rfile.read(n))
         except ValueError: return self.send(400, '{}')
         name = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('reviewer', '')))[:30]
+        if path == '/api/sent/decide':
+            if not name: return self.send(400, json.dumps({'error': 'type your name in "Reviewer" first'}))
+            with lock: code, ans = SP.decide(b, name)
+            return self.send(code, json.dumps(ans))
         if path == '/api/visitor/decide':
             if not name: return self.send(400, json.dumps({'error': 'type your name in "Reviewer" first'}))
             with lock: code, ans = VR.decide(b, name, site_crops(), tc_tax()[1])
@@ -411,7 +421,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="visitor">Visitor reports</option><option value="rejected">Rejected (to look at only)</option></select></label>
+ <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="visitor">Visitor reports</option><option value="sent">Sent papers</option><option value="rejected">Rejected (to look at only)</option></select></label>
  <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option><option value="group">By group</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
@@ -422,11 +432,12 @@ const $=s=>document.querySelector(s);let ALL=[],LIST=[],i=0,KINDS=[];
 const st=JSON.parse(localStorage.getItem('rv')||'{}');
 for(const k of ['who','mode','show','order']) if(st[k]) $('#'+k).value=st[k];
 function save(){const o={};for(const k of ['who','mode','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
-const isTag=()=>$('#mode').value.startsWith('tag'),isVis=()=>$('#mode').value==='visitor';
+const isTag=()=>$('#mode').value.startsWith('tag'),isVis=()=>$('#mode').value==='visitor',isSent=()=>$('#mode').value==='sent';
 async function load(){
-  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()||isVis()?'none':'';
+  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()||isVis()||isSent()?'none':'';
   if(isTag()) return tagLoad();
   if(isVis()) return visLoad();
+  if(isSent()) return sentLoad();
   const r=await fetch('/api/items?mode='+$('#mode').value);const j=await r.json();ALL=j.items;KINDS=j.kinds;
   build(true);
 }
@@ -632,6 +643,46 @@ function visKey(e){
   else if(k==='1'&&$('#vdown')) visDecide('take_down'); else if(k==='2') visOther(); else if(k==='3') visDecide('not_a_fault');
   else if(k==='enter'&&$('#obox').style.display!=='none'){e.preventDefault();visDecide('change')}
 }
+// ---- papers sent by visitors (sent_papers.py): accepted, a duplicate, or rejected
+let SL=[],si=0;
+async function sentLoad(){
+  const j=await (await fetch('/api/sent/items')).json();SL=j.items;si=SL.findIndex(x=>!x.dec);if(si<0) si=SL.length;
+  if(!j.have_file){$('#main').innerHTML='<div class="empty">No sent papers downloaded yet. In the admin panel, open Sent papers and use “Download for the review tool”; save the file as build/review/sent_papers.json and reload.</div>';$('#count').textContent='';return}
+  sentShow();
+}
+const SDEC={accepted:'accepted: add it to the archive',duplicate:'a duplicate',rejected:'rejected'};
+function sentShow(){
+  const d=SL.filter(x=>x.dec).length;$('#bar i').style.width=(SL.length?100*d/SL.length:0)+'%';$('#count').textContent=`${d} of ${SL.length} decided · ${SL.length-d} to do`;
+  const it=SL[si];
+  if(!it){$('#main').innerHTML=`<div class="empty">${SL.length?'All decided. <kbd>K</kbd> goes back. Then run apply_reviews.py, and upload build/review/sent_papers_status.json in the admin panel (Sent papers, “Upload review results”). Add the accepted papers to the archive by hand.':'No open submissions in the downloaded file.'}</div>`;return}
+  const dd=it.dec,row=(l,v)=>v?`<tr><td>${l}</td><td>${esc(v)}</td></tr>`:'';
+  const mb=it.file_size?(it.file_size/1048576).toFixed(1)+' MB':'';
+  $('#main').innerHTML=`<div class="card"><h1>Sent paper ${esc(it.sid)}: ${esc(it.olympiad==='other'?'another olympiad':it.olympiad)}${it.year?' '+esc(it.year):''}</h1>
+   <p class="meta">sent ${esc(it.created_at.replace('T',' '))} · ${si+1} of ${SL.length}</p>
+   <table class="tt">${row('Missing paper it fills',it.gap)}${row('Round',it.round)}${row('Category',it.category)}${row('Region',it.region)}${row('Where it came from',it.source)}${row('Sender’s email',it.contact)}</table>
+   ${it.note?`<div class="why">The sender says: “${esc(it.note)}”</div>`:''}
+   <div class="why">${it.uploaded&&it.file_url?`File: <a href="${esc(it.file_url)}" target="_blank" rel="noopener noreferrer">${esc(it.file_name)}</a> (${esc(it.file_type)}, ${mb}). The link works for 7 days from the download (${esc(it.exported.replace('T',' '))}); after that, download again.`:'<b>The file never arrived</b> ('+esc(it.file_name)+'): reject it unless the sender can be asked again.'}</div>
+   <div class="rule">Open the file. Accept only a real olympiad paper that the archive is missing or lists in a worse copy; mark a duplicate when the archive has it already; reject anything else. An accepted paper is added to the archive by hand.</div>
+   <input id="note" maxlength="300" style="width:100%" placeholder="note (optional; shown in the admin panel)" value="${esc(dd?dd.note:'')}">
+   <div class="acts"><button class="ok" id="sacc">Accept <kbd>1</kbd></button><button id="sdup">Duplicate <kbd>2</kbd></button><button class="bad" id="srej">Reject <kbd>3</kbd></button><button id="bback">Back <kbd>K</kbd></button><button id="bskip">Skip <kbd>L</kbd></button></div>
+   <div class="state ${dd?'ok':''}">${dd?`Decided: <b>${SDEC[dd.decision]}</b> by ${esc(dd.by)}`:''}</div>
+   <div class="keys"><kbd>1</kbd> accept · <kbd>2</kbd> duplicate · <kbd>3</kbd> reject · <kbd>K</kbd> back · <kbd>L</kbd> skip</div></div>`;
+  $('#sacc').onclick=()=>sentDecide('accepted');$('#sdup').onclick=()=>sentDecide('duplicate');$('#srej').onclick=()=>sentDecide('rejected');
+  $('#bback').onclick=()=>sgo(-1);$('#bskip').onclick=()=>{si=Math.min(SL.length,si+1);sentShow()};
+}
+function sgo(d){if(d>0){let j=si+1;while(j<SL.length&&SL[j].dec) j++;si=Math.min(SL.length,j)}else si=Math.max(0,si-1);sentShow()}
+async function sentDecide(decision){const who=whoOk();if(!who) return;const it=SL[si];if(!it) return;
+  const j=await tpost('/api/sent/decide',{reviewer:who,submission_id:it.sid,decision,note:$('#note').value});if(!j) return;
+  it.dec={decision,note:$('#note').value,by:who};sgo(1);
+}
+function sentKey(e){
+  const k=e.key.toLowerCase();
+  if(e.target.tagName==='INPUT'){if(e.key==='Escape'||e.key==='Enter') e.target.blur();return}
+  if(e.target.tagName==='SELECT') return;
+  if(k==='k') sgo(-1); else if(k==='l'){si=Math.min(SL.length,si+1);sentShow()}
+  else if(!SL[si]) return;
+  else if(k==='1') sentDecide('accepted'); else if(k==='2') sentDecide('duplicate'); else if(k==='3') sentDecide('rejected');
+}
 function tagKey(e){
   const k=e.key.toLowerCase();
   if(e.target.tagName==='INPUT'){
@@ -649,6 +700,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='who') return;
   if(isTag()) return tagKey(e);
   if(isVis()) return visKey(e);
+  if(isSent()) return sentKey(e);
   const typing=e.target.id==='note';const k=e.key.toLowerCase();
   if(!typing&&/^[1-5]$/.test(k)&&$('#kinds')&&$('#kinds').classList.contains('on')){e.preventDefault();decide($('#mode').value!=='pictures'?'reject':'wrong',KINDS[+k-1]);return}
   if(typing){if(e.key==='Escape') $('#kinds').classList.remove('on');return}

@@ -24,6 +24,9 @@
                                  already rejected ("rejected before"), the cut's box is recorded in review/rejected.json,
                                  so the same cut is not offered again; an accepted one, once published, leaves
                                  crops_rejected.txt
+  sent paper decided          -> (review/sent_decisions.csv, see sent_papers.py) its status goes to
+                                 review/sent_papers_status.json, to upload in the admin panel; an accepted paper is
+                                 added to the archive by hand
   visitor report decided      -> (review/visitor_decisions.csv, see visitor_reports.py) "take the picture down": as a
                                  site picture marked Wrong; "change the tags": already in review/visitor_tag_corrections.csv,
                                  applied to the archive by hand; "not a fault": nothing. With --yes, each decided report's
@@ -95,6 +98,13 @@ for (mode, pid), d in sorted(dec.items()):
     elif d['decision'] == 'accept': accept.append((pid, d, mode))
     elif d['decision'] == 'reject': reject.append((pid, d, mode))
 
+# papers sent by visitors: only their statuses, for the admin panel (accepted papers go into the archive by hand)
+import sent_papers as SP
+s_status = SP.for_apply()
+if s_status:
+    from collections import Counter
+    c = Counter(v[0] for v in s_status.values())
+    print('sent papers: ' + str(len(s_status)) + ' decided (' + ', '.join(f'{n} {k}' for k, n in sorted(c.items())) + ')')
 # visitor reports: a take-down is a site picture marked wrong (unless a reviewer already marked it so)
 import visitor_reports as VR
 v_downs, v_status = VR.for_apply(crops)
@@ -181,4 +191,7 @@ for p, obj in ((scan_p, scans), (recut_p, recuts), (REJ_P, rej_rec), (loose_p, l
 if v_status:
     VR.write_status(v_status)
     print(f'visitor reports: statuses written to {VR.STATUS}: upload it in the admin panel (Visitor reports, "Upload review results")')
+if s_status:
+    SP.write_status(s_status)
+    print(f'sent papers: statuses written to {SP.STATUS}: upload it in the admin panel (Sent papers, "Upload review results"); add the accepted papers to the archive by hand')
 print('applied. Now rebuild: build_data.py --with-papers, verify_papers.py, check_site.py, make_single_file.py')

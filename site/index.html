@@ -36,7 +36,7 @@
     </a>
     <nav class="navlinks" aria-label="Main">
       <a href="#papers" data-nav="papers">Papers</a>
-      <a href="#problems" data-nav="problems">Problems<span class="long"> by topic</span></a>
+      <a href="#problems" data-nav="problems" aria-haspopup="true" aria-expanded="false" aria-controls="probmenu">Problems</a>
       <a href="#topics" data-nav="topics"><span class="long">Topic frequency</span><span class="short">Frequency</span></a>
     </nav>
     <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
@@ -45,6 +45,13 @@
     </button>
     <a class="acctbtn" id="acct-btn" href="#account-signin" title="Sign in or create a free account">Sign in</a>
   </div>
+  <!-- the Problems menu: opens on hover (or keyboard: arrow down on Problems); on touch screens the first tap on
+       Problems opens it and a second tap goes to the Problems page. Placed under the link by app.js -->
+  <nav class="navmenu" id="probmenu" aria-label="Problems" hidden>
+    <a href="#problems" data-nav="problems"><b>All problems</b><span>Filter every tagged problem by topic, year and round</span></a>
+    <a href="#worksheet" data-feature="1"><b>Custom worksheet</b><span>5, 10 or 15 problems from your filters, ready to print</span></a>
+    <a href="#test" data-feature="1"><b>Timed test</b><span>5 problems in 30 minutes, or 10 in 60, with a clock</span></a>
+  </nav>
 </header>
 
 <main id="main" tabindex="-1">
@@ -125,7 +132,7 @@
 <!-- ================================================================ PROBLEMS -->
 <section class="view" id="v-problems" aria-labelledby="h-problems">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-problems">Problems by topic</h1>
+    <h1 class="title" id="h-problems">Problems</h1>
     <p class="lede">Every tagged problem, with its topics and a link to its paper.</p>
   </div>
   <div class="wrap">
@@ -137,7 +144,6 @@
   </div>
   <div class="wrap">
     <p class="small muted probhint" id="prob-hint"></p>
-    <div id="prob-tools"></div>
     <ul class="plist" id="prob-list"><li class="loadmsg empty-state">Loading the problems...</li></ul>
     <div class="more" id="prob-more"></div>
   </div>
@@ -400,7 +406,7 @@
     <div class="setblock">
       <h2 class="h3">Help</h2>
       <ul class="helplist">
-        <li><strong>Finding papers and problems:</strong> use Papers, Problems by topic and Topic frequency at the top of every page. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
+        <li><strong>Finding papers and problems:</strong> use Papers, Problems and Topic frequency at the top of every page. Point at Problems (on a phone, tap it once) for the custom worksheet and the timed test. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
         <li><strong>A problem looks wrong:</strong> press "Report a mistake" under it, or "Suggest a different topic" beside its topics. You can also report it from this page, <a href="#settings-report">above</a>.</li>
         <li><strong>A paper is missing:</strong> the <a href="#about">About page</a> lists the ones the archive knows about.</li>
         <li><strong>Where the papers come from and how topics were tagged:</strong> see the <a href="#faq">FAQ</a>.</li>
