@@ -43,6 +43,9 @@ const api = {
   'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
   'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
   'GET staff/extras': () => extras,
+  // the settings screen: saving makes a pending draft, publishing makes it live (/admin/?settings=draft starts with a pending draft)
+  'POST entry/save': () => { site.status = 'draft'; return { entry: site }; },
+  'POST entry/action': () => { site.status = 'published'; return { ok: true }; },
   'GET reports/export': () => ({ exported: now, rows: [{ id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', problem: null, kind: 'shows_answer', note: null, topics: null, created_at: now }, { id: 3, picture: null, problem: 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04', kind: 'wrong_topic', topics: ['Geometry'], note: 'It is about a circle.', created_at: now }] }),
   'POST reports/status-bulk': () => ({ done: { fixed: 1, not_a_fault: 1 } }),
   'GET submissions': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, olympiad: 'BdMO', year: 2005, round: 'National', category: 'Junior', region: '', gap: '2005, National, Junior', note: 'From my school library.', source: 'Printed copy', contact: '', file_name: 'bdmo2005_junior.pdf', file_size: 812345, file_type: 'application/pdf', uploaded: true, status: 'new', staff_note: '', created_at: now }] : [] }),
@@ -99,6 +102,7 @@ createServer(async (req, res) => {
   }
   if (u.pathname.startsWith('/mock-upload/')) { req.resume(); req.on('end', () => json(200, { Key: 'ok' })); return; }
   if (u.pathname.startsWith('/api/admin/')) {
+    if (req.headers.referer && /settings=draft/.test(req.headers.referer) && u.pathname === "/api/admin/entries" && u.searchParams.get("kind") === "setting") site.status = "draft";
     const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
     return fn ? json(200, fn(u.searchParams)) : json(200, { ok: true });
   }

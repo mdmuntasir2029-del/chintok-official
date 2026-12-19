@@ -569,7 +569,7 @@ The review tool stays a local page for now. This is the plan for moving it into 
 
 ### Milestones
 
-- **1, done:** sign-in with MFA for Super Admins, httpOnly cookie sessions with idle timeout and sign-out everywhere, rate-limited sign-in, roles, audit trail, dashboard, global settings and SEO, header and footer menus with link checking, revisions with restore, scheduling, visibility toggles (in the database), admin-only notes.
+- **1, done:** sign-in with MFA for Super Admins, httpOnly cookie sessions with idle timeout and sign-out everywhere, rate-limited sign-in, roles, audit trail, dashboard, global settings and SEO, header and footer menus with link checking, revisions with restore, scheduling, visibility toggles (in the database), admin-only notes. The Global settings screen says under each field where it shows on the site (several only in the browser tab, search results or link previews), says at the top whether the form is live, and saves with "Save and publish" or "Save as draft only".
 - **2, next:** page sections with visibility, posts/news (list and detail pages), rich-text editor, media library, paper and problem corrections.
 - **3:** draft preview polish, scheduled publishing UI, end-to-end acceptance with the owner.
 
