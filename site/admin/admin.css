@@ -75,6 +75,11 @@ code.secret { font-size: 14px; word-break: break-all; background: var(--bg2); pa
 .toast.bad { background: #c4231a; color: #fff; }
 .callout { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
 .callout.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.callout.ok { background: #e3f5ea; color: #116b35; }
+:root[data-theme="dark"] .callout.ok { background: #12321f; color: #7fdba0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .callout.ok { background: #12321f; color: #7fdba0; } }
+.panel > .callout { margin: 0 0 12px; }
+.savepub .small { flex-basis: 100%; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity 150ms ease; transform: translate(-50%, 0); } }
 /* picture reports: the list being shown */
 #rtabs .btn[aria-pressed="true"] { background: var(--navy); color: var(--navy-ink); border-color: var(--navy); }

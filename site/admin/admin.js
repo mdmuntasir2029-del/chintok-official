@@ -264,6 +264,15 @@
   }
 
   /* ------------------------------------------------------------ global settings */
+  // one plain sentence on whether what the form shows is what visitors get
+  function settingsState(e) {
+    var s = e ? statusOf(e)[0] : 'none';
+    if (s === 'published') return '<p class="callout ok"><strong>Live.</strong> The settings below are what visitors get.</p>';
+    if (s === 'scheduled') return '<p class="callout"><strong>Scheduled.</strong> The changes go live at ' + esc(when(e.scheduled_at)) + '. Until then visitors get ' + (e.published ? 'the last published version.' : 'the site\'s built-in settings.') + '</p>';
+    if (s === 'none') return '<p class="callout warn"><strong>Nothing published yet.</strong> Visitors get the site\'s built-in settings. Fill in the form and press Save and publish.</p>';
+    return '<p class="callout warn"><strong>Not live yet.</strong> ' + (e.published ? 'Your latest saved changes are not on the site. Visitors still get the last published version.' : 'These settings are saved as a draft and have never been published, so visitors get the site\'s built-in settings.') +
+      ' Press <strong>Publish now</strong> to put them on the site.</p>';
+  }
   function viewSettings() {
     if (!canPublish()) return viewDashboard();
     view.innerHTML = '<h1>Global settings</h1><p class="muted">Loading...</p>';
@@ -274,20 +283,24 @@
         meta_description: 'A free, independent archive of Bangladesh Mathematical Olympiad and Bangladesh Physics Olympiad past papers, with every readable problem tagged by topic.' };
       var social = (d.social || []).concat([{}, {}]).slice(0, Math.max(2, (d.social || []).length + 1));
       view.innerHTML = '<h1>Global settings</h1><p class="lede">Site name, search and sharing details, and contact links used across the public site. The independence notice in the footer is fixed and cannot be changed here.</p>' +
-        '<div class="panel">' + workflowBar(site) + '</div>' +
+        '<div class="panel">' + settingsState(site) + workflowBar(site) + '</div>' +
         '<form class="form panel" id="sf"><h2>Site and search</h2>' +
-          '<div class="row2">' + field('site_name', 'Site name', d.site_name, { max: 60 }) + field('title_template', 'Page title template', d.title_template, { max: 80, hint: '%s is replaced by the page name, e.g. "%s - Olympiad Paper Archive".' }) + '</div>' +
-          field('meta_description', 'Default meta description', d.meta_description, { max: 160, textarea: true, rows: 3, hint: 'Shown under the site name in search results.' }) +
-          '<div class="row2">' + field('og_image', 'Share image address', d.og_image, { hint: 'The picture shown when someone shares a link. 1200 by 630 pixels works best. A web address or a site path like /assets/share.png.' }) +
-            field('og_image_alt', 'Share image description', d.og_image_alt, { max: 200, hint: 'What the picture shows, for screen readers. Required with a share image.' }) + '</div>' +
-          field('favicon', 'Favicon address', d.favicon, { hint: 'The small icon in the browser tab.' }) +
-          '<h2>Contact</h2><div class="row2">' + field('contact_email', 'Contact email', d.contact_email, { type: 'email' }) + '</div>' +
-          '<div class="fld"><span class="lab">Social profiles</span>' + social.map(function (s, i) {
+          '<p class="small muted">Several of these do not show on the page itself. Under each field it says where it appears. Visitors who already have the site open see a change after reloading.</p>' +
+          '<div class="row2">' + field('site_name', 'Site name', d.site_name, { max: 60, hint: 'Where it shows: the browser tab on the home page, and link previews. The logo in the header does not change.' }) +
+            field('title_template', 'Page title template', d.title_template, { max: 80, hint: 'Where it shows: the browser tab on every other page. %s is replaced by the page name, e.g. "%s - Olympiad Paper Archive" gives "Papers - Olympiad Paper Archive".' }) + '</div>' +
+          field('meta_description', 'Default meta description', d.meta_description, { max: 160, textarea: true, rows: 3, hint: 'Where it shows: not on the page. Google shows it under the site name in search results, and WhatsApp, Facebook and others show it in link previews.' }) +
+          '<div class="row2">' + field('og_image', 'Share image address', d.og_image, { hint: 'Where it shows: not on the page. It is the picture in link previews when someone shares the site. 1200 by 630 pixels works best. A web address or a site path like /assets/share.png.' }) +
+            field('og_image_alt', 'Share image description', d.og_image_alt, { max: 200, hint: 'Where it shows: nowhere visible. Screen readers read it out for the share image. Required with a share image.' }) + '</div>' +
+          field('favicon', 'Favicon address', d.favicon, { hint: 'Where it shows: the small icon on the browser tab and in bookmarks.' }) +
+          '<h2>Contact</h2><div class="row2">' + field('contact_email', 'Contact email', d.contact_email, { type: 'email', hint: 'Where it shows: the footer at the bottom of every page, as "Contact: ...".' }) + '</div>' +
+          '<div class="fld"><span class="lab">Social profiles</span><span class="hint">Where they show: the footer, under the contact email.</span>' + social.map(function (s, i) {
             return '<div class="row2">' + field('soc_l' + i, 'Name ' + (i + 1), s.label || '', { max: 40 }) + field('soc_u' + i, 'Address ' + (i + 1), s.url || '', { type: 'url' }) + '</div>';
           }).join('') + '</div>' +
           (isSuper() ? '<h2>Custom scripts (Super Admin only)</h2><p class="callout warn">Code added here runs on every visit to the home page. Only paste code from a source you trust, such as an analytics service.</p>' +
-            field('sc_head', 'Header scripts', (d.scripts && d.scripts.head) || '', { textarea: true, code: true, max: 5000 }) + field('sc_body', 'Footer scripts', (d.scripts && d.scripts.body_end) || '', { textarea: true, code: true, max: 5000 }) : '') +
-          '<div class="actions"><button class="btn" type="submit">Save draft</button><span class="small muted">Saving does not change the live site. Publish when ready.</span></div></form>' +
+            field('sc_head', 'Header scripts', (d.scripts && d.scripts.head) || '', { textarea: true, code: true, max: 5000, hint: 'Where it shows: not visible. It runs in the page header.' }) +
+            field('sc_body', 'Footer scripts', (d.scripts && d.scripts.body_end) || '', { textarea: true, code: true, max: 5000, hint: 'Where it shows: not visible. It runs at the end of the page.' }) : '') +
+          '<div class="actions savepub"><button class="btn" type="submit" data-publish="1">Save and publish</button><button class="btn ghost" type="submit">Save as draft only</button>' +
+            '<span class="small muted"><strong>Save and publish</strong> puts the changes on the live site within a few seconds. <strong>Save as draft only</strong> keeps them here, and visitors do not see them until you publish.</span></div></form>' +
         (isSuper() ? '<form class="form panel" id="af"><h2>Admin panel (Super Admin only)</h2>' +
           field('idle', 'Sign out after this many minutes without activity', (admin && admin.draft.idle_minutes) || 30, { type: 'number', hint: 'From 5 to 240. Takes effect when published.' }) +
           '<div class="actions" data-id="' + (admin ? admin.id : '') + '"><button class="btn" type="submit">Save and publish</button></div></form>' : '');
@@ -298,9 +311,15 @@
         var draft = { site_name: val('site_name'), title_template: val('title_template'), meta_description: val('meta_description'), og_image: val('og_image'), og_image_alt: val('og_image_alt'),
           favicon: val('favicon'), contact_email: val('contact_email'), social: socials };
         if (isSuper()) draft.scripts = { head: val('sc_head'), body_end: val('sc_body') };
-        var b = $('button[type="submit"]', f); busy(b, true);
-        api('POST', 'entry/save', { id: site && site.id, kind: 'setting', key: 'site', draft: draft }).then(function () { setDirty(false); toast('Draft saved. Publish to make it live.'); viewSettings(); })
-          .catch(function (e) { busy(b, false); fail(e); });
+        var b = e.submitter && f.contains(e.submitter) ? e.submitter : $('button[type="submit"]', f), pub = !!b.dataset.publish; busy(b, true);
+        api('POST', 'entry/save', { id: site && site.id, kind: 'setting', key: 'site', draft: draft })
+          .then(function (r) { return pub ? api('POST', 'entry/action', { id: r.entry.id, action: 'publish' }) : null; })
+          .then(function () {
+            setDirty(false);
+            toast(pub ? 'Saved and published. Visitors see it within a few seconds, after reloading the page.' : 'Saved as a draft only. It is NOT on the live site yet.');
+            viewSettings();
+          })
+          .catch(function (e) { busy(b, false); fail(e); viewSettings(); });
       });
       bindWorkflow(view, viewSettings);
       var af = $('#af');
