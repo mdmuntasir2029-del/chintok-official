@@ -221,7 +221,7 @@ p { margin: 0 0 14px; }
 .search .btn { border-left: 0; }
 .search .btn { height: 54px; padding: 0 26px; font-size: 17px; border-radius: 0 var(--radius) var(--radius) 0; }
 .facts { margin: 22px 0 0; max-width: 46em; font-size: 16px; line-height: 1.55; color: var(--ink2); }
-.facts b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 1.75em; line-height: 1.1; letter-spacing: -.01em; }
 
 /* the coverage grid: a solid panel the ruling stops at; rounded squares in navy shades, empty years as dim plain squares */
 .matrix-card { background: var(--panel); border: 1px solid var(--hair); border-radius: 14px; padding: clamp(20px, 3vw, 32px); margin: 0; }
@@ -749,10 +749,10 @@ body[data-view="account"] main { min-height: 0; }
 .flow li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); transform: translateY(-2px); }
 .flowbox:hover .flow { animation-play-state: paused; }
 @keyframes flowup { to { transform: translateY(-50%); } }
-.facts { margin: 0; display: grid; gap: 14px; }
-.facts div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
-.facts dt { font-weight: 700; }
-.facts dd { margin: 0; color: var(--ink2); }
+.acct-side .facts { margin: 0; display: grid; gap: 14px; }
+.acct-side .facts div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.acct-side .facts dt { font-weight: 700; }
+.acct-side .facts dd { margin: 0; color: var(--ink2); }
 .acct-side .muted { color: var(--ink2); }
 .acct-main { padding: 40px clamp(20px, 5vw, 64px); max-width: 560px; }
 .acctform { display: grid; gap: 14px; max-width: 460px; }
@@ -770,7 +770,7 @@ body[data-view="account"] main { min-height: 0; }
   .acct-side { border-right: 0; border-top: 1.5px solid var(--line); }
   .acct-main { order: -1; }
   .flowbox { height: 160px; }
-  .facts div { grid-template-columns: 1fr; gap: 2px; }
+  .acct-side .facts div { grid-template-columns: 1fr; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .flow { animation: none; } .flowbox { height: auto; -webkit-mask: none; mask: none; } .flow li:nth-child(n+12) { display: none; } }
 
