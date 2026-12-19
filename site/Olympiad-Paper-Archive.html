@@ -705,6 +705,20 @@ p, li { text-wrap: pretty; }
 .dlgclose:hover { background: var(--bg2); }
 .dlgclose:focus-visible { outline: 2px solid var(--red); outline-offset: 0; }
 @media (max-width: 520px) { .potddlg { padding: 14px 14px 6px; } }
+/* the welcome tour (learn.js) */
+.tourblock { position: fixed; inset: 0; z-index: 200; }
+.tourblock.dim { background: var(--scrim); }
+.tourspot { position: fixed; z-index: 201; border-radius: 6px; box-shadow: 0 0 0 200vmax var(--scrim), 0 0 0 2px var(--red); pointer-events: none; transition: left 260ms cubic-bezier(0.25, 1, 0.3, 1), top 260ms cubic-bezier(0.25, 1, 0.3, 1), width 260ms cubic-bezier(0.25, 1, 0.3, 1), height 260ms cubic-bezier(0.25, 1, 0.3, 1); }
+.tourspot[hidden] { display: none; }
+.tourpop { position: fixed; z-index: 202; width: min(380px, calc(100vw - 16px)); padding: 16px 18px 14px; background: var(--bg); color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 40px rgba(17, 26, 58, .3); }
+.tourpop.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); }
+.tourpop .h3 { margin: 2px 0 6px; }
+.tourpop p { margin: 0 0 12px; font-size: 15px; line-height: 1.5; }
+.tourpop .tour-n { margin: 0; font-size: 13px; color: var(--ink2); font-weight: 600; }
+.tour-acts { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.tour-skip { margin-left: auto; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .tourspot { transition: none; } }
+@media print { .tourblock, .tourspot, .tourpop { display: none !important; } }
 .me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 28px; }
 .mebox .h3 { margin: 0 0 8px; }
 .days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 10px 0 6px; }
@@ -1453,6 +1467,7 @@ navPhone.addEventListener('change', () => navHide(false));
 /* the Problems menu (#probmenu): hover or focus opens it on a desktop; on a touch screen the first tap on Problems
    opens it and a second tap goes to the page. It sits outside the scrolling link row, placed under the link. */
 const probMenu = $('#probmenu');
+let probMenuOpen = null;
 if (!L) $$('#probmenu [data-feature]').forEach(a => a.remove());   // the copy opened from disk has no accounts
 // whichever header link goes to Problems (the admin panel's header menu can replace the built-in links)
 const probLinkOf = el => el && el.closest && el.closest('.navlinks a[href="#problems"]');
@@ -1465,7 +1480,7 @@ if (probMenu) {
     probMenu.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))) + 'px';
     probMenu.style.width = w + 'px';
   };
-  const open = (on, el) => {
+  const open = (on, el) => {   // also the welcome tour's (learn.js) way to show the menu
     clearTimeout(shut);
     if (on) { link = el || link || $('.navlinks a[href="#problems"]'); if (!link) return; link.setAttribute('aria-haspopup', 'true'); link.setAttribute('aria-controls', 'probmenu'); place(); }
     probMenu.hidden = !on; if (link) link.setAttribute('aria-expanded', String(on));
@@ -1491,6 +1506,7 @@ if (probMenu) {
   document.addEventListener('click', e => { if (!probMenu.hidden && !probMenu.contains(e.target) && !probLinkOf(e.target)) open(false); });
   addEventListener('scroll', () => { if (!probMenu.hidden) open(false); }, { passive: true });
   addEventListener('resize', () => { if (!probMenu.hidden && link) place(); });
+  probMenuOpen = on => open(on);
 }
 const navLinks = $('.navlinks');
 const navFade = () => {
@@ -2662,6 +2678,7 @@ document.addEventListener('click', e => {
 renderHome();
 if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
   currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: () => { doneNote(); markCounts(); },
+  openProbMenu: on => { if (probMenuOpen) probMenuOpen(on); },
   newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
   filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
