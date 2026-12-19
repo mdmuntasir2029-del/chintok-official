@@ -11,7 +11,8 @@ const SUPABASE_STANDIN = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create role authenticator noinherit login; grant anon, authenticated, service_role to authenticator;
 create schema auth;
-create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}');
+create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}',
+  created_at timestamptz not null default now(), email_confirmed_at timestamptz default now());
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create function auth.jwt() returns jsonb language sql stable as $$

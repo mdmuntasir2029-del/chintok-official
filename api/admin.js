@@ -149,6 +149,16 @@ const routes = {
   },
 
   /* ---------------------------------------------------------------- dashboard */
+  // the Stats screen: learners, staff, reports, sent papers and visits (migration 0005, admin_stats())
+  'GET stats': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data, error } = await s.db.rpc('admin_stats');
+    if (error) {
+      if (/admin_stats|schema cache|does not exist/i.test(error.message || '')) throw new HttpError(503, 'Stats are not switched on yet: run supabase/migrations/0005_stats.sql in the Supabase SQL editor.');
+      throw dbError(error);
+    }
+    send(res, 200, data);
+  },
   'GET dashboard': async (req, res) => {
     const s = await requireSession(req, res);
     const { data: rows, error } = await s.db.from('entries').select('kind, status, published, updated_at, scheduled_at, author_id');

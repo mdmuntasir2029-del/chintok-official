@@ -59,7 +59,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -79,7 +79,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -206,6 +206,50 @@
         '</div><div class="panel"><h2>Recent activity</h2>' + activityList(d.activity) + (canPublish() ? '<p><a href="#audit">Full audit log</a></p>' : '') + '</div></div>';
     }).catch(fail);
   }
+  /* ------------------------------------------------------------ stats: learners, visits, reports */
+  // one series per chart, bars per day (30 days); hover a bar for its day and count, or open the table under it
+  function dayBars(rows, label) {
+    var W = 600, H = 150, top = 16, base = H - 22, n = rows.length, gap = 2, bw = (W - gap * (n - 1)) / n;
+    var max = Math.max(1, Math.max.apply(null, rows.map(function (r) { return r[1]; })));
+    var day = function (d) { return new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+    var bars = rows.map(function (r, i) {
+      var h = r[1] ? Math.max(2, (r[1] / max) * (base - top)) : 0, x = i * (bw + gap);
+      return '<g class="sbar"><rect x="' + x.toFixed(1) + '" y="' + top + '" width="' + bw.toFixed(1) + '" height="' + (base - top) + '" fill="transparent"/>' +
+        (h ? '<rect class="fill" x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"/>' : '') +
+        '<title>' + esc(day(r[0]) + ': ' + r[1].toLocaleString() + ' ' + label) + '</title></g>';
+    }).join('');
+    return '<svg class="daychart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label + ' per day, last 30 days; highest ' + max.toLocaleString()) + '">' +
+      '<text x="0" y="10" class="ax">' + max.toLocaleString() + '</text>' +
+      '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" class="base"/>' + bars +
+      '<text x="0" y="' + (H - 4) + '" class="ax">' + esc(day(rows[0][0])) + '</text>' +
+      '<text x="' + W + '" y="' + (H - 4) + '" class="ax" text-anchor="end">' + esc(day(rows[n - 1][0])) + ' (today)</text></svg>' +
+      '<details class="small"><summary>Show as a table</summary><table class="tbl"><thead><tr><th>Day</th><th>' + esc(label) + '</th></tr></thead><tbody>' +
+      rows.slice().reverse().map(function (r) { return '<tr><td>' + esc(day(r[0])) + '</td><td>' + r[1].toLocaleString() + '</td></tr>'; }).join('') + '</tbody></table></details>';
+  }
+  function viewStats() {
+    view.innerHTML = '<h1>Stats</h1><p class="muted">Loading...</p>';
+    api('GET', 'stats').then(function (d) {
+      var L = d.learners, V = d.visits, f = function (x) { return (x || 0).toLocaleString(); };
+      var stat = function (n, l) { return '<div class="stat"><b>' + f(n) + '</b><span>' + l + '</span></div>'; };
+      var counts = function (o, names) { return names.map(function (k) { return '<li><span class="grow">' + k[1] + '</span><b>' + f(o && o[k[0]]) + '</b></li>'; }).join(''); };
+      var pageName = { home: 'Home', papers: 'Papers', problems: 'Problems', worksheet: 'Custom worksheet', test: 'Timed test', topics: 'Topic frequency', about: 'About', faq: 'FAQ', settings: 'Settings and help',
+        account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set', study: 'Study plan' };
+      var pv = V.pages.reduce(function (a, p) { return a + p[1]; }, 0);
+      view.innerHTML = '<h1>Stats</h1><p class="lede">Learner accounts, visits and what visitors send in. Days are counted in Bangladesh time.</p>' +
+        '<h2 class="sect">Learners</h2><div class="stats">' + stat(L.total, 'Learner accounts') + stat(L.new_7, 'New in the last 7 days') + stat(L.active_7, 'Practised in the last 7 days') + stat(L.active_30, 'Practised in the last 30 days') + '</div>' +
+        '<div class="panel"><h2>New learner accounts per day</h2>' + dayBars(L.by_day, 'new accounts') +
+          '<p class="small muted">"Practised" means the learner\'s marks or sets changed in that time. ' + f(L.pending) + ' sign-up' + (L.pending === 1 ? ' has' : 's have') + ' not been confirmed with the emailed code yet and ' + (L.pending === 1 ? 'is' : 'are') + ' not counted.</p></div>' +
+        '<h2 class="sect">Visits</h2><div class="stats">' + stat(V.views_7, 'Page views, last 7 days') + stat(V.views_30, 'Page views, last 30 days') + stat(V.visitors_7, 'Visits, last 7 days') + stat(V.visitors_30, 'Visits, last 30 days') + '</div>' +
+        '<div class="panel"><h2>Visits per day</h2>' + dayBars(V.by_day.map(function (r) { return [r[0], r[2]]; }), 'visits') +
+          '<p class="small muted">A visit is one visitor on one day: the same person on three days counts three times. A page view is each page they open. Counted by the site itself, without cookies; bots, and browsers that ask not to be tracked, are left out. Counting began when migration 0005 was run.</p></div>' +
+        '<div class="split2"><div class="panel"><h2>Most opened pages, last 30 days</h2>' + (V.pages.length ? '<table class="tbl"><thead><tr><th>Page</th><th class="num">Views</th><th class="num">Share</th></tr></thead><tbody>' +
+          V.pages.map(function (p) { return '<tr><td>' + esc(pageName[p[0]] || p[0]) + '</td><td class="num">' + f(p[1]) + '</td><td class="num">' + (pv ? Math.round(p[1] / pv * 100) : 0) + '%</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No visits counted yet.</p>') + '</div>' +
+        '<div class="panel"><h2>Sent in by visitors</h2><h3 class="small">Visitor reports</h3><ul class="list">' + counts(d.reports, [['new', 'New'], ['fixed', 'Fixed'], ['not_a_fault', 'Not a fault']]) + '</ul>' +
+          '<h3 class="small">Sent papers</h3><ul class="list">' + counts(d.submissions, [['new', 'New'], ['accepted', 'Accepted'], ['duplicate', 'Duplicate'], ['rejected', 'Rejected']]) + '</ul>' +
+          '<h3 class="small">Other</h3><ul class="list"><li><span class="grow">Sets shared by learners</span><b>' + f(d.shared_sets) + '</b></li>' + counts(d.staff, [['super_admin', 'Super Admins'], ['editor', 'Editors'], ['author', 'Authors']]) + '</ul></div></div>';
+    }).catch(fail);
+  }
+
   var ACTION = { insert: 'created', update: 'edited', delete: 'deleted', publish: 'published', unpublish: 'unpublished', show: 'showed', hide: 'hid', role_change: 'changed the role of',
     login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts' };
   function activityList(rows) {

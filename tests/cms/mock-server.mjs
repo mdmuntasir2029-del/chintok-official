@@ -43,6 +43,17 @@ const api = {
   'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
   'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
   'GET staff/extras': () => extras,
+  // the Stats screen, with made-up figures (a pretend API: nothing here is real)
+  'GET stats': () => {
+    const day = i => new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10);
+    const wave = (i, a, b) => Math.round(a + b * (1 + Math.sin(i / 3)) + (i % 7 === 5 ? b : 0));
+    return { today: day(29),
+      learners: { total: 42, pending: 3, new_7: 9, new_30: 42, active_7: 17, active_30: 31, by_day: Array.from({ length: 30 }, (_, i) => [day(i), i < 18 ? 0 : wave(i, 1, 2)]) },
+      staff: { super_admin: 1, editor: 2 }, shared_sets: 6, reports: { new: 2, fixed: 5, not_a_fault: 1 }, submissions: { new: 1, accepted: 2 },
+      visits: { by_day: Array.from({ length: 30 }, (_, i) => [day(i), wave(i, 80, 60), wave(i, 20, 15)]),
+        pages: [['problems', 2140], ['home', 1310], ['papers', 980], ['topics', 310], ['worksheet', 120], ['about', 64], ['faq', 40]],
+        views_7: 1460, views_30: 4964, visitors_7: 380, visitors_30: 1290 } };
+  },
   // the settings screen: saving makes a pending draft, publishing makes it live (/admin/?settings=draft starts with a pending draft)
   'POST entry/save': () => { site.status = 'draft'; return { entry: site }; },
   'POST entry/action': () => { site.status = 'published'; return { ok: true }; },
