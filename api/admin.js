@@ -391,6 +391,34 @@ const routes = {
     if (e2) throw new HttpError(404, 'The file is not in storage (the upload may not have finished).');
     send(res, 200, { url: data.signedUrl });
   },
+  // for the review tool (build/review_tool.py, queue "Sent papers"): every open submission, each file with a 7-day link
+  'GET submissions/export': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data, error } = await s.db.from('paper_submissions').select('id, olympiad, year, round, category, region, gap, note, source, contact, file_name, file_size, file_type, file_path, uploaded, created_at')
+      .eq('status', 'new').order('id', { ascending: true }).limit(500);
+    if (error) throw dbError(error);
+    const store = serviceClient().storage.from('paper-submissions');
+    const rows = [];
+    for (const r of data) {
+      let file_url = null;
+      if (r.uploaded) { const { data: u } = await store.createSignedUrl(r.file_path, 7 * 24 * 3600, { download: r.file_name }); file_url = u ? u.signedUrl : null; }
+      const { file_path, ...rest } = r;
+      rows.push({ ...rest, file_url });
+    }
+    send(res, 200, { exported: new Date().toISOString(), rows });
+  },
+  // the review tool's results (build/review/sent_papers_status.json): only submissions still New are changed
+  'POST submissions/status-bulk': async (req, res) => {
+    const s = await requireSession(req, res);
+    const items = V.submissionStatuses(await readBody(req, 256 * 1024));
+    const done = { accepted: 0, duplicate: 0, rejected: 0 };
+    for (const it of items) {
+      const { data, error } = await s.db.from('paper_submissions').update({ status: it.status, staff_note: it.note }).eq('id', it.id).eq('status', 'new').select('id');
+      if (error) throw dbError(error);
+      done[it.status] += data.length;
+    }
+    send(res, 200, { done });
+  },
   'POST submissions/status': async (req, res) => {
     const s = await requireSession(req, res);
     const b = await readBody(req);

@@ -626,6 +626,19 @@ p, li { text-wrap: pretty; }
   .cell, .sw, .segbar span, .pie path { forced-color-adjust: none; }
   body::before { display: none; }
 }
+/* ---------- the Problems menu in the header */
+.navmenu { position: fixed; z-index: 120; display: grid; gap: 2px; padding: 6px; background: var(--chrome); border: 1.5px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 28px rgba(17, 26, 58, .16); }
+.navmenu[hidden] { display: none; }
+.navmenu a { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 10px 12px; border-radius: 3px; color: var(--ink); text-decoration: none; }
+.navmenu a b { grid-column: 2; font-size: 15px; }
+.navmenu a span { grid-column: 2; font-size: 13px; color: var(--ink2); }
+.navmenu a .lock { grid-column: 1; grid-row: 1; color: var(--ink2); }
+.navmenu a:hover, .navmenu a:focus-visible { background: var(--bg2); outline: none; }
+.navmenu a[aria-current="page"] b { color: var(--navy); }
+.navmenu a.is-locked { opacity: .6; }
+.navmenu a.is-locked:hover, .navmenu a.is-locked:focus-visible { opacity: 1; }
+:root[data-theme="dark"] .navmenu { box-shadow: 0 10px 28px rgba(0, 0, 0, .6); }
+
 /* ---------- learner accounts (learn.js): locks, marks, sets, tests, the account page */
 .acctbtn { flex: none; align-self: center; margin-left: 6px; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--navy); border-radius: var(--radius); color: var(--navy); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .acctbtn:hover { background: var(--accent-soft); }
@@ -657,6 +670,12 @@ p, li { text-wrap: pretty; }
 .picktray { position: fixed; z-index: 90; right: 16px; bottom: 16px; display: inline-flex; gap: 6px; align-items: center; padding: 10px 16px; border-radius: var(--radius); background: var(--navy); color: var(--navy-ink); font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: 0 6px 18px rgba(17, 26, 58, .22); }
 .picktray:hover { background: color-mix(in srgb, var(--navy) 86%, var(--bg)); }
 
+.sharebox { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; }
+.buildbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 18px 0 8px; padding: 14px 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
+.buildbar p { margin: 0; }
+.bb-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bb-label { font-size: 14px; color: var(--ink2); font-weight: 500; }
+.sethead { padding-top: 26px; }
 .listtools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 14px; padding: 10px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); font-size: 15px; }
 .listtools .lt-label { font-weight: 600; }
 .lt-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink2); }
@@ -697,24 +716,25 @@ p, li { text-wrap: pretty; }
 
 /* the account page: what an account unlocks on the left, the form on the right */
 #v-account.on { padding: 0; }
-.acct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100vh - var(--navh, 64px)); }
-.acct-side { position: relative; display: flex; flex-direction: column; gap: 22px; padding: 40px clamp(20px, 5vw, 64px); background: var(--shell); color: #fff; overflow: hidden; }
-.acct-side a { color: #fff; }
+.acct { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100svh - var(--navh, 64px)); }
+body[data-view="account"] main { min-height: 0; }
+:root[data-theme="dark"] .acct-side { background: color-mix(in srgb, var(--ink) 8%, var(--bg)); }   /* the page ends where the two halves end: no strip above the footer */
+.acct-side { position: relative; display: flex; flex-direction: column; gap: 22px; padding: 40px clamp(20px, 5vw, 64px); background: var(--accent-soft); color: var(--ink); overflow: hidden; border-right: 1.5px solid var(--line); }
+.acct-side a { color: var(--navy); }
 .acct-back { align-self: flex-start; font-size: 15px; font-weight: 600; text-decoration: none; }
 .acct-back::before { content: "\2190  "; }
-.acct-side .acct-h, .acct-side dt, .acct-side dd, .acct-side .flow li { color: #fff; }
 .acct-h { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.12; margin: 0; max-width: 16ch; }
 .flowbox { position: relative; height: 230px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
 .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; animation: flowup 38s linear infinite; }
 .flow li { font-size: 19px; font-weight: 500; opacity: .92; display: flex; gap: 12px; align-items: baseline; }
-.flow li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mrule); transform: translateY(-2px); }
+.flow li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); transform: translateY(-2px); }
 .flowbox:hover .flow { animation-play-state: paused; }
 @keyframes flowup { to { transform: translateY(-50%); } }
 .facts { margin: 0; display: grid; gap: 14px; }
-.facts div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.facts div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
 .facts dt { font-weight: 700; }
-.facts dd { margin: 0; opacity: .85; }
-.acct-side .muted { color: rgba(255, 255, 255, .75); }
+.facts dd { margin: 0; color: var(--ink2); }
+.acct-side .muted { color: var(--ink2); }
 .acct-main { padding: 40px clamp(20px, 5vw, 64px); max-width: 560px; }
 .acctform { display: grid; gap: 14px; max-width: 460px; }
 .acctform label { display: block; font-size: 14px; font-weight: 500; color: var(--ink2); }
@@ -728,6 +748,7 @@ p, li { text-wrap: pretty; }
 .codein { letter-spacing: .4em; font-size: 22px !important; font-variant-numeric: tabular-nums; }
 @media (max-width: 820px) {
   .acct { grid-template-columns: 1fr; min-height: 0; }
+  .acct-side { border-right: 0; border-top: 1.5px solid var(--line); }
   .acct-main { order: -1; }
   .flowbox { height: 160px; }
   .facts div { grid-template-columns: 1fr; gap: 2px; }
@@ -789,7 +810,7 @@ p, li { text-wrap: pretty; }
     </a>
     <nav class="navlinks" aria-label="Main">
       <a href="#papers" data-nav="papers">Papers</a>
-      <a href="#problems" data-nav="problems">Problems<span class="long"> by topic</span></a>
+      <a href="#problems" data-nav="problems" aria-haspopup="true" aria-expanded="false" aria-controls="probmenu">Problems</a>
       <a href="#topics" data-nav="topics"><span class="long">Topic frequency</span><span class="short">Frequency</span></a>
     </nav>
     <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
@@ -798,6 +819,13 @@ p, li { text-wrap: pretty; }
     </button>
     <a class="acctbtn" id="acct-btn" href="#account-signin" title="Sign in or create a free account">Sign in</a>
   </div>
+  <!-- the Problems menu: opens on hover (or keyboard: arrow down on Problems); on touch screens the first tap on
+       Problems opens it and a second tap goes to the Problems page. Placed under the link by app.js -->
+  <nav class="navmenu" id="probmenu" aria-label="Problems" hidden>
+    <a href="#problems" data-nav="problems"><b>All problems</b><span>Filter every tagged problem by topic, year and round</span></a>
+    <a href="#worksheet" data-feature="1"><b>Custom worksheet</b><span>5, 10 or 15 problems from your filters, ready to print</span></a>
+    <a href="#test" data-feature="1"><b>Timed test</b><span>5 problems in 30 minutes, or 10 in 60, with a clock</span></a>
+  </nav>
 </header>
 
 <main id="main" tabindex="-1">
@@ -878,7 +906,7 @@ p, li { text-wrap: pretty; }
 <!-- ================================================================ PROBLEMS -->
 <section class="view" id="v-problems" aria-labelledby="h-problems">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-problems">Problems by topic</h1>
+    <h1 class="title" id="h-problems">Problems</h1>
     <p class="lede">Every tagged problem, with its topics and a link to its paper.</p>
   </div>
   <div class="wrap">
@@ -890,7 +918,6 @@ p, li { text-wrap: pretty; }
   </div>
   <div class="wrap">
     <p class="small muted probhint" id="prob-hint"></p>
-    <div id="prob-tools"></div>
     <ul class="plist" id="prob-list"><li class="loadmsg empty-state">Loading the problems...</li></ul>
     <div class="more" id="prob-more"></div>
   </div>
@@ -1153,7 +1180,7 @@ p, li { text-wrap: pretty; }
     <div class="setblock">
       <h2 class="h3">Help</h2>
       <ul class="helplist">
-        <li><strong>Finding papers and problems:</strong> use Papers, Problems by topic and Topic frequency at the top of every page. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
+        <li><strong>Finding papers and problems:</strong> use Papers, Problems and Topic frequency at the top of every page. Point at Problems (on a phone, tap it once) for the custom worksheet and the timed test. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
         <li><strong>A problem looks wrong:</strong> press "Report a mistake" under it, or "Suggest a different topic" beside its topics. You can also report it from this page, <a href="#settings-report">above</a>.</li>
         <li><strong>A paper is missing:</strong> the <a href="#about">About page</a> lists the ones the archive knows about.</li>
         <li><strong>Where the papers come from and how topics were tagged:</strong> see the <a href="#faq">FAQ</a>.</li>
@@ -1365,7 +1392,8 @@ function route() {
   current = view;
   for (const v of VIEWS) $('#v-' + v).classList.toggle('on', v === view);
   document.body.dataset.view = view;
-  $$('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const navView = ['worksheet', 'test'].includes(view) ? 'problems' : view;   // the Problems menu's own pages
+  $$('[data-nav]').forEach(a => { if (a.dataset.nav === navView) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (view === 'papers') { applyPaperTokens(tokens); renderPapers(); }
   if (view === 'problems') { applyProbTokens(tokens); renderProblems(); }
   if (view === 'topics') { applyTopicTokens(tokens); renderTopics(); }
@@ -1382,7 +1410,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems by topic', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'My set', worksheet: 'Worksheet', saved: 'Saved set' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'My set', worksheet: 'Custom worksheet', saved: 'Saved set' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
 }
 addEventListener('hashchange', route);
@@ -1406,6 +1434,48 @@ addEventListener('scroll', () => {
 navEl.addEventListener('focusin', () => navHide(false));
 navPhone.addEventListener('change', () => navHide(false));
 // on a phone the nav scrolls sideways: fade the edge only while more links are hidden there
+/* the Problems menu (#probmenu): hover or focus opens it on a desktop; on a touch screen the first tap on Problems
+   opens it and a second tap goes to the page. It sits outside the scrolling link row, placed under the link. */
+const probMenu = $('#probmenu');
+if (!L) $$('#probmenu [data-feature]').forEach(a => a.remove());   // the copy opened from disk has no accounts
+// whichever header link goes to Problems (the admin panel's header menu can replace the built-in links)
+const probLinkOf = el => el && el.closest && el.closest('.navlinks a[href="#problems"]');
+if (probMenu) {
+  const touch = matchMedia('(hover: none)');
+  let shut = null, link = null;
+  const place = () => {
+    const r = link.getBoundingClientRect(), w = Math.min(320, innerWidth - 16);
+    probMenu.style.top = Math.round(r.bottom) + 'px';
+    probMenu.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))) + 'px';
+    probMenu.style.width = w + 'px';
+  };
+  const open = (on, el) => {
+    clearTimeout(shut);
+    if (on) { link = el || link || $('.navlinks a[href="#problems"]'); if (!link) return; link.setAttribute('aria-haspopup', 'true'); link.setAttribute('aria-controls', 'probmenu'); place(); }
+    probMenu.hidden = !on; if (link) link.setAttribute('aria-expanded', String(on));
+  };
+  const later = () => { clearTimeout(shut); shut = setTimeout(() => open(false), 220); };
+  const nav = $('.navlinks');
+  nav.addEventListener('mouseover', e => { const a = probLinkOf(e.target); if (a && !touch.matches) open(true, a); });
+  nav.addEventListener('mouseout', e => { const a = probLinkOf(e.target); if (a && !touch.matches && !a.contains(e.relatedTarget)) later(); });
+  probMenu.addEventListener('mouseenter', () => clearTimeout(shut));
+  probMenu.addEventListener('mouseleave', () => { if (!touch.matches) later(); });
+  nav.addEventListener('click', e => {
+    const a = probLinkOf(e.target); if (!a) return;
+    if (touch.matches && probMenu.hidden) { e.preventDefault(); open(true, a); } else open(false);
+  });
+  nav.addEventListener('keydown', e => { const a = probLinkOf(e.target); if (a && e.key === 'ArrowDown') { e.preventDefault(); open(true, a); probMenu.querySelector('a').focus(); } });
+  probMenu.addEventListener('click', e => { if (e.target.closest('a')) open(false); });
+  probMenu.addEventListener('keydown', e => {
+    const links = $$('a', probMenu), i = links.indexOf(document.activeElement);
+    if (e.key === 'Escape') { open(false); if (link) link.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); links[(i + (e.key === 'ArrowDown' ? 1 : links.length - 1)) % links.length].focus(); }
+  });
+  probMenu.addEventListener('focusout', e => { if (!probMenu.contains(e.relatedTarget) && e.relatedTarget !== link) open(false); });
+  document.addEventListener('click', e => { if (!probMenu.hidden && !probMenu.contains(e.target) && !probLinkOf(e.target)) open(false); });
+  addEventListener('scroll', () => { if (!probMenu.hidden) open(false); }, { passive: true });
+  addEventListener('resize', () => { if (!probMenu.hidden && link) place(); });
+}
 const navLinks = $('.navlinks');
 const navFade = () => {
   navLinks.classList.toggle('fade-r', navLinks.scrollLeft + navLinks.clientWidth < navLinks.scrollWidth - 2);
@@ -1849,100 +1919,104 @@ function commonPairs(rows, n) {
   for (const r of rows) if (r.tAll.size === 2) { const k = Array.from(r.tAll).sort((a, b) => TOP_ORDER(a) - TOP_ORDER(b)).join('+'); c[k] = (c[k] || 0) + 1; }
   return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n);
 }
-function renderProbFilters() {
-  const pool = baseRows(QS, 'c');
+/* the filters panel; Problems uses it with QS, and the Worksheet and Timed test pages (learn.js) with their own state.
+   S: the filter state; BOX: the panel's selector; onChange(how): called after a change ('q' for typing in the search);
+   share: show "Share this view" (Problems only). Only one panel is drawn at a time: the ids inside are shared. */
+function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged, share = true) {
+  $$('.filters').forEach(b => { if (!b.matches(BOX)) b.innerHTML = ''; });
+  const pool = baseRows(S, 'c');
   const catCount = {}; pool.forEach(r => { catCount[r.cat] = (catCount[r.cat] || 0) + 1; });
-  const inCat = QS.c ? pool.filter(r => r.cat === QS.c) : pool;
-  const topCount = {}; inCat.forEach(r => (QS.main ? r.tPrim : r.tAll).forEach(t => { topCount[t] = (topCount[t] || 0) + 1; }));
-  const years = Array.from(new Set(TAGGED.filter(r => r.o === QS.o && r.y).map(r => r.y))).sort((a, b) => a - b);
-  const one = QS.tops.length === 1 ? QS.tops[0] : '';
+  const inCat = S.c ? pool.filter(r => r.cat === S.c) : pool;
+  const topCount = {}; inCat.forEach(r => (S.main ? r.tPrim : r.tAll).forEach(t => { topCount[t] = (topCount[t] || 0) + 1; }));
+  const years = Array.from(new Set(TAGGED.filter(r => r.o === S.o && r.y).map(r => r.y))).sort((a, b) => a - b);
+  const one = S.tops.length === 1 ? S.tops[0] : '';
   const subs = one ? (A.subtopics[one] || []) : [];
   const subCount = {}; if (subs.length) inCat.forEach(r => r.tags.forEach(t => { if (SUB[t] && SUB[t].top === one) subCount[t] = (subCount[t] || 0) + 1; }));
   const pairs = commonPairs(inCat, 4);
-  const mineRows = TAGGED.filter(r => r.o === QS.o);
+  const mineRows = TAGGED.filter(r => r.o === S.o);
   const roundOpts = A.rounds.filter(g => mineRows.some(r => r.round === g));
   if (roundOpts.includes('Regional') && roundOpts.includes('Divisional')) roundOpts.splice(roundOpts.indexOf('Regional'), 0, REGDIV);
   const regionOpts = Array.from(new Set(mineRows.flatMap(r => r.p.regions || []))).sort();
-  if (QS.region && !regionOpts.includes(QS.region)) regionOpts.push(QS.region);
-  const pairKey0 = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
-  const moreActive = [QS.y0, QS.y1, QS.rg, QS.region, QS.q, QS.main, QS.hideRep, QS.pics, QS.status, QS.sort !== 'new', pairKey0].filter(Boolean).length;
-  if (QS.moreOpen === undefined) QS.moreOpen = moreActive > 0;
-  const presets = PRESETS[QS.o].map(([l, pr]) => { const st = presetState(QS.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(QS, st) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(QS.o, pr) + '</span>' : '') + '</button>'; }).join('');
-  const catKey = A.cats[QS.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
-  const paperChip = QS.paper !== null ? '<div class="note papernote"><span>Showing one paper: <strong>' +
-    esc(paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)) + '</strong></span><button type="button" class="btn ghost sm pressable" id="qf-unpaper">Show all papers</button></div>' : '';
-  const pairKey = QS.tops.length === 2 && QS.mode === 'exact' ? QS.tops.join('+') : '';
-  $('#prob-filters').innerHTML = paperChip +
-    '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], QS.o, 'Olympiad') + '</div>' +
+  if (S.region && !regionOpts.includes(S.region)) regionOpts.push(S.region);
+  const pairKey0 = S.tops.length === 2 && S.mode === 'exact' ? S.tops.join('+') : '';
+  const moreActive = [S.y0, S.y1, S.rg, S.region, S.q, S.main, S.hideRep, S.pics, S.status, S.sort !== 'new', pairKey0].filter(Boolean).length;
+  if (S.moreOpen === undefined) S.moreOpen = moreActive > 0;
+  const presets = PRESETS[S.o].map(([l, pr]) => { const st = presetState(S.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(S, st) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(S.o, pr) + '</span>' : '') + '</button>'; }).join('');
+  const catKey = A.cats[S.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
+  const paperChip = S.paper !== null ? '<div class="note papernote"><span>Showing one paper: <strong>' +
+    esc(paperHead(P[S.paper]) + ' ' + paperLine(P[S.paper]) + ', ' + catLabel(P[S.paper].c)) + '</strong></span><button type="button" class="btn ghost sm pressable" id="qf-unpaper">Show all papers</button></div>' : '';
+  const pairKey = S.tops.length === 2 && S.mode === 'exact' ? S.tops.join('+') : '';
+  $(BOX + '').innerHTML = paperChip +
+    '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], S.o, 'Olympiad') + (share && L ? L.shareButton() : '') + '</div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Start here</p><div class="chips qpresets" role="group" aria-label="Ready-made selections">' + presets + '</div></div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Category</p><div class="chips" role="group" aria-label="Category">' +
-      [['', 'All']].concat(A.cats[QS.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
-        '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (QS.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
+      [['', 'All']].concat(A.cats[S.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
+        '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (S.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
     '</div>' + (catKey ? '<p class="catkey">' + esc(catKey) + '</p>' : '') + '</div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
-      '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!QS.tops.length) + '">All topics</button>' +
-      A.topics[QS.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + QS.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
+      '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!S.tops.length) + '">All topics</button>' +
+      A.topics[S.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + S.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
     '</div></div>' +
-    (QS.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], QS.mode, 'How to combine topics') +
-      '<span class="small muted">' + (QS.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
-    (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), QS.sub) + '</select></div></div>' : '') +
-    '<details class="moref" id="qf-more"' + (QS.moreOpen ? ' open' : '') + '><summary>More filters' +
+    (S.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], S.mode, 'How to combine topics') +
+      '<span class="small muted">' + (S.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
+    (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), S.sub) + '</select></div></div>' : '') +
+    '<details class="moref" id="qf-more"' + (S.moreOpen ? ' open' : '') + '><summary>More filters' +
       (moreActive ? ' <span class="ct">' + moreActive + ' on</span>' : '') + '</summary>' +
-    (pairs.length ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">Common combinations' + (QS.c ? ' in ' + esc(catLabel(QS.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
+    (pairs.length ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">Common combinations' + (S.c ? ' in ' + esc(catLabel(S.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
       pairs.map(([k, n]) => '<button type="button" class="chip pressable" data-pair="' + k + '" aria-pressed="' + (pairKey === k) + '">' +
         k.split('+').map(t => '<i class="sw" style="background:' + TOPIC[t].color + '"></i>').join('') + esc(k.split('+').map(t => TOPIC[t].label).join(' + ')) + ' <span class="ct">' + fmt(n) + '</span></button>').join('') +
     '</div></div>' : '') +
     '<div class="frow">' +
-      '<div class="field"><label for="qf-y0">From</label><select id="qf-y0">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y0) + '</select></div>' +
-      '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), QS.y1) + '</select></div>' +
-      '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), QS.rg) + '</select></div>' +
-      (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), QS.region) + '</select></div>' : '') +
-      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(QS.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
-      (L && L.signedIn() ? '<div class="field"><label for="qf-status">My marks</label><select id="qf-status">' + options(L.statusOptions(), QS.status) + '</select></div>' :
+      '<div class="field"><label for="qf-y0">From</label><select id="qf-y0">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), S.y0) + '</select></div>' +
+      '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), S.y1) + '</select></div>' +
+      '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), S.rg) + '</select></div>' +
+      (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), S.region) + '</select></div>' : '') +
+      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
+      (L && L.signedIn() ? '<div class="field"><label for="qf-status">My marks</label><select id="qf-status">' + options(L.statusOptions(), S.status) + '</select></div>' :
         L ? '<div class="field"><span class="flabel">My marks</span>' + L.locked('Solved, attempted, stuck') + '</div>' : '') +
-      '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], QS.sort) + '</select></div>' +
+      '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
-      '<label class="check"><input type="checkbox" id="qf-main"' + (QS.main ? ' checked' : '') + '> Main topics only</label>' +
-      '<label class="check"><input type="checkbox" id="qf-pics"' + (QS.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
-      '<span class="checkinfo"><label class="check"><input type="checkbox" id="qf-rep"' + (QS.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
+      '<label class="check"><input type="checkbox" id="qf-main"' + (S.main ? ' checked' : '') + '> Main topics only</label>' +
+      '<label class="check"><input type="checkbox" id="qf-pics"' + (S.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
+      '<span class="checkinfo"><label class="check"><input type="checkbox" id="qf-rep"' + (S.hideRep ? ' checked' : '') + '> Hide problems also set in another category</label>' +
         infoSign(['Some problems were set in two categories, for example the same problem in the Secondary and the Higher Secondary paper.',
           'Tick this to hide the extra copy, so each of those problems is listed only once.'], 'What this means') + '</span>' +
     '</div></details>';
-  $('#qf-more').addEventListener('toggle', e => { QS.moreOpen = e.target.open; });
-  const rerender = () => { QS.limit = 48; syncProbHash(); renderProblems(); };
-  bindSeg($('#qf-o'), v => { QS.switched = !!(QS.c || QS.tops.length || QS.sub || QS.y0 || QS.y1 || QS.rg || QS.region || QS.paper !== null); QS.o = v; QS.c = QS.sub = ''; QS.tops = []; QS.mode = 'all'; QS.paper = null; QS.y0 = QS.y1 = QS.rg = QS.region = ''; rerender(); });
-  $$('#prob-filters [data-c]').forEach(b => b.addEventListener('click', () => { QS.c = b.dataset.c; rerender(); }));
-  $$('#prob-filters [data-t]').forEach(b => b.addEventListener('click', () => {
+  $('#qf-more').addEventListener('toggle', e => { S.moreOpen = e.target.open; });
+  const rerender = () => { S.limit = 48; onChange(); };
+  bindSeg($('#qf-o'), v => { S.switched = !!(S.c || S.tops.length || S.sub || S.y0 || S.y1 || S.rg || S.region || S.paper !== null); S.o = v; S.c = S.sub = ''; S.tops = []; S.mode = 'all'; S.paper = null; S.y0 = S.y1 = S.rg = S.region = ''; rerender(); });
+  $$(BOX + ' [data-c]').forEach(b => b.addEventListener('click', () => { S.c = b.dataset.c; rerender(); }));
+  $$(BOX + ' [data-t]').forEach(b => b.addEventListener('click', () => {
     const t = b.dataset.t;
-    if (!t) QS.tops = [];
-    else QS.tops = QS.tops.includes(t) ? QS.tops.filter(x => x !== t) : QS.tops.concat(t).sort((a, c) => TOP_ORDER(a) - TOP_ORDER(c));
-    QS.sub = ''; rerender();
+    if (!t) S.tops = [];
+    else S.tops = S.tops.includes(t) ? S.tops.filter(x => x !== t) : S.tops.concat(t).sort((a, c) => TOP_ORDER(a) - TOP_ORDER(c));
+    S.sub = ''; rerender();
   }));
-  $$('#prob-filters [data-pair]').forEach(b => b.addEventListener('click', () => {
+  $$(BOX + ' [data-pair]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.pair;
-    if (pairKey === k) { QS.tops = []; QS.mode = 'all'; } else { QS.tops = k.split('+'); QS.mode = 'exact'; }
-    QS.sub = ''; rerender();
+    if (pairKey === k) { S.tops = []; S.mode = 'all'; } else { S.tops = k.split('+'); S.mode = 'exact'; }
+    S.sub = ''; rerender();
   }));
-  const modeEl = $('#qf-mode'); if (modeEl) { bindSeg(modeEl, v => { QS.mode = v; rerender(); }); placeThumb(modeEl, false); }
-  const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { QS[key] = el.value; rerender(); }); };
+  const modeEl = $('#qf-mode'); if (modeEl) { bindSeg(modeEl, v => { S.mode = v; rerender(); }); placeThumb(modeEl, false); }
+  const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { S[key] = el.value; rerender(); }); };
   bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort'); bindSel('#qf-status', 'status');
   let qt = null;
   $('#qf-q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => {
-    QS.q = e.target.value; QS.limit = 48; renderProblems();
+    S.q = e.target.value; S.limit = 48; onChange('q');
     const el = $('#qf-q'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);   // the filters redraw: keep typing in place
   }, 200); });
-  const mainEl = $('#qf-main'); if (mainEl) mainEl.addEventListener('change', e => { QS.main = e.target.checked; rerender(); });
-  $('#qf-rep').addEventListener('change', e => { QS.hideRep = e.target.checked; rerender(); });
-  $('#qf-pics').addEventListener('change', e => { QS.pics = e.target.checked; rerender(); });
-  $$('#prob-filters [data-preset]').forEach(b => b.addEventListener('click', () => {
-    const pr = PRESETS[QS.o].find(([l]) => l === b.dataset.preset)[1], st = presetState(QS.o, pr);
-    Object.assign(QS, sameState(QS, st) ? QS_CLEAR : st); rerender();
+  const mainEl = $('#qf-main'); if (mainEl) mainEl.addEventListener('change', e => { S.main = e.target.checked; rerender(); });
+  $('#qf-rep').addEventListener('change', e => { S.hideRep = e.target.checked; rerender(); });
+  $('#qf-pics').addEventListener('change', e => { S.pics = e.target.checked; rerender(); });
+  $$(BOX + ' [data-preset]').forEach(b => b.addEventListener('click', () => {
+    const pr = PRESETS[S.o].find(([l]) => l === b.dataset.preset)[1], st = presetState(S.o, pr);
+    Object.assign(S, sameState(S, st) ? S__CLEAR : st); rerender();
   }));
-  const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { QS.paper = null; rerender(); });
+  const up = $('#qf-unpaper'); if (up) up.addEventListener('click', () => { S.paper = null; rerender(); });
   placeThumb($('#qf-o'), false);
   // phones: a chip row that scrolls sideways fades at the edge where more chips are hidden
-  $$('#prob-filters .chips').forEach(row => {
+  $$(BOX + ' .chips').forEach(row => {
     const fade = () => { row.classList.toggle('fade-r', row.scrollLeft + row.clientWidth < row.scrollWidth - 2); row.classList.toggle('fade-l', row.scrollLeft > 2); };
     row.addEventListener('scroll', fade, { passive: true }); fade();
     const on = row.querySelector('[aria-pressed="true"]');   // keep the chosen chip in view
@@ -1960,11 +2034,11 @@ function doneNote() {
 }
 /* the filters are redrawn on every change: remember which control had keyboard focus, and give it back after */
 const FOCUS_ATTRS = ['data-c', 'data-t', 'data-pair', 'data-preset', 'data-v'];
-function focusKey() {
-  const el = document.activeElement;
-  if (!el || !$('#prob-filters').contains(el)) return null;
+function focusKey(BOX = '#prob-filters') {
+  const el = document.activeElement, box = $(BOX);
+  if (!el || !box || !box.contains(el)) return null;
   const a = FOCUS_ATTRS.find(x => el.hasAttribute(x));
-  if (a) { const g = el.closest('[id]'); return (g && g.id !== 'prob-filters' ? '#' + g.id + ' ' : '#prob-filters ') + '[' + a + '="' + CSS.escape(el.getAttribute(a)) + '"]'; }
+  if (a) { const g = el.closest('[id]'); return (g && '#' + g.id !== BOX ? '#' + g.id + ' ' : BOX + ' ') + '[' + a + '="' + CSS.escape(el.getAttribute(a)) + '"]'; }
   return el.id ? '#' + el.id : null;
 }
 function renderProblems() {
@@ -1973,6 +2047,18 @@ function renderProblems() {
   const back = fk && $(fk);
   if (back && back.id !== 'qf-q') back.focus({ preventScroll: true });   // the search box keeps its own caret handling
 }
+/* the filters in words: "BdMO, Secondary, Geometry, 2019 to latest" */
+function summaryOf(S) {
+  // with one paper chosen, its own year, round, region and category are already in its name
+  const pf = S.paper !== null ? paperFilters(S.paper) : {}, own = k => S.paper !== null && S[k] === pf[k];
+  const sumBits = (S.paper !== null ? [paperHead(P[S.paper]) + ' ' + paperLine(P[S.paper]) + ', ' + catLabel(P[S.paper].c)] : [S.o]).concat(
+    S.c && !own('c') ? [catLabel(S.c)] : [], S.sub ? [SUB[S.sub].label] : S.tops.map(t => TOPIC[t].label),
+    S.tops.length > 1 && S.mode === 'exact' ? ['these topics only'] : [],
+    own('y0') && own('y1') ? [] : S.y0 && S.y0 === S.y1 ? [S.y0] : (S.y0 || S.y1) ? [(S.y0 || 'first') + ' to ' + (S.y1 || 'latest')] : [],
+    S.rg && !own('rg') ? [roundName(S.rg)] : [], S.region && !own('region') ? [S.region] : [], S.q ? ['"' + S.q + '"'] : [], S.main ? ['main topics only'] : [], S.pics ? ['with pictures'] : [], S.hideRep ? ['no repeats'] : [], S.status === 'none' ? ['not marked yet'] : S.status ? [S.status] : []);
+  return sumBits.join(', ');
+}
+const probChanged = how => { if (how !== 'q') syncProbHash(); renderProblems(); };
 function renderProblemsNow() {
   renderProbFilters();
   const base = baseRows(QS);
@@ -1982,15 +2068,7 @@ function renderProblemsNow() {
   else list.sort((a, b) => { const ka = key(a), kb = key(b); const d = QS.sort === 'old' ? (ka[0] - kb[0]) : (kb[0] - ka[0]); return d || A.rounds.indexOf(ka[1]) - A.rounds.indexOf(kb[1]) || String(ka[2]).localeCompare(kb[2]) || A.cats[QS.o].indexOf(ka[3]) - A.cats[QS.o].indexOf(kb[3]) || ka[4] - kb[4]; });
   $('#prob-count').textContent = plural(list.length, 'problem');
   lastList = list; doneNote();
-  $('#prob-tools').innerHTML = L ? L.listTools(list, location.hash.slice(1) || 'problems') : '';
-  // with one paper chosen, its own year, round, region and category are already in its name
-  const pf = QS.paper !== null ? paperFilters(QS.paper) : {}, own = k => QS.paper !== null && QS[k] === pf[k];
-  const sumBits = (QS.paper !== null ? [paperHead(P[QS.paper]) + ' ' + paperLine(P[QS.paper]) + ', ' + catLabel(P[QS.paper].c)] : [QS.o]).concat(
-    QS.c && !own('c') ? [catLabel(QS.c)] : [], QS.sub ? [SUB[QS.sub].label] : QS.tops.map(t => TOPIC[t].label),
-    QS.tops.length > 1 && QS.mode === 'exact' ? ['these topics only'] : [],
-    own('y0') && own('y1') ? [] : QS.y0 && QS.y0 === QS.y1 ? [QS.y0] : (QS.y0 || QS.y1) ? [(QS.y0 || 'first') + ' to ' + (QS.y1 || 'latest')] : [],
-    QS.rg && !own('rg') ? [roundName(QS.rg)] : [], QS.region && !own('region') ? [QS.region] : [], QS.q ? ['"' + QS.q + '"'] : [], QS.main ? ['main topics only'] : [], QS.pics ? ['with pictures'] : [], QS.hideRep ? ['no repeats'] : [], QS.status === 'none' ? ['not marked yet'] : QS.status ? [QS.status] : []);
-  $('#prob-summary').textContent = sumBits.join(', ');
+  $('#prob-summary').textContent = summaryOf(QS);
   $('#prob-sumclear').hidden = !activeFilters(QS);
   const what = selectionLabel(QS);
   const picked = QS.tops.length || QS.sub;
@@ -2559,7 +2637,10 @@ document.addEventListener('click', e => {
 // view redrawn (the title template, the staff notes on problem cards).
 renderHome();
 if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
-  currentList: () => lastList, currentSummary: () => $('#prob-summary').textContent, setStatusFilter: st => { QS.status = st; }, markChanged: doneNote });
+  currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: doneNote,
+  newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
+  filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
+  renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
 route();
 (window.CMS_READY || Promise.resolve(false)).then(got => {
   if (!got || !window.CMS || !window.CMS.apply) return;

@@ -473,6 +473,7 @@
   var SSTATUS = { 'new': 'New', accepted: 'Accepted', duplicate: 'Already have it', rejected: 'Rejected' };
   function viewSubmissions() {
     view.innerHTML = '<h1>Sent papers</h1><p class="lede">Papers visitors sent from the About page: ones the archive lists as missing, or new ones. Download each file, check it against the official sources, and mark what you did. Accepted papers are added to the archive by its owner, by hand; nothing here changes the archive.</p>' +
+      '<div class="actions" style="margin-bottom:12px"><button class="btn ghost sm" type="button" id="sexport">Download for the review tool</button><button class="btn ghost sm" type="button" id="simportb">Upload review results</button><input type="file" id="simport" accept=".json,application/json" hidden></div>' +
       '<div class="actions" id="stabs" style="margin-bottom:12px">' + Object.keys(SSTATUS).map(function (k) { return '<button class="btn ghost sm" type="button" data-st="' + k + '">' + SSTATUS[k] + '</button>'; }).join('') + '</div>' +
       '<div class="panel"><table class="audit"><thead><tr><th>When</th><th>Paper</th><th>From the sender</th><th>File</th><th>Mark as</th></tr></thead><tbody id="srows"></tbody></table>' +
       '<p class="muted small" id="snone" hidden>No papers here.</p></div>';
@@ -492,6 +493,27 @@
       }).catch(fail);
     };
     $('#stabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-st]'); if (!b) return; st = b.dataset.st; load(); });
+    // the review tool's "Sent papers" queue (build/sent_papers.py): download the open ones, upload the decisions
+    $('#sexport').addEventListener('click', function () {
+      var b = this; busy(b, true);
+      api('GET', 'submissions/export').then(function (r) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }));
+        a.download = 'sent_papers.json'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        busy(b, false); toast(r.rows.length + ' open paper' + (r.rows.length === 1 ? '' : 's') + ' downloaded. Save the file in build/review/.');
+      }).catch(function (er) { busy(b, false); fail(er); });
+    });
+    $('#simportb').addEventListener('click', function () { $('#simport').click(); });
+    $('#simport').addEventListener('change', function () {
+      var f = this.files[0], inp = this; if (!f) return;
+      f.text().then(function (t) {
+        var d; try { d = JSON.parse(t); } catch (e) { throw new Error('That file is not the review tool\'s results (sent_papers_status.json).'); }
+        return api('POST', 'submissions/status-bulk', { items: d && d.items });
+      }).then(function (r) {
+        inp.value = ''; toast(r.done.accepted + ' accepted, ' + r.done.duplicate + ' duplicates, ' + r.done.rejected + ' rejected.'); load();
+      }).catch(function (er) { inp.value = ''; fail(er); });
+    });
     $('#srows').addEventListener('click', function (e) {
       var f = e.target.closest('button[data-file]');
       if (f) { busy(f, true); api('GET', 'submissions/file?id=' + f.dataset.file).then(function (r) { busy(f, false); window.open(r.url, '_blank', 'noopener'); }).catch(function (er) { busy(f, false); fail(er); }); return; }

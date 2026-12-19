@@ -35,3 +35,6 @@ dry_new/
 # visitor reports downloaded from the admin panel (visitors' own words) and the statuses made for it
 build/review/visitor_reports.json
 build/review/visitor_reports_status.json
+# papers visitors sent (senders' words and addresses), their decisions' statuses for the admin panel
+build/review/sent_papers.json
+build/review/sent_papers_status.json

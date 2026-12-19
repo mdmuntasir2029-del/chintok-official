@@ -133,23 +133,10 @@ window.LEARN = (function () {
     t.innerHTML = 'My set: <b>' + n + '</b> ' + (n === 1 ? 'problem' : 'problems') + '<span class="sr">. Open it to print or share.</span>';
   }
 
-  /* ---------------------------------------------------------------- the Problems page: tools for the filtered list */
-  function listTools(list, hash) {
-    const n = list.length;
-    if (!n) return '';
-    const five = Math.min(5, n), ten = Math.min(10, n), fifteen = Math.min(15, n);
-    if (!signedIn()) {
-      return '<div class="listtools"><span class="lt-label">With these ' + OM.fmt(n) + ' problems:</span>' + locked('Worksheet of 5, 10 or 15') + locked('Timed test') + locked('Share this view') + '</div>';
-    }
-    return '<div class="listtools"><span class="lt-label">With these ' + OM.fmt(n) + ' problems:</span>' +
-      '<span class="lt-group" role="group" aria-label="Make a worksheet">Worksheet of ' +
-        [five, ten, fifteen].filter((x, i, a) => a.indexOf(x) === i).map(k => '<button type="button" class="btn ghost sm pressable" data-sheet="' + k + '">' + k + '</button>').join('') + '</span>' +
-      '<span class="lt-group" role="group" aria-label="Start a timed test">Timed test ' +
-        (n >= 5 ? '<button type="button" class="btn ghost sm pressable" data-test="5">5 problems, 30 min</button>' : '') +
-        (n >= 10 ? '<button type="button" class="btn ghost sm pressable" data-test="10">10 problems, 60 min</button>' : '') +
-        (n < 5 ? '<span class="small muted">needs at least 5 problems</span>' : '') + '</span>' +
-      '<button type="button" class="btn ghost sm pressable" data-shareview="' + esc(hash) + '">Share this view</button>' +
-      '<span class="small muted lt-msg" role="status" aria-live="polite"></span></div>';
+  /* ---------------------------------------------------------------- "Share this view", beside the Problems filters */
+  function shareButton() {
+    if (!signedIn()) return '<span class="sharebox">' + locked('Share this view') + '</span>';
+    return '<span class="sharebox"><button type="button" class="btn ghost sm pressable" data-shareview="1">Share this view</button><span class="small muted lt-msg" role="status" aria-live="polite"></span></span>';
   }
   // a fair sample: problems with a picture first (they print), unsolved before solved, otherwise at random
   function sample(list, k) {
@@ -157,25 +144,12 @@ window.LEARN = (function () {
     return list.map(r => [score(r), r]).sort((a, b) => a[0] - b[0]).slice(0, k).map(x => x[1]);
   }
   document.addEventListener('click', e => {
-    const sh = e.target.closest('[data-sheet]');
-    if (sh) {
-      const list = OM.currentList(), pick = sample(list, +sh.dataset.sheet);
-      S.data.sheet = { t: Date.now(), title: 'Worksheet: ' + OM.currentSummary(), keys: pick.map(r => r.key), from: location.hash.slice(1) };
-      save(); location.hash = 'worksheet'; return;
-    }
-    const ts = e.target.closest('[data-test]');
-    if (ts) {
-      const n = +ts.dataset.test, list = OM.currentList(), pick = sample(list, n);
-      if (S.data.test && !S.data.test.done && !confirm('A timed test is still running. Start a new one instead?')) return;
-      S.data.test = { t: Date.now(), start: null, mins: n === 5 ? 30 : 60, title: OM.currentSummary(), keys: pick.map(r => r.key), from: location.hash.slice(1), res: {}, done: false };
-      save(); location.hash = 'test'; return;
-    }
     const sv = e.target.closest('[data-shareview]');
     if (sv) {
       // a filtered view is already a link; it is saved to the account too, so it shows under My progress
-      const url = location.origin + location.pathname + '#' + sv.dataset.shareview;
-      copy(url, sv.closest('.listtools').querySelector('.lt-msg'), 'Link copied. Anyone who opens it sees these filters; no account needed.');
-      api('POST', 'share', { kind: 'view', view: sv.dataset.shareview, title: OM.currentSummary() }).catch(() => {});
+      const hash = location.hash.slice(1) || 'problems', url = location.origin + location.pathname + '#' + hash;
+      copy(url, sv.parentNode.querySelector('.lt-msg'), 'Link copied. Anyone who opens it sees these filters; no account needed.');
+      api('POST', 'share', { kind: 'view', view: hash, title: OM.currentSummary() }).catch(() => {});
     }
   });
   function copy(text, msgEl, okText) {
@@ -239,28 +213,30 @@ window.LEARN = (function () {
   }
 
   /* a set of problems: picked (#myset), generated (#worksheet), or opened from a shared link (#set-<id>) */
+  const blk = name => $('[data-blk="' + name + '"]');
   function setView(name, title, keys, opts) {
     const rows = keys.map(k => OM.byKey[k]).filter(Boolean);
     const gone = keys.length - rows.length;
-    const v = view(name);
+    const v = opts.into || view(name), H = opts.into ? 'h2' : 'h1';
+    v.dataset.blk = name;
     const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Save a copy to my sets</button>' : '') :
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
       (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty my set</button>' : '') +
       '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Save to my sets</button>';
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">' + esc(title) + '</h1>' +
+    v.innerHTML = '<div class="wrap viewhead' + (opts.into ? ' sethead' : '') + '"><' + H + ' class="title">' + esc(title) + '</' + H + '>' +
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
-      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems by topic</a>, press "Add to my set" on a problem, or make a worksheet from a filtered list.</p>') + '</div>';
+      '<div class="wrap">' + (rows.length ? problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Add to my set" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
     v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
   }
   document.addEventListener('click', e => {
     const p = e.target.closest('[data-print]');
-    if (p) { const v = view(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]')); return; }
+    if (p) { const v = blk(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]')); return; }
     const s = e.target.closest('[data-shareset]');
     if (s) {
-      const v = view(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
+      const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
       if (!keys.length) return;
       s.disabled = true; msg.textContent = 'Making a link...';
       api('POST', 'share', { kind: 'set', items: keys, title: v.dataset.title }).then(r => { s.disabled = false; copy(location.origin + location.pathname + '#set-' + r.id, msg, 'Link copied. Anyone who opens it sees these problems; no account needed.'); })
@@ -269,18 +245,18 @@ window.LEARN = (function () {
     }
     const k = e.target.closest('[data-keepset]');
     if (k) {
-      const v = view(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
+      const v = blk(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
       const title = prompt('Name this set:', v.dataset.title || 'My set'); if (title === null) return;
       S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My set', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
       v.querySelector('.setmsg').textContent = 'Saved under My progress.'; return;
     }
     if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of your set?')) { S.data.pick = []; save(); route(); } return; }
     if (e.target.closest('[data-regen]')) {
-      const from = S.data.sheet && S.data.sheet.from; if (from) { location.hash = from; setTimeout(() => { const b = $('[data-sheet="' + S.data.sheet.keys.length + '"]'); if (b) b.click(); }, 300); }
+      const sh = S.data.sheet; if (sh && sh.st) makeSheet(sh.st, sh.keys.length);
       return;
     }
     if (e.target.closest('[data-savecopy]')) {
-      const v = view('set'); S.data.sets.unshift({ t: Date.now(), title: v.dataset.title, keys: JSON.parse(v.dataset.keys || '[]') }); save();
+      const v = blk('set'); S.data.sets.unshift({ t: Date.now(), title: v.dataset.title, keys: JSON.parse(v.dataset.keys || '[]') }); save();
       v.querySelector('.setmsg').textContent = 'Saved under My progress.';
     }
   });
@@ -308,13 +284,65 @@ window.LEARN = (function () {
   }
   addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
+  /* the Problems menu's own pages: a custom worksheet, and a timed test, each from the full set of Problems filters */
+  const WS = { st: null, size: 10 }, TB = { st: null };
+  function builder(name, box, st, count, acts) {
+    const draw = () => {
+      OM.renderFilters(st, '#' + box, draw);
+      const n = OM.filterRows(st).length;
+      $('#' + name + '-count').innerHTML = '<strong>' + OM.plural(n, 'problem') + '</strong> match: ' + esc(OM.summaryOf(st));
+      acts(n);
+    };
+    draw();
+  }
+  function makeSheet(st, k) {
+    const pick = sample(OM.filterRows(st), k);
+    S.data.sheet = { t: Date.now(), title: 'Worksheet: ' + OM.summaryOf(st), keys: pick.map(r => r.key), st: JSON.parse(JSON.stringify(st)) };
+    save(); sheetResult(); const out = $('#ws-out'); if (out) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function sheetResult() {
+    const out = $('#ws-out'); if (!out) return;
+    if (!S.data.sheet) { out.innerHTML = ''; return; }
+    setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { into: out, regen: !!S.data.sheet.st, lede: 'Chosen at random from the filters, problems with a picture and ones you have not solved first' });
+  }
+  function worksheetView() {
+    const v = view('worksheet');
+    if (!signedIn()) { needAccount('worksheet', 'Custom worksheet'); return; }
+    if (!WS.st) WS.st = S.data.sheet && S.data.sheet.st ? Object.assign(OM.newFilters(), S.data.sheet.st) : OM.newFilters();
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Custom worksheet</h1><p class="lede">Choose any of the Problems filters, then the number of problems. They are picked at random, problems with a picture and ones you have not solved first.</p></div>' +
+      '<div class="wrap"><div class="filters" id="ws-filters"></div><div class="buildbar"><p class="small" id="worksheet-count"></p><div class="bb-acts" id="ws-acts"></div></div></div><div id="ws-out"></div>';
+    builder('worksheet', 'ws-filters', WS.st, null, n => {
+      $('#ws-acts').innerHTML = n ? '<span class="bb-label">Problems on the sheet</span>' + OM.seg('ws-size', [['5', '5'], ['10', '10'], ['15', '15']], String(WS.size), 'Problems on the sheet') +
+        '<button type="button" class="btn pressable" id="ws-make">Make the worksheet</button>' + (n < WS.size ? '<span class="small muted">Only ' + n + ' match, so the sheet has ' + n + '.</span>' : '') : '<span class="small muted">No problems match these filters.</span>';
+      const sg = $('#ws-size'); if (sg) { OM.bindSeg(sg, val => { WS.size = +val; }); OM.placeThumb(sg, false); }
+      const mk = $('#ws-make'); if (mk) mk.addEventListener('click', () => makeSheet(WS.st, WS.size));
+    });
+    sheetResult();
+  }
+  function testBuilder(v) {
+    if (!TB.st) TB.st = OM.newFilters();
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Timed test</h1><p class="lede">Choose any of the Problems filters, then the test: 5 problems in 30 minutes or 10 in 60. The clock starts when you press Start, and keeps running if you reload the page.</p></div>' +
+      '<div class="wrap"><div class="filters" id="ts-filters"></div><div class="buildbar"><p class="small" id="test-count"></p><div class="bb-acts" id="ts-acts"></div></div></div>' + pastTests();
+    builder('test', 'ts-filters', TB.st, null, n => {
+      $('#ts-acts').innerHTML = (n >= 5 ? '<button type="button" class="btn pressable" data-newtest="5">5 problems, 30 minutes</button>' : '') +
+        (n >= 10 ? '<button type="button" class="btn ghost pressable" data-newtest="10">10 problems, 60 minutes</button>' : '') +
+        (n < 5 ? '<span class="small muted">A test needs at least 5 matching problems.</span>' : '');
+    });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-newtest]'); if (!b || !TB.st) return;
+    const n = +b.dataset.newtest, pick = sample(OM.filterRows(TB.st), n);
+    S.data.test = { t: Date.now(), start: null, mins: n === 5 ? 30 : 60, title: OM.summaryOf(TB.st), keys: pick.map(r => r.key), from: 'test', res: {}, done: false };
+    save(); testView();
+  });
+
   /* the timed test: the clock runs from the first "Start", survives a reload, and stops at the time set */
   let tick = null;
   function testView() {
     const v = view('test');
     if (!signedIn()) { needAccount('test', 'Timed test'); return; }
     const T = S.data.test;
-    if (!T) { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Timed test</h1><p class="lede">No test is running. On <a href="#problems">Problems by topic</a>, choose your filters, then press "5 problems, 30 min" or "10 problems, 60 min".</p></div>' + pastTests(); return; }
+    if (!T) { testBuilder(v); return; }
     const rows = T.keys.map(k => OM.byKey[k]).filter(Boolean);
     const left = () => T.start ? Math.max(0, T.start + T.mins * 60000 - Date.now()) : T.mins * 60000;
     const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -339,7 +367,7 @@ window.LEARN = (function () {
     const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
     on('#tb-start', () => { T.start = Date.now(); practised(); save(); testView(); });
     on('#tb-finish', () => { if (confirm('Finish the test now?')) { T.done = true; T.used = Date.now() - T.start; save(); testView(); } });
-    on('#tb-quit', () => { if (over || confirm('Stop this test? It will not be saved.')) { S.data.test = null; save(); location.hash = T.from || 'problems'; } });
+    on('#tb-quit', () => { if (over || confirm('Stop this test? It will not be saved.')) { S.data.test = null; save(); testView(); scrollTo(0, 0); } });
     on('#tb-save', () => {
       T.keys.forEach(k => { const s = T.res[k]; if (s) S.data.marks[k] = { s, t: today(), r: s === 'solved' ? null : (S.data.marks[k] && S.data.marks[k].r) || null }; });
       S.data.tests.unshift({ t: T.t, title: T.title, mins: T.mins, used: T.used || T.mins * 60000, keys: T.keys, res: T.res });
@@ -383,7 +411,7 @@ window.LEARN = (function () {
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
         '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
       '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
-      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems by topic ("My marks" under More filters).</p></section>' +
+      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems ("My marks" under More filters).</p></section>' +
       '</div>' +
       '<div class="wrap" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
       '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
@@ -418,7 +446,7 @@ window.LEARN = (function () {
 
   /* ---------------------------------------------------------------- the account page: sign up or sign in */
   const FLOW = ['Mark a problem solved, attempted or stuck', 'Get reminded of a stuck problem in 3, 7 or 21 days', 'See how much of each topic you have solved',
-    'Keep a daily streak going', 'A new problem of the day, every day', 'Find similar problems, by technique', 'Make a worksheet of 5, 10 or 15 problems',
+    'Keep a daily streak going', 'A new problem of the day, every day', 'Find similar problems, by technique', 'Make a custom worksheet of 5, 10 or 15 problems',
     'Take a timed test: 5 problems in 30 minutes', 'Print a clean set of problems', 'Send a set to your class with one link', 'Pick up where you left off, on any device'];
   const ACC = { step: 'form', email: '', mode: 'signup' };
   function accountView(tokens) {
@@ -487,6 +515,12 @@ window.LEARN = (function () {
 
   /* ---------------------------------------------------------------- header button, and redrawing after a change */
   function header() {
+    $$('#probmenu [data-feature]').forEach(a => {
+      const on = signedIn();
+      a.classList.toggle('is-locked', !on);
+      if (on) { a.removeAttribute('data-locked'); a.removeAttribute('title'); } else { a.setAttribute('data-locked', '1'); a.title = 'Sign up (free) to use this'; }
+      const lk = a.querySelector('.lock'); if (on && lk) lk.remove(); else if (!on && !lk) a.insertAdjacentHTML('afterbegin', LOCK);
+    });
     const b = $('#acct-btn'); if (!b) return;
     if (signedIn()) {
       const n = due().length, initials = (S.user.name || S.user.email || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -516,9 +550,9 @@ window.LEARN = (function () {
   }
   const views = { account: accountView, me: meView, similar, set: sharedSet, test: testView,
     myset: () => signedIn() ? setView('myset', 'My set', S.data.pick, { clear: true, lede: 'Problems you picked with "Add to my set"' }) : needAccount('myset', 'My set'),
-    worksheet: () => signedIn() ? (S.data.sheet ? setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { regen: true, lede: 'Chosen at random from your filters, problems with a picture first' }) : setView('worksheet', 'Worksheet', [], {})) : needAccount('worksheet', 'Worksheet'),
+    worksheet: worksheetView,
     saved: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('saved', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('saved', 'Saved set'),
   };
-  return { init, views, locked, cardActions, listTools, markOf, signedIn, tray, homePractice, header, simId,
+  return { init, views, locked, shareButton, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
 })();
