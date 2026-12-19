@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Olympiad Paper Archive: static site in site/, admin panel API in api/ (Vercel functions, Supabase).",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test \"tests/cms/*.test.mjs\""
   },
@@ -11,6 +13,7 @@
     "@supabase/supabase-js": "^2.49.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.3.0"
+    "@electric-sql/pglite": "^0.3.0",
+    "supabase": "^3.7.0"
   }
 }
