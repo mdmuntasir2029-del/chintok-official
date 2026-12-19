@@ -5,7 +5,7 @@
 // already confirmed for Supabase (a code to an unconfirmed address counts as a sign-up, which is then refused); whether
 // the person has proved the address with a code is app_metadata.verified.
 //
-// Sign-up and sign-in both end with a 6-digit code sent by email (Supabase "Magic Link" email template with
+// Sign-up and sign-in both end with an 8-digit code sent by email (the length is set in Supabase: 8 on chintok-official) (Supabase "Magic Link" email template with
 // {{ .Token }}). The code proves the address; only then is a session given, in httpOnly cookies (ol_at, ol_rt).
 import { randomBytes } from 'node:crypto';
 import { send, readBody, clientIp, parseCookies, cookie, addCookies, HttpError } from './_lib/http.js';
@@ -148,7 +148,7 @@ const routes = {
   'POST verify': async (req, res) => {
     const b = await readBody(req, 2 * 1024), ip = clientIp(req), addr = email(b.email);
     const code = clean(b.code, 10).replace(/\s/g, '');
-    if (!/^[0-9]{6,8}$/.test(code)) throw new HttpError(400, 'Enter the 6-digit code from the email.');
+    if (!/^[0-9]{6,8}$/.test(code)) throw new HttpError(400, 'Enter the 8-digit code from the email.');
     if (await limited('verify', addr, ip)) throw new HttpError(429, 'Too many wrong codes. Please wait 15 minutes.');
     if (!(await codeFresh(addr))) throw new HttpError(401, 'That code has expired: codes last 15 minutes. Ask for a new one.');
     const { data, error } = await anonClient().auth.verifyOtp({ email: addr, token: code, type: 'email' });

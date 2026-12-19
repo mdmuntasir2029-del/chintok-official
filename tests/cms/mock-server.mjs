@@ -55,7 +55,7 @@ const api = {
   'GET reports': q => ({ rows: q.get('status') === 'new' ? [{ id: 2, picture: 'BdMO_2023_Regional-RegionUnlabelled01_Primary_P02.webp', kind: 'cut_off', note: 'The English part stops after "Beautiful".', status: 'new', created_at: now }, { id: 1, picture: 'BdMO_2019_National_Primary_P01.webp', kind: 'shows_answer', note: null, status: 'new', created_at: now }, { id: 3, picture: null, problem: 'BdMO/Papers/2019/National/Secondary/2019_national_secondary.pdf#Secondary#P04', kind: 'wrong_topic', topics: ['Geometry'], note: 'It is about a circle.', status: 'new', created_at: now }] : [] }),
 };
 
-// learner accounts (api/account.js), in memory: every emailed code is 123456. /?accounts=off answers as the live
+// learner accounts (api/account.js), in memory: every emailed code is 12345678 (8 digits, as on chintok-official). /?accounts=off answers as the live
 // site does while no database is connected.
 const learners = {}, shares = {};
 let me = null;   // the one signed-in learner of this preview
@@ -65,7 +65,7 @@ const account = {
     learners[b.email] = { user: { name: b.name, email: b.email, country: b.country || '', city: b.city || '' }, pw: b.password, data: null, ok: false }; return [200, { next: 'code', email: b.email }]; },
   'POST signin': async b => { const l = learners[b.email]; if (!l || l.pw !== b.password) return [401, { error: 'The email or password is not right.' }]; return [200, { next: 'code', email: b.email }]; },
   'POST resend': async () => [200, { ok: true }],
-  'POST verify': async b => { const l = learners[b.email]; if (!l || b.code !== '123456') return [401, { error: 'That code is not right, or it has expired. Ask for a new one.' }]; l.ok = true; me = b.email; return [200, { user: l.user, data: l.data, updated_at: l.at || null }]; },
+  'POST verify': async b => { const l = learners[b.email]; if (!l || b.code !== '12345678') return [401, { error: 'That code is not right, or it has expired. Ask for a new one.' }]; l.ok = true; me = b.email; return [200, { user: l.user, data: l.data, updated_at: l.at || null }]; },
   'POST signout': async () => { me = null; return [200, { ok: true }]; },
   'GET me': async () => me ? [200, { user: learners[me].user, data: learners[me].data, updated_at: learners[me].at || null }] : [401, { error: 'Please sign in.' }],
   'POST data': async b => { if (!me) return [401, { error: 'Please sign in.' }]; learners[me].data = b.data; learners[me].at = new Date().toISOString(); return [200, { updated_at: learners[me].at }]; },
