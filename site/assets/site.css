@@ -158,6 +158,8 @@ p { margin: 0 0 14px; }
 .msgform p.small { margin: 0; }
 .helplist { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
 .navlinks .short { display: none; }
+@media (max-width: 860px) { .navlinks .long { display: none; } .navlinks .short { display: inline; } }
+@media (max-width: 800px) { .navlinks a { padding: 0 11px; } }
 /* phones: one row (logo, the three main pages, the theme button); the site's name is left to the logo's label */
 @media (max-width: 760px) {
   .nav .wrap { flex-wrap: nowrap; padding-bottom: 0; gap: 0; padding-left: calc(var(--mx) + 10px); padding-right: max(4px, env(safe-area-inset-right)); }
@@ -195,6 +197,7 @@ p { margin: 0 0 14px; }
 @keyframes arrive { from { opacity: 0.6; } }
 .viewhead { padding-top: clamp(30px, 4.5vw, 56px); padding-bottom: clamp(16px, 2.6vw, 26px); }
 .viewhead .lede { margin-top: 8px; }
+.gateacts { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; }
 
 /* ---------- buttons: navy ink, square corners */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--radius); border: 1.5px solid var(--navy); background: var(--navy); color: var(--navy-ink); font-size: 16px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease, color 160ms ease; }
@@ -439,7 +442,8 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--hair); vertical-align: top; }
 th { font-size: 14px; font-weight: 700; color: var(--ink); background: transparent; border-bottom: 1.5px solid var(--line); }
-tr:last-child td { border-bottom: 0; }
+tbody th { border-bottom: 1px solid var(--hair); }
+tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td .heat { display: inline-block; min-width: 3.2em; padding: 2px 6px; border-radius: 2px; }
 @media (max-width: 600px) { table { font-size: 14px; } th, td { padding: 8px 8px; } }
@@ -667,7 +671,26 @@ p, li { text-wrap: pretty; }
 .acctbtn .av { width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: var(--navy-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; letter-spacing: .02em; }
 .acctbtn .due { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 .acctbtn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-@media (max-width: 520px) { .acctbtn:not(.in) { padding: 0 10px; font-size: 14px; } }
+.acct-ic { display: none; flex: none; }
+@media (max-width: 520px) {
+  /* phones: logo, three links, the theme button and the account button must fit one row without scrolling */
+  .acctbtn:not(.in) { width: 44px; min-height: 44px; padding: 0; justify-content: center; margin-left: 2px; }
+  .acctbtn:not(.in) .acct-ic { display: block; }
+  .acctbtn:not(.in) .acct-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .navlinks a { padding: 0 5px; }
+}
+@media (max-width: 389px) {
+  /* the smallest phones: the theme switch moves to Settings and help (the corner menu), the logo shrinks */
+  .theme-btn { display: none; }
+  .brand { margin-right: 0; }
+  .brand .logo { height: 24px; }
+  .display { font-size: 31px; }
+}
+@media (max-width: 340px) { .navlinks a { padding: 0 3px; } }
+/* nothing wider than its column: long category names wrap, search fields shrink */
+.input[type="search"], .qsearch .input { max-width: 100%; }
+.pcard .top { flex-wrap: wrap; }
+.pcard .catname { white-space: normal; text-align: right; margin-left: auto; }
 
 .lockbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1.5px dashed var(--line); border-radius: var(--radius); background: transparent; color: var(--ink2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; opacity: .62; transition: opacity 160ms ease, border-color 160ms ease; }
 .lockbtn .lock { flex: none; color: var(--ink2); }
@@ -677,6 +700,7 @@ p, li { text-wrap: pretty; }
 .markseg { display: inline-flex; border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .markseg button { border: 0; border-left: 1.5px solid var(--line); background: var(--bg); color: var(--ink2); font: inherit; font-size: 14px; font-weight: 600; min-height: 34px; padding: 0 12px; cursor: pointer; }
 .markseg button:first-child { border-left: 0; }
+.markseg > :focus-visible { outline-offset: -4px; border-radius: 0; }
 .markseg button:hover { color: var(--ink); background: var(--bg2); }
 .markseg .mk-solved[aria-pressed="true"] { background: var(--red); color: #fff; }
 .markseg .mk-attempted[aria-pressed="true"] { background: var(--s4); color: #111a3a; }

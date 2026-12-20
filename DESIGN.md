@@ -1,6 +1,6 @@
 ---
 name: Olympiad Archive (The Khata)
-description: A free BdMO and BdPhO past-paper archive drawn as a Bangladeshi exercise book, white page, ballpoint-navy ink, grey ruled lines like a real khata, no margin line.
+description: A free BdMO and BdPhO past-paper archive drawn as a Bangladeshi exercise book, white page, ballpoint-navy ink, grey ruled lines and a red margin line like a real khata.
 colors:
   ink-navy: "#1b2f6b"
   page-white: "#ffffff"
@@ -141,7 +141,7 @@ Recorded from the built site (`site/assets/site.css`, `site/assets/app.js`). The
 
 **Creative North Star: "The Khata"**
 
-The site is a Bangladeshi exercise book. The page is white, the ink is ballpoint navy, the guide lines are ruling blue, and the page itself is ruled like a real khata: a 1px grey line every 28px (page-rule, night-page-rule in dark) across the whole screen. There is no drawn margin line (removed by the owner, 2026-12-06); the left gutter stays empty and holds the done ticks. A study tool that is marked the way a teacher marks a student's work: the red tick hangs in the margin beside every problem you have finished. It reads as careful, plain and serious, built for a committee to adopt and for a class 6 student to use on a cheap phone in sunlight.
+The site is a Bangladeshi exercise book. The page is white, the ink is ballpoint navy, the guide lines are ruling blue, and the page itself is ruled like a real khata: a 1px grey line every 28px (page-rule, night-page-rule in dark) across the whole screen. Like a real khata it has margin lines (put back on 2026-12-08, commit 03fa1df, after being removed on 2026-12-06): a 2px rose-red line (#e58c93, `--mrule`; white in dark mode) runs down the left at 64px (48px under 760px) and along the foot of the header, and the two meet in the margin square. The left gutter outside it holds the done ticks. A study tool that is marked the way a teacher marks a student's work: the red tick hangs in the margin beside every problem you have finished. It reads as careful, plain and serious, built for a committee to adopt and for a class 6 student to use on a cheap phone in sunlight.
 
 Density is moderate and ruled: content sits in one column to the right of an empty left gutter, separated by hairlines rather than boxes. Panels are a navy rule on top with no frame. Everything is flat. There are no gradients in the chrome, no glass and (apart from two overlays noted below) no shadows. Depth is made of rules, tints and the navy shell.
 
@@ -149,7 +149,7 @@ The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, d
 
 **Key Characteristics:**
 - Ruled paper under every view, fixed to the screen (a position: fixed body::before layer, 28px pitch): only the content scrolls over it. Sticky bars paint the same --paper with background-attachment: fixed so the lines run on behind them. Inputs, chips and pictures sit on it as solid white. Bands are never tinted, so the ruling runs unbroken.
-- No margin line. Red appears only in ticks, the current tab foot, focus rings and the done state.
+- The margin lines (left and top, `--mrule`) are the one decorative red. Otherwise red appears only in ticks, focus rings and the done state.
 - Navy is the only action colour: shell, buttons, outlines, selected states.
 - 4px corners, 1.5px outlines, hairline ruled rows.
 - Hind Siliguri throughout, self-hosted, Bangla-capable.
@@ -209,7 +209,7 @@ A white page with ballpoint navy and ruling-blue tints, and exactly one warm voi
 
 ## Layout
 
-One column to the right of an empty left gutter. `main .wrap` pads content 68px (40px on phones); done ticks hang in that gutter. No margin line is drawn. Content width is a 1180px wrap with 20px side gutters, honouring safe-area insets. Home sets the headline and search on the left with the coverage grid beside or below. Bands alternate page white and Ruling Tint with hairline top and bottom. Section padding is `clamp(36px, 5.5vw, 72px)`. Grids use 24px gaps; the 2-up split divides with a 1px ruling line and collapses at 720px, 3-up at 900px.
+One column to the right of an empty left gutter. `main .wrap` pads content 68px (40px on phones); done ticks hang in that gutter, left of the margin line. Content width is a 1180px wrap with 20px side gutters, honouring safe-area insets. Home sets the headline and search on the left with the coverage grid beside or below. Bands alternate page white and Ruling Tint with hairline top and bottom. Section padding is `clamp(36px, 5.5vw, 72px)`. Grids use 24px gaps; the 2-up split divides with a 1px ruling line and collapses at 720px, 3-up at 900px.
 
 Breakpoints as built: 380, 420, 480, 520, 600, 640, 720, 760 and 900px. Under 760px the nav wraps its links to a second scrolling row with edge fades, the toolbar stops being sticky, the coverage grid scrolls sideways (min 900px, sticky row labels) and filter chip rows become one scrolling line. Touch targets are at least 44px (`pointer: coarse`).
 
@@ -251,7 +251,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 - 44px, 1.5px Ruling Blue border, 4px corners, white fill; hover navy border; focus shows a 2px red outline offset 1px. The home search is a 54px field joined to a navy button. Caret is red.
 
 ### Navigation
-- The header is the page's top margin: plain paper, its foot the red top-margin line. Left to right: the logo and name (home), Papers, Problems (renamed from "Problems by topic" on 2026-12-19; on hover or a first tap it opens a menu of All problems, Custom worksheet and Timed test), Topic frequency, the theme toggle, each 44px, and the account button (a navy-outlined "Sign in", or a round navy initial once signed in, with a red count of reminders due). The current page is navy 700 with a 3px navy rule along its foot. On phones it stays one row (2026-12-17): the logo alone, "Papers", "Problems", "Frequency" and the toggle. Since 2026-12-18 the phone header slides up out of view (220ms) while reading down the page and slides back on any scroll up; it stays while the page menu is open or focus is inside it, and moves instantly with reduced motion. Bars that stick under it (the Problems count bar) move to the top with it.
+- The header is the page's top margin: plain paper, its foot the red top-margin line. Left to right: the logo and name (home), Papers, Problems (renamed from "Problems by topic" on 2026-12-19; on hover or a first tap it opens a menu of All problems, Custom worksheet and Timed test), Topic frequency, the theme toggle, each 44px, and the account button (a navy-outlined "Sign in", or a round navy initial once signed in, with a red count of reminders due). The current page is navy 700 with a 3px navy rule along its foot. On phones it stays one row (2026-12-17): the logo alone, "Papers", "Problems", "Topics" and the toggle. Since 2026-12-20 the row fits without scrolling at every width from 320px up: "Topic frequency" is shortened to "Topics" up to 860px; under 520px "Sign in" becomes a 44px drawn person icon (its words kept for screen readers) and the links tighten; under 390px the logo shrinks to 24px and the theme button leaves the header (the same switch is in Settings and help, in the margin-square menu). Since 2026-12-18 the phone header slides up out of view (220ms) while reading down the page and slides back on any scroll up; it stays while the page menu is open or focus is inside it, and moves instantly with reduced motion. Bars that stick under it (the Problems count bar) move to the top with it.
 - **The margin square** (where the top and left margin lines meet) is the menu of the other pages: About, FAQ, Settings and help, Study plan (staging only); the footer links the first three too. It opens on hover (180ms grace on leaving), click, tap, or Enter/Space/arrow keys; the list drops below the square with a 1.5px navy border. Its lines turn navy and thicker while one of its pages is open (owner, 2026-12-14).
 
 ### Problem card (signature)
@@ -273,7 +273,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 ## Do's and Don'ts
 
 ### Do:
-- **Do** hang the red tick in the left gutter for done problems; draw no margin line.
+- **Do** hang the red tick in the left gutter for done problems, and keep the two margin lines (left and top) as the only drawn rules in red.
 - **Do** make every interactive control navy with a 1.5px outline, 44px minimum height and a 4px corner.
 - **Do** separate content with 1px hairlines and navy top rules instead of boxes and shadows.
 - **Do** keep the problem picture on white in dark mode, as the paper is printed.
