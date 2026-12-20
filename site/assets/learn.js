@@ -496,8 +496,25 @@ window.LEARN = (function () {
     'Keep a daily streak going', 'A new problem of the day, every day', 'Find similar problems, by technique', 'Make a custom worksheet of 5, 10 or 15 problems',
     'Take a timed test: 5 problems in 30 minutes', 'Print a clean set of problems', 'Send a set to your class with one link', 'Pick up where you left off, on any device'];
   const ACC = { step: 'form', email: '', mode: 'signup' };
+  // a staff member's own learner account: the admin session is the proof (api/admin.js 'POST learner/open').
+  // It replaces any learner signed in on this browser before.
+  function openStaffLearner() {
+    return fetch('/api/admin/learner/open', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-OM-Admin': '1' }, body: '{}' })
+      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || ''); e.status = r.status; throw e; } return api('GET', 'me'); }))
+      .then(r => { setUser(r.user, r.data); if (!r.data) save(); refresh(); });
+  }
+  const staffFail = e => e.status === 401 || e.status === 403
+    ? 'You are not signed in to the admin panel on this browser. Sign in at /admin/, then press "View as learner" there.'
+    : (e.message || 'Your learner account could not be opened just now.') + ' Please try again.';
   function accountView(tokens) {
     const v = view('account');
+    // #account-staff: "View as learner" in the admin panel's header links here
+    if (tokens[0] === 'staff') {
+      v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Your learner account</h1><p class="lede" id="acc-staff-open" role="status">Opening your learner account...</p></div>';
+      openStaffLearner().then(() => { location.replace('#me'); })
+        .catch(e => { const m = $('#acc-staff-open'); if (m) m.textContent = staffFail(e); });
+      return;
+    }
     if (signedIn()) { location.replace('#me'); return; }
     if (tokens[0] === 'signin' || tokens[0] === 'signup') { if (ACC.mode !== tokens[0]) ACC.step = 'form'; ACC.mode = tokens[0]; }
     const up = ACC.mode === 'signup';
@@ -538,14 +555,9 @@ window.LEARN = (function () {
     const sb = $('#acc-staff');
     if (sb) sb.addEventListener('click', () => {
       const m = $('#acc-staff-msg'); sb.disabled = true; m.textContent = 'Opening your learner account...';
-      fetch('/api/admin/learner/open', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-OM-Admin': '1' }, body: '{}' })
-        .then(r => { if (!r.ok) { const e = new Error(); e.status = r.status; throw e; } return api('GET', 'me'); })
-        .then(r => {
-          setUser(r.user, r.data); if (!r.data) save();
-          const back = store.get(BACK); store.set(BACK, null); refresh();
-          location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me';
-        })
-        .catch(e => { sb.disabled = false; m.textContent = e.status === 401 || e.status === 403 ? 'Your admin session has ended. Sign in again at /admin/, then come back here.' : 'Your learner account could not be opened just now. Please try again.'; });
+      const back = store.get(BACK);
+      openStaffLearner().then(() => { store.set(BACK, null); location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me'; })
+        .catch(e => { sb.disabled = false; m.textContent = staffFail(e); });
     });
     const f = $('#acc-form');
     if (f) {

@@ -63,6 +63,48 @@ async function companionSession(profile) {
   return data.session;
 }
 
+/* ------------------------------------------------------------------ account controls (Super Admin) */
+// A Super Admin can ban (1, 7 or 30 days), disable (until turned back on), unban and set the password of any account,
+// staff or learner, except their own (owner, 2026-12-20). Bans use Supabase's own ban, so a banned person cannot sign
+// in or renew a session; every action also ends their sessions (end_user_sessions(), migration 0007) and is logged.
+const BAN_FOREVER = '876000h';   // a hundred years: "disabled" until a Super Admin turns it back on
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function accountOf(u) {
+  const am = u.app_metadata || {}, um = u.user_metadata || {};
+  const until = u.banned_until && new Date(u.banned_until).getTime() > Date.now() ? u.banned_until : null;
+  return { id: u.id, email: (am.staff_of && um.shown_email) || u.email || '', name: um.name || '',
+    kind: am.kind === 'learner' ? 'learner' : 'staff', staff_of: am.staff_of || null,
+    confirmed: am.verified !== false && !!u.email_confirmed_at, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at || null,
+    blocked: until ? (am.blocked === 'banned' ? 'banned' : 'disabled') : null, banned_until: until };
+}
+async function allAuthUsers(svc) {
+  const out = [];
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await svc.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw dbError(error);
+    out.push(...data.users);
+    if (data.users.length < 200) break;
+  }
+  return out;
+}
+async function endSessions(svc, id) {
+  const { data, error } = await svc.rpc('end_user_sessions', { p_user: id });
+  if (error) { console.error(error); return null; }   // before migration 0007 runs: the ban still stops new sessions
+  return data;
+}
+async function targetAccount(s, id) {
+  if (!isSuper(s)) throw new HttpError(403, 'Only a Super Admin who has finished two-step sign-in can do this.');
+  id = String(id || '');
+  if (!UUID.test(id)) throw new HttpError(400, 'Unknown account.');
+  if (id === s.profile.id) throw new HttpError(400, 'Not on your own account: change your password on the Account screen.');
+  const svc = serviceClient();
+  const { data, error } = await svc.auth.admin.getUserById(id);
+  if (error || !data?.user) throw new HttpError(404, 'That account no longer exists.');
+  return { svc, u: data.user };
+}
+const logAccount = (s, action, u, summary) => serviceClient().from('audit_log').insert({ actor_id: s.profile.id, actor_email: s.profile.email,
+  action, entity: 'auth', entity_id: u.id, summary: (accountOf(u).email + (summary ? ' (' + summary + ')' : '')).slice(0, 300) }).then(() => {}, () => {});
+
 /* ------------------------------------------------------------------ sign-in */
 async function rateLimited(email, ip) {
   const svc = serviceClient(), since = new Date(Date.now() - 15 * MINUTE).toISOString();
@@ -104,7 +146,11 @@ const routes = {
     const ip = clientIp(req);
     if (await rateLimited(email, ip)) throw new HttpError(429, 'Too many failed sign-ins. Wait 15 minutes and try again.');
     const { data, error } = await anonClient().auth.signInWithPassword({ email, password });
-    if (error || !data?.session) { await recordAttempt(email, ip, false); throw new HttpError(401, 'Email or password is not right.'); }
+    if (error || !data?.session) {
+      await recordAttempt(email, ip, false);
+      if (/banned/i.test(error?.message || '')) throw new HttpError(403, 'This account is blocked. Ask a Super Admin.');
+      throw new HttpError(401, 'Email or password is not right.');
+    }
     const step = await nextStep(data.session);
     if (step.blocked) { await recordAttempt(email, ip, false); throw new HttpError(403, 'This account is not an active staff account. Ask a Super Admin to activate it.'); }
     await recordAttempt(email, ip, true);
@@ -346,7 +392,54 @@ const routes = {
     const s = await requireSession(req, res); requireRole(s, 'super_admin');
     const { data, error } = await s.db.from('profiles').select('id, email, display_name, role, active, created_at').order('created_at');
     if (error) throw dbError(error);
-    send(res, 200, { users: data });
+    // each account's sign-in state (banned, disabled, last sign-in) comes from Supabase's auth users
+    let auth = {};
+    if (isSuper(s)) { try { for (const u of await allAuthUsers(serviceClient())) auth[u.id] = accountOf(u); } catch (e) { console.error(e); } }
+    send(res, 200, { users: data.map(p => ({ ...p, blocked: auth[p.id]?.blocked || null, banned_until: auth[p.id]?.banned_until || null, last_sign_in_at: auth[p.id]?.last_sign_in_at || null })) });
+  },
+
+  // every learner account, newest first; ?q= finds by email or name. The 200 newest that match are sent.
+  'GET learners': async (req, res) => {
+    const s = await requireSession(req, res);
+    if (!isSuper(s)) throw new HttpError(403, 'Only a Super Admin who has finished two-step sign-in can see learner accounts.');
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
+    const all = (await allAuthUsers(serviceClient())).filter(u => u.app_metadata?.kind === 'learner').map(accountOf)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const hits = q ? all.filter(a => a.email.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)) : all;
+    send(res, 200, { learners: hits.slice(0, 200), matched: hits.length, total: all.length }, { 'Cache-Control': 'private, no-store' });
+  },
+
+  'POST accounts/block': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const { svc, u } = await targetAccount(s, b.id);
+    const action = String(b.action || '');
+    const days = [1, 7, 30].includes(Number(b.days)) ? Number(b.days) : null;
+    let ban, mark, summary = '';
+    if (action === 'ban') { if (!days) throw new HttpError(400, 'Choose 1, 7 or 30 days.'); ban = days * 24 + 'h'; mark = 'banned'; summary = 'for ' + days + (days === 1 ? ' day' : ' days'); }
+    else if (action === 'disable') { ban = BAN_FOREVER; mark = 'disabled'; }
+    else if (action === 'unban') { ban = 'none'; mark = null; }
+    else throw new HttpError(400, 'Unknown action.');
+    // the whole app_metadata is sent back, so the learner mark and the rest are kept whatever Supabase does with it
+    const { data, error } = await svc.auth.admin.updateUserById(u.id, { ban_duration: ban, app_metadata: { ...(u.app_metadata || {}), blocked: mark } });
+    if (error) throw dbError(error);
+    const ended = mark ? await endSessions(svc, u.id) : 0;
+    await logAccount(s, 'account_' + (action === 'unban' ? 'unban' : action), u, summary);
+    send(res, 200, { account: accountOf(data.user), sessions_ended: ended !== null });
+  },
+
+  'POST accounts/password': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req, 4 * 1024);
+    const { svc, u } = await targetAccount(s, b.id);
+    const pw = typeof b.password === 'string' ? b.password : '';
+    if (pw.length < 8 || pw.length > 128) throw new HttpError(400, 'The password needs at least 8 characters.');
+    if (new Set(pw).size < 5) throw new HttpError(400, 'The password needs at least 5 different characters.');
+    const { error } = await svc.auth.admin.updateUserById(u.id, { password: pw });
+    if (error) throw dbError(error);
+    const ended = await endSessions(svc, u.id);
+    await logAccount(s, 'account_password', u);
+    send(res, 200, { ok: true, sessions_ended: ended !== null });
   },
 
   'POST users/invite': async (req, res) => {
@@ -376,7 +469,7 @@ const routes = {
     const { data, error } = await s.db.from('profiles').update(patch).eq('id', String(b.id || '')).select().single();
     if (error) throw dbError(error);
     // deactivating someone also ends their sessions on every device
-    if (patch.active === false) { try { await serviceClient().auth.admin.signOut(String(b.id), 'global'); } catch { /* best effort */ } }
+    if (patch.active === false) await endSessions(serviceClient(), data.id);
     send(res, 200, { user: data });
   },
 
@@ -494,7 +587,7 @@ const routes = {
     const session = await companionSession(s.profile);
     // the learner's cookies (api/account.js): httpOnly, on /api only, as after a learner's own sign-in
     addCookies(res, [cookie(req, 'ol_at', session.access_token, 24 * 3600), cookie(req, 'ol_rt', session.refresh_token, 60 * 24 * 3600)]);
-    await serviceClient().from('audit_log').insert({ actor_id: s.profile.id, actor_email: s.profile.email, action: 'learner_open', entity: 'auth', summary: 'opened their learner account' }).then(() => {}, () => {});
+    await serviceClient().from('audit_log').insert({ actor_id: s.profile.id, actor_email: s.profile.email, action: 'learner_open', entity: 'auth' }).then(() => {}, () => {});
     send(res, 200, { ok: true });
   },
   'GET staff/extras': async (req, res) => {
