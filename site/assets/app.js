@@ -309,10 +309,11 @@ function renderHome() {
 
   // straight into the problems: the same ready-made selections as on the Problems page
   $('#home-quick').innerHTML = '<a class="btn line pressable" href="#problems">Browse problems by topic</a>' +
+    '<div class="qrow"><span class="qlabel">Or start with</span>' +
     PRESETS.BdMO.slice(0, 2).concat(PRESETS.BdPhO.slice(0, 1)).map(([l, pr]) => {
       const o = PRESETS.BdMO.some(x => x[1] === pr) ? 'BdMO' : 'BdPhO';
-      return '<a class="qlink" href="#' + presetHash(o, pr) + '">' + esc(presetName(o, l, pr)) + '</a>';
-    }).join('');
+      return '<a class="chip qchip pressable" href="#' + presetHash(o, pr) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(o, pr) + '</span>' : '') + '</a>';
+    }).join('') + '</div>';
 
   // where to start: one row per reader, each with a real figure from the archive
   const prim = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Primary'));
@@ -611,9 +612,10 @@ function paperRow(p) {
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   return '<li class="prow"><div><div class="t">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></div>' +
-    (badge || bits.length || A.local ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) +
-      (A.local ? (bits.length || badge ? '. ' : '') + '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Where it was published</a>' : '') + '</div>' : '') + '</div>' +
+    (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') + '</div>' +
+    // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
+      (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + '<i class="brk" aria-hidden="true"></i>' +
     '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
 }
 
@@ -756,11 +758,11 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   $(BOX + '').innerHTML = paperChip +
     '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], S.o, 'Olympiad') + (share && L ? L.shareButton() : '') + '</div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Start here</p><div class="chips qpresets" role="group" aria-label="Ready-made selections">' + presets + '</div></div>' +
-    '<div><p class="flabel" style="margin:0 0 8px">Category</p><div class="chips" role="group" aria-label="Category">' +
+    '<div><p class="flabel" style="margin:0 0 8px">Category' + (catKey ? ' ' + infoSign(catKey.split('; ').map(x => x + '.'), 'Which classes each category is for') : '') + '</p><div class="chips" role="group" aria-label="Category">' +
       [['', 'All']].concat(A.cats[S.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
         '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (S.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
-    '</div>' + (catKey ? '<p class="catkey">' + esc(catKey) + '</p>' : '') + '</div>' +
-    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
+    '</div></div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
       '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!S.tops.length) + '">All topics</button>' +
       A.topics[S.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + S.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
     '</div></div>' +
@@ -919,8 +921,6 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.pcard') || e.target.closest('#setrep')) return;
   const rb = e.target.closest('.repbtn');
   if (rb) { toggleReport(rb); return; }
-  const tb = e.target.closest('.topicbtn');
-  if (tb) { toggleReport(tb.closest('.pcard').querySelector('.repbtn'), 'wrong_topic'); return; }
   const rc = e.target.closest('.repcancel');
   if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); rc.closest('.repform').remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); return; }
   const b = e.target.closest('.picmore'); if (!b) return;
@@ -1027,13 +1027,13 @@ function probCard(r) {
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
     pictureOf(r) +
-    '<div class="tags">' + tags + (r.st !== 'u' && ONLINE ? '<button type="button" class="topicbtn pressable">Suggest a different topic<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</div>' +
+    '<div class="tags">' + tags + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    '</div>' + (L ? L.cardActions(r) : '') +
+    (L ? L.cardActions(r) : '') +
     // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
     ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn" data-row="' + r.i + '"' +
-      ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
+      ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</div></li>';
 }
 
 /* ============================================================ TOPIC FREQUENCY */

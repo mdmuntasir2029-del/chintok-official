@@ -94,7 +94,9 @@ window.LEARN = (function () {
   const simId = key => { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   function cardActions(r) {
     if (!signedIn()) {
-      return '<div class="lacts locked-row">' + locked('Solved') + locked('Attempted') + locked('Stuck') + locked('Save') + locked('Similar problems') + '</div>';
+      // the same shapes as a learner's controls, dimmed: one joined group for the marks, then Save and Similar
+      return '<div class="lacts locked-row"><div class="markseg is-locked" role="group" aria-label="My progress (sign up to use)">' + locked('Solved') + locked('Attempted') + locked('Stuck') + '</div>' +
+        locked('Save') + locked('Similar problems', 'simlk') + '</div>';
     }
     const m = S.data.marks[r.key], s = m ? m.s : null, picked = S.data.pick.includes(r.key);
     return '<div class="lacts"><div class="markseg" role="group" aria-label="My progress on problem ' + esc(r.num) + '">' +
@@ -167,8 +169,9 @@ window.LEARN = (function () {
   }
   function homePractice() {
     const box = $('#home-practice'); if (!box) return;
+    box.classList.toggle('tight', !signedIn());
     if (!signedIn()) {
-      box.innerHTML = '<div class="wrap practice locked-card"><div><h2 class="h2">Problem of the day, and a streak</h2>' +
+      box.innerHTML = '<div class="wrap practice locked-card"><div><h2 class="h3">Problem of the day, and a streak</h2>' +
         '<p class="small muted">A new BdMO and BdPhO problem every day, a streak for each day you practise, and reminders for the problems you got stuck on.</p></div>' +
         locked('Sign up free to start', 'big') + '</div>';
       return;
