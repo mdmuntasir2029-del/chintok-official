@@ -20,7 +20,7 @@
     });
   }).observe(view, { childList: true, subtree: true });
 
-  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ']];
+  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ'], ['news', 'News']];
   var GROUPS = [['header', 'Header'], ['footer_primary', 'Footer, primary'], ['footer_legal', 'Footer, legal']];
   var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };
 
@@ -68,7 +68,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['posts', 'News', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -88,7 +88,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, posts: function () { viewPosts(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -761,6 +761,177 @@
       bindUpload(dlg, load);
       dlg.showModal(); load();
     });
+  }
+
+  /* ------------------------------------------------------------ news posts and the text editor */
+  // The editor's HTML is cleaned here before it is sent (the server cleans it again and decides):
+  // only these tags, links to web addresses or pages of the site, pictures by https address.
+  var POST_TAGS = { P: 'p', H2: 'h2', H3: 'h3', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', A: 'a', BR: 'br', IMG: 'img', H1: 'h2', H4: 'h3', DIV: 'p' };
+  var POST_DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|NOSCRIPT|TEMPLATE|SVG|MATH|HEAD|TITLE|TEXTAREA|SELECT|BUTTON|FORM)$/;
+  var PLAIN_CH = { '\u2018': "'", '\u2019': "'", '\u201a': "'", '\u201b': "'", '\u2032': "'", '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"', '\u2013': '-', '\u2014': '-', '\u2212': '-', '\u2026': '...', '\u00a0': ' ', '\u2009': ' ', '\u202f': ' ', '\u00b7': '-', '\u2022': '-' };
+  var plainChars = function (s) { return s.replace(/[\u2018\u2019\u201a\u201b\u2032\u201c\u201d\u201e\u2033\u2013\u2014\u2212\u2026\u00a0\u2009\u202f\u00b7\u2022]/g, function (c) { return PLAIN_CH[c]; }); };
+  function cleanPost(html) {
+    var doc = new DOMParser().parseFromString('<body>' + html, 'text/html');
+    var walk = function (node) {
+      var out = '';
+      Array.prototype.forEach.call(node.childNodes, function (n) {
+        if (n.nodeType === 3) { out += esc(plainChars(n.nodeValue)); return; }
+        if (n.nodeType !== 1 || POST_DROP.test(n.nodeName)) return;
+        var t = POST_TAGS[n.nodeName], inner = walk(n);
+        if (!t) { out += inner; return; }
+        if (t === 'br') { out += '<br>'; return; }
+        if (t === 'img') { var src = n.getAttribute('src') || ''; if (/^(https:\/\/|\/(?!\/))/i.test(src)) out += '<img src="' + esc(src) + '" alt="' + esc(plainChars(n.getAttribute('alt') || '')) + '">'; return; }
+        if (t === 'a') { var h = (n.getAttribute('href') || '').trim(); out += /^(https?:\/\/|#|\/(?!\/))/i.test(h) ? '<a href="' + esc(h) + '">' + inner + '</a>' : inner; return; }
+        out += '<' + t + '>' + inner + '</' + t + '>';
+      });
+      return out;
+    };
+    return walk(doc.body).replace(/<(p|h2|h3|li|strong|em)>(\s|<br>)*<\/\1>/g, '').trim();
+  }
+  var slugify = function (s) { return plainChars(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, ''); };
+  var wordsOf = function (html) { var d = document.createElement('div'); d.innerHTML = html; return (d.textContent || '').trim().split(/\s+/).filter(Boolean).length; };
+
+  var TOOLS = [['p', 'Paragraph', 'formatBlock', 'p'], ['h2', 'Heading', 'formatBlock', 'h2'], ['h3', 'Subheading', 'formatBlock', 'h3'], ['|'],
+    ['b', 'Bold', 'bold'], ['i', 'Italic', 'italic'], ['|'], ['ul', 'Bulleted list', 'insertUnorderedList'], ['ol', 'Numbered list', 'insertOrderedList'], ['q', 'Quote', 'formatBlock', 'blockquote'], ['|'],
+    ['a', 'Link', 'link'], ['unlink', 'Remove link', 'unlink'], ['img', 'Picture', 'picture'], ['|'], ['clear', 'Clear formatting', 'removeFormat']];
+  function editorHtml(body) {
+    return '<div class="fld"><span class="lab" id="ed-lab">Body</span><div class="rte"><div class="rtebar" role="toolbar" aria-label="Formatting" aria-controls="ed">' +
+      TOOLS.map(function (t) { return t[0] === '|' ? '<span class="rtesep" aria-hidden="true"></span>' : '<button type="button" class="rtebtn" data-cmd="' + t[2] + '"' + (t[3] ? ' data-arg="' + t[3] + '"' : '') + ' data-k="' + t[0] + '" title="' + t[1] + '" aria-label="' + t[1] + '">' + RTE_ICON[t[0]] + '</button>'; }).join('') +
+      '</div><div class="rtebody" id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ed-lab" spellcheck="true">' + (body || '<p><br></p>') + '</div></div>' +
+      '<span class="hint">Headings, bold, italic, lists, quotes, links and pictures from Media. Pasted text keeps only this formatting. Plain letters only: curly quotes and long dashes become plain ones.</span><span class="count" id="ed-count"></span></div>';
+  }
+  var RTE_ICON = { p: '&para;', h2: 'H2', h3: 'H3', b: '<b>B</b>', i: '<i>I</i>', ul: '&bull;&mdash;', ol: '1.', q: '&ldquo;', a: 'Link', unlink: 'Unlink', img: 'Picture', clear: 'Clear' };
+  function bindEditor(root) {
+    var ed = $('#ed', root), count = $('#ed-count', root);
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* older browsers */ }
+    var saved = null;
+    var keep = function () { var s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
+    var back = function () { ed.focus(); if (saved) { var s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
+    var upd = function () {
+      var n = wordsOf(ed.innerHTML); count.textContent = n + (n === 1 ? ' word' : ' words');
+      $$('.rtebtn', root).forEach(function (b) {
+        var on = false, c = b.dataset.cmd;
+        try {
+          if (c === 'bold' || c === 'italic' || c === 'insertUnorderedList' || c === 'insertOrderedList') on = document.queryCommandState(c);
+          else if (c === 'formatBlock') on = String(document.queryCommandValue('formatBlock')).toLowerCase() === b.dataset.arg;
+        } catch (e) { /* not supported */ }
+        if (c !== 'link' && c !== 'unlink' && c !== 'picture' && c !== 'removeFormat') b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
+    // one listener for the whole page; it follows whichever editor is open
+    if (!bindEditor.on) { bindEditor.on = true; document.addEventListener('selectionchange', function () { if (bindEditor.sel) bindEditor.sel(); }); }
+    bindEditor.sel = function () { if (document.activeElement === ed) { keep(); upd(); } };
+    ed.addEventListener('input', function () { setDirty(true); upd(); });
+    ed.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var cd = e.clipboardData, h = cd.getData('text/html');
+      var html = h ? cleanPost(h) : esc(plainChars(cd.getData('text/plain'))).split(/\r?\n\r?\n/).map(function (p) { return '<p>' + p.replace(/\r?\n/g, '<br>') + '</p>'; }).join('');
+      document.execCommand('insertHTML', false, html);
+    });
+    ed.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      var k = e.key.toLowerCase();
+      if (k === 'k') { e.preventDefault(); $('[data-cmd="link"]', root).click(); }
+    });
+    $('.rtebar', root).addEventListener('mousedown', function (e) { if (e.target.closest('.rtebtn')) e.preventDefault(); });   // keep the selection in the text
+    $('.rtebar', root).addEventListener('click', function (e) {
+      var b = e.target.closest('.rtebtn'); if (!b) return;
+      var c = b.dataset.cmd;
+      back();
+      if (c === 'link') {
+        var u = prompt('Link to: a web address (https://...) or a page of this site (#papers, #news)', 'https://');
+        if (!u || u === 'https://') return;
+        if (!/^(https?:\/\/[^\s]+|#[a-z0-9-]+|\/[^\s/][^\s]*)$/i.test(u.trim())) return toast('That is not a web address or a page of this site.', true);
+        back();
+        if (getSelection().isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u.trim()) + '">' + esc(u.trim()) + '</a>');
+        else document.execCommand('createLink', false, u.trim());
+      } else if (c === 'picture') {
+        var at = saved;
+        pickMedia().then(function (m) {
+          if (!m) return;
+          saved = at; back();
+          if (!m.alt) toast('This picture has no description yet: add one under Media, for people who cannot see it.', true);
+          document.execCommand('insertHTML', false, '<img src="' + esc(m.url) + '" alt="' + esc(m.alt || '') + '">');
+          setDirty(true); upd();
+        });
+        return;
+      } else if (c === 'formatBlock') {
+        var cur = String(document.queryCommandValue('formatBlock')).toLowerCase();
+        document.execCommand('formatBlock', false, cur === b.dataset.arg && b.dataset.arg !== 'p' ? 'p' : b.dataset.arg);
+      } else document.execCommand(c, false, null);
+      setDirty(true); upd();
+    });
+    upd();
+    return function () { return cleanPost(ed.innerHTML); };
+  }
+
+  function viewPosts(openId) {
+    view.innerHTML = '<h1>News</h1><p class="muted">Loading...</p>';
+    api('GET', 'entries?kind=post').then(function (r) {
+      var posts = r.entries.slice().sort(function (a, b) { return (b.published_at || b.updated_at) < (a.published_at || a.updated_at) ? -1 : 1; });
+      if (openId === 'new') return postEditor(null);
+      var open = openId && posts.filter(function (p) { return p.id === openId; })[0];
+      if (open) return postEditor(open);
+      view.innerHTML = '<h1>News</h1><p class="lede">Posts for the site\'s News page (<code>#news</code>), newest first. ' + (canPublish() ? 'A post goes live when you publish it.' : 'Write a draft and send it for review; an Editor publishes it.') + '</p>' +
+        '<div class="actions" style="margin-bottom:12px"><button class="btn" type="button" id="newpost">Write a post</button><a class="btn ghost" href="/?preview=1#news" target="_blank" rel="noopener">Preview News with drafts</a></div>' +
+        '<div class="panel">' + (posts.length ? '<ul class="list">' + posts.map(function (p) {
+          var d = p.draft || {};
+          return '<li><span class="grow"><b>' + esc(d.title || '(no title)') + '</b> <span class="meta">#news-' + esc(p.key) + ', ' + esc(when(p.published_at || p.updated_at)) + '</span><br>' + badge(p) + '</span>' +
+            '<button class="btn ghost sm" type="button" data-open="' + p.id + '">Edit</button></li>';
+        }).join('') + '</ul>' : '<p class="muted">No posts yet. Write the first one: an announcement, results, or a note on new papers in the archive.</p>') + '</div>';
+      $('#newpost').addEventListener('click', function () { postEditor(null); });
+      $$('[data-open]', view).forEach(function (b) { b.addEventListener('click', function () { postEditor(posts.filter(function (p) { return p.id === b.dataset.open; })[0]); }); });
+    }).catch(fail);
+  }
+
+  function postEditor(p) {
+    var d = p ? p.draft : { title: '', summary: '', body: '', cover: '', cover_alt: '' };
+    var mineOrEditor = !p || canPublish() || p.author_id === ME.profile.id;
+    view.innerHTML = '<p><a href="#posts" id="backposts">&larr; All posts</a></p><h1>' + (p ? 'Edit post' : 'New post') + '</h1>' +
+      '<form class="form panel postform" id="pf">' + (p ? workflowBar(p) : '') +
+      field('ptitle', 'Title', d.title, { max: 120 }) +
+      '<div class="fld"><label for="pslug">Address</label><div class="slugrow"><span class="muted">chintok.vercel.app/#news-</span><input id="pslug" type="text" value="' + esc(p ? p.key : '') + '" maxlength="80" autocomplete="off" spellcheck="false"></div>' +
+        '<span class="hint">Lower-case words joined by hyphens. Filled in from the title until you change it.' + (p && p.published ? ' Changing it breaks links already shared.' : '') + '</span></div>' +
+      field('psum', 'Summary (optional)', d.summary, { max: 300, textarea: true, rows: 2, hint: 'One or two sentences for the News list and link previews.' }) +
+      editorHtml(d.body) +
+      '<div class="fld"><span class="lab">Cover picture (optional)</span><div class="coverrow" id="coverrow"></div></div>' +
+      '<div class="actions"><button class="btn" type="submit">Save draft</button>' +
+        (p ? '<a class="btn ghost" href="/?preview=1#news-' + esc(p.key) + '" target="_blank" rel="noopener">Preview</a>' : '') +
+        (p && mineOrEditor ? '<button class="btn ghost danger" type="button" id="pdel">Delete</button>' : '') +
+        '<span class="spacer"></span><button class="btn ghost" type="button" id="pclose">Close</button></div></form>';
+    var f = $('#pf'); liveCounts(f); setDirty(false); trackDirty(f);
+    var getBody = bindEditor(f);
+    var cover = { url: d.cover || '', alt: d.cover_alt || '' };
+    var drawCover = function () {
+      $('#coverrow').innerHTML = cover.url ? '<img src="' + esc(cover.url) + '" alt=""><span class="grow small">' + esc(cover.alt || 'No description') + '</span><button class="btn ghost sm" type="button" id="cpick">Change</button><button class="btn ghost sm" type="button" id="cdrop">Remove</button>'
+        : '<button class="btn ghost sm" type="button" id="cpick">Choose from Media</button><span class="muted small">Shown at the top of the post and in the News list.</span>';
+      $('#cpick').addEventListener('click', function () { pickMedia().then(function (m) { if (!m) return; cover = { url: m.url, alt: m.alt || '' }; setDirty(true); drawCover(); }); });
+      var dr = $('#cdrop'); if (dr) dr.addEventListener('click', function () { cover = { url: '', alt: '' }; setDirty(true); drawCover(); });
+    };
+    drawCover();
+    var slugTouched = !!p;
+    $('#pslug').addEventListener('input', function () { slugTouched = true; });
+    $('#ptitle').addEventListener('input', function () { if (!slugTouched) $('#pslug').value = slugify(val('ptitle')); });
+    var leave = function () { if (dirty && !confirm('Close without saving?')) return false; setDirty(false); return true; };
+    $('#pclose').addEventListener('click', function () { if (leave()) viewPosts(); });
+    $('#backposts').addEventListener('click', function (e) { e.preventDefault(); if (leave()) viewPosts(); });
+    var del = $('#pdel');
+    if (del) del.addEventListener('click', function () {
+      if (!confirm(p.published ? 'Delete this post? It also comes off the live site, and its saved versions are lost.' : 'Delete this draft and its saved versions?')) return;
+      busy(del, true);
+      api('POST', 'entry/action', { id: p.id, action: 'delete' }).then(function () { setDirty(false); toast('Post deleted.'); viewPosts(); }).catch(function (e) { busy(del, false); fail(e); });
+    });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var slug = val('pslug').trim() || slugify(val('ptitle'));
+      var body = { id: p && p.id, kind: 'post', key: slug, sort_index: 0,
+        draft: { title: plainChars(val('ptitle')), summary: plainChars(val('psum')), body: getBody(), cover: cover.url, cover_alt: cover.alt } };
+      var b = $('button[type="submit"]', f); busy(b, true);
+      api('POST', 'entry/save', body).then(function (r) { setDirty(false); toast(canPublish() ? 'Saved as a draft. Publish it to put it on the site.' : 'Saved. Send it for review when it is ready.'); postEditor(r.entry); })
+        .catch(function (er) { busy(b, false); fail(er); });
+    });
+    if (p) { bindWorkflow(f, function () { api('GET', 'entry?id=' + p.id).then(function (r) { postEditor(r.entry); }).catch(fail); }); view.appendChild(revisionsPanel(p.id, function () { api('GET', 'entry?id=' + p.id).then(function (r) { postEditor(r.entry); }).catch(fail); })); }
+    $('#ptitle').focus();
   }
 
   /* ------------------------------------------------------------ visitors' reports: a wrong picture or wrong topic tags */

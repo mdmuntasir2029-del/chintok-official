@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { postDraft, postSlug } from '../../api/_lib/html.js';
 
 const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
 const PORT = +(process.argv[2] || 4791);
@@ -101,6 +102,33 @@ const account = {
   'POST share/delete': async b => { delete shares[b.id]; return [200, { ok: true }]; },
 };
 const submissions = [];
+// news posts (Milestone 2): saved through the real cleaner (api/_lib/html.js), kept in memory
+const posts = [];
+Object.defineProperty(content, 'posts', { enumerable: true, get: () => posts.filter(p => p.published).map(p => ({ ...p.published, slug: p.key, sort: 0, published_at: p.published_at })) });
+const err = (status, message) => Object.assign(new Error(message), { status });
+const wrapEntries = api['GET entries'], wrapEntry = api['GET entry'], wrapSave = api['POST entry/save'], wrapAction = api['POST entry/action'];
+Object.assign(api, {
+  'GET entries': q => q.get('kind') === 'post' ? { entries: posts } : wrapEntries(q),
+  'GET entry': q => { const p = posts.find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
+  'POST entry/save': (q, b) => {
+    if (b.kind !== 'post') return wrapSave(q, b);
+    let draft, key;
+    try { draft = postDraft(b.draft); key = postSlug(b.key); } catch (e) { throw err(e.status || 400, e.message); }
+    if (posts.some(p => p.key === key && p.id !== b.id)) throw err(409, `Address: another post already uses "${key}". Choose a different one.`);
+    let p = posts.find(x => x.id === b.id);
+    if (!p) { p = { id: 'p' + (posts.length + 1), kind: 'post', published: null, visible: true, sort_index: 0, author_id: 'u1', created_at: new Date().toISOString() }; posts.unshift(p); }
+    Object.assign(p, { key, draft, status: 'draft', updated_at: new Date().toISOString() });
+    return { entry: p };
+  },
+  'POST entry/action': (q, b) => {
+    const p = posts.find(x => x.id === b.id); if (!p) return wrapAction(q, b);
+    if (b.action === 'publish') Object.assign(p, { published: p.draft, status: 'published', published_at: p.published_at || new Date().toISOString() });
+    else if (b.action === 'unpublish') Object.assign(p, { published: null, status: 'draft' });
+    else if (b.action === 'submit') p.status = 'in_review';
+    else if (b.action === 'delete') { posts.splice(posts.indexOf(p), 1); return { deleted: true }; }
+    return { entry: p };
+  },
+});
 // the media library (Milestone 2): files kept in memory, served from /mock-media/<id>
 const media = [], mediaFiles = {};
 Object.assign(api, {
@@ -144,7 +172,8 @@ createServer(async (req, res) => {
   if (u.pathname.startsWith('/api/admin/')) {
     if (req.headers.referer && /settings=draft/.test(req.headers.referer) && u.pathname === "/api/admin/entries" && u.searchParams.get("kind") === "setting") site.status = "draft";
     const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
-    return fn ? json(200, fn(u.searchParams, req.method === 'POST' ? await readJson(req) : {})) : json(200, { ok: true });
+    if (!fn) return json(200, { ok: true });
+    try { return json(200, fn(u.searchParams, req.method === 'POST' ? await readJson(req) : {})); } catch (e) { return json(e.status || 500, { error: e.message }); }
   }
   let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html';
   const file = normalize(join(SITE, p));

@@ -19,7 +19,7 @@ SHOTS = os.path.normpath(os.path.join(HERE, '..', 'shots'))
 CHROME = next((c for c in [r'C:\Program Files\Google\Chrome\Application\chrome.exe',
                            r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'] if os.path.exists(c)), None)
 ALLOWED_NON_ASCII = {'\u00b7'}
-VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'settings',
+VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'news', 'settings',
          'papers-bdpho', 'problems-bdmo-secondary-geometry', 'problems-bdpho-catc-2024', 'topics-bdpho',
          'problems-p100', 'problems-p257', 'problems-p1121', 'problems-bdmo-regdiv', 'papers-bdmo-2015',
          'problems-bdmo-secondary-combinatorics-numbertheory-only', 'problems-bdmo-geometry-algebra-numbertheory', 'problems-bdpho-catc-mechanics-electricitymagnetism']

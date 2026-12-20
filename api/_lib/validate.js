@@ -4,7 +4,7 @@
 import { HttpError } from './http.js';
 
 /** Public routes a menu link may point at (the site's #views). */
-export const ROUTES = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq'];
+export const ROUTES = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'news'];
 export const MENU_GROUPS = ['header', 'footer_primary', 'footer_legal'];
 
 const PLAIN = { '‘': "'", '’': "'", '‚': "'", '‛': "'", '′': "'", '“': '"', '”': '"', '„': '"', '″': '"',

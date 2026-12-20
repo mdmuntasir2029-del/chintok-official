@@ -8,6 +8,7 @@ import { send, readBody, checkCsrf, clientIp, siteOrigin, cookie, addCookies, Ht
 import { anonClient, userClient, serviceClient, dbError } from './_lib/supa.js';
 import { requireSession, setSessionCookies, clearSessionCookies, isSuper, canPublish, requireRole, jwtPayload } from './_lib/session.js';
 import * as V from './_lib/validate.js';
+import { postDraft, postSlug } from './_lib/html.js';
 
 const MINUTE = 60 * 1000;
 // a media file's public address (the bucket is public; its listing is not)
@@ -310,6 +311,12 @@ const routes = {
         if (!chk.ok) throw new HttpError(422, `The link does not work: ${chk.note}. Fix the address, or save with "Save anyway".`, { linkCheck: chk });
       }
       key = typeof key === 'string' && /^[a-z0-9-]{1,60}$/.test(key) ? key : 'm-' + Math.random().toString(36).slice(2, 10);
+    } else if (kind === 'post') {
+      draft = postDraft(b.draft);
+      key = postSlug(key);
+      // the address must be free; on an existing post it may stay its own
+      const { data: same } = await s.db.from('entries').select('id').eq('kind', 'post').eq('key', key).maybeSingle();
+      if (same && same.id !== b.id) throw new HttpError(409, `Address: another post already uses "${key}". Choose a different one.`);
     } else {
       throw new HttpError(400, 'This kind of content arrives in a later milestone.');
     }
