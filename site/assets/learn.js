@@ -723,6 +723,11 @@ window.LEARN = (function () {
     const cached = store.get(CACHE);
     if (cached && cached.user) { S.user = cached.user; S.data = normal(cached.data); }
     header(); homePractice(); tray();
+    // a tab left open past midnight moves to the new day's problem of the day (home and My progress), checked each
+    // minute and when the tab comes back into view; other pages are left alone, so nothing in progress is redrawn
+    let day = today();
+    const newDay = () => { if (today() === day) return; day = today(); homePractice(); if (/^#me(?:-|$)/.test(location.hash)) route(); };
+    setInterval(newDay, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
     // ask the server only when this browser has signed in before (saves a call on every visit)
     if (store.get(HINT) && /^https?:$/.test(location.protocol)) {
       api('GET', 'me').then(r => {
