@@ -101,6 +101,15 @@ const account = {
   'POST share/delete': async b => { delete shares[b.id]; return [200, { ok: true }]; },
 };
 const submissions = [];
+// the media library (Milestone 2): files kept in memory, served from /mock-media/<id>
+const media = [], mediaFiles = {};
+Object.assign(api, {
+  'GET media': () => ({ media: media.filter(m => m.uploaded) }),
+  'POST media/upload': (q, b) => { const id = 'md' + (media.length + 1); media.unshift({ id, name: b.name, mime: b.mime, size: b.size, width: b.width || null, height: b.height || null, alt: b.alt || '', created_at: new Date().toISOString(), url: '/mock-media/' + id, mine: true, uploaded: false }); return { id, upload: { url: '/mock-media/' + id } }; },
+  'POST media/done': (q, b) => { const m = media.find(x => x.id === b.id); m.uploaded = true; return { ok: true, url: m.url }; },
+  'POST media/update': (q, b) => { const m = media.find(x => x.id === b.id); m.alt = b.alt; return { media: m }; },
+  'POST media/delete': (q, b) => { media.splice(media.findIndex(x => x.id === b.id), 1); return { deleted: true }; },
+});
 
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -125,11 +134,17 @@ createServer(async (req, res) => {
     const id = submissions.push({ ...b, created_at: new Date().toISOString() });
     return json(200, { id, upload: { url: '/mock-upload/' + id, path: id + '/' + b.file_name } });
   }
+  if (u.pathname.startsWith('/mock-media/')) {
+    const id = u.pathname.split('/').pop();
+    if (req.method === 'PUT') { const parts = []; req.on('data', c => parts.push(c)); req.on('end', () => { mediaFiles[id] = { type: req.headers['content-type'], body: Buffer.concat(parts) }; json(200, { Key: id }); }); return; }
+    const f = mediaFiles[id]; if (!f) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': f.type }); return res.end(f.body);
+  }
   if (u.pathname.startsWith('/mock-upload/')) { req.resume(); req.on('end', () => json(200, { Key: 'ok' })); return; }
   if (u.pathname.startsWith('/api/admin/')) {
     if (req.headers.referer && /settings=draft/.test(req.headers.referer) && u.pathname === "/api/admin/entries" && u.searchParams.get("kind") === "setting") site.status = "draft";
     const fn = api[req.method + ' ' + u.pathname.slice('/api/admin/'.length)];
-    return fn ? json(200, fn(u.searchParams)) : json(200, { ok: true });
+    return fn ? json(200, fn(u.searchParams, req.method === 'POST' ? await readJson(req) : {})) : json(200, { ok: true });
   }
   let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html';
   const file = normalize(join(SITE, p));

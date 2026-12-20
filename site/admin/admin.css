@@ -118,3 +118,17 @@ h2.sect { font-size: 20px; margin: 28px 0 12px; }
 .btn.danger:hover { background: var(--red-soft); }
 .panel.learners { margin-top: 20px; }
 .panel.learners #lsearch { margin: 4px 0 8px; max-width: 520px; }
+
+/* media library (Milestone 2) */
+.mgrid { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.mcard { border: 1px solid var(--hair); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; background: var(--card); }
+.mthumb { display: block; aspect-ratio: 4 / 3; background: repeating-conic-gradient(var(--hair) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.mthumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.mbody { padding: 10px 12px 12px; display: grid; gap: 8px; }
+.mname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mbody .fld { margin: 0; }
+.mupload input[type="file"] { max-width: 100%; }
+dialog.mpick { width: min(960px, calc(100vw - 24px)); max-height: calc(100vh - 48px); border: 0; border-radius: var(--radius); padding: 20px; background: var(--bg, #fff); color: inherit; box-shadow: var(--shadow); }
+dialog.mpick::backdrop { background: rgba(10, 16, 40, .45); }
+.mpickhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.mpickhead h2 { margin: 0; font-size: 19px; }

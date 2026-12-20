@@ -3,13 +3,15 @@
 // function limit. Every route checks its role here AND runs with the user's own token, so Postgres
 // row-level security and the guard triggers (supabase/migrations) have the final say.
 import { readFileSync } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { send, readBody, checkCsrf, clientIp, siteOrigin, cookie, addCookies, HttpError } from './_lib/http.js';
 import { anonClient, userClient, serviceClient, dbError } from './_lib/supa.js';
 import { requireSession, setSessionCookies, clearSessionCookies, isSuper, canPublish, requireRole, jwtPayload } from './_lib/session.js';
 import * as V from './_lib/validate.js';
 
 const MINUTE = 60 * 1000;
+// a media file's public address (the bucket is public; its listing is not)
+const mediaUrl = path => String(process.env.SUPABASE_URL || '').replace(/\/+$/, '') + '/storage/v1/object/public/media/' + path.split('/').map(encodeURIComponent).join('/');
 const staffHint = (req, on) => {
   // a marker the public site reads to know it should ask for staff notes; it holds no secret
   const parts = [`om_staff=${on ? '1' : ''}`, 'Path=/', 'SameSite=Lax', `Max-Age=${on ? 7 * 24 * 3600 : 0}`];
@@ -578,6 +580,60 @@ const routes = {
     const { data, error } = await s.db.from('paper_submissions').update(patch).eq('id', V.int(b.id, 'id', { min: 1 })).select('id, status, staff_note').single();
     if (error) throw dbError(error);
     send(res, 200, { submission: data });
+  },
+
+  /* ---------------------------------------------------------------- media library (Milestone 2, migration 0008) */
+  // pictures for posts and page sections, in the public bucket "media"; the browser uploads each file itself,
+  // through a one-time link, so the function never carries it
+  'GET media': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data, error } = await s.db.from('media').select('id, path, name, mime, size, width, height, alt, uploaded_by, created_at')
+      .eq('uploaded', true).order('created_at', { ascending: false }).limit(500);
+    if (error) throw dbError(error);
+    send(res, 200, { media: data.map(m => ({ ...m, url: mediaUrl(m.path), mine: m.uploaded_by === s.profile.id })) }, { 'Cache-Control': 'private, no-store' });
+  },
+  'POST media/upload': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req, 4 * 1024);
+    const f = V.mediaFile(b);
+    const id = randomUUID();
+    const { data: row, error } = await s.db.from('media').insert({ id, path: id + '/' + f.safe, name: f.name, mime: f.mime, size: f.size,
+      width: f.width, height: f.height, alt: f.alt, uploaded_by: s.profile.id }).select('id, path').single();
+    if (error) throw dbError(error);
+    const { data: up, error: e2 } = await serviceClient().storage.from('media').createSignedUploadUrl(row.path);
+    if (e2 || !up) { console.error(e2); throw new HttpError(502, 'The upload could not be prepared. Is migration 0008 run (the "media" bucket)?'); }
+    send(res, 200, { id: row.id, upload: { url: up.signedUrl } });
+  },
+  'POST media/done': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const { data: row, error } = await s.db.from('media').select('id, path, uploaded_by').eq('id', String(b.id || '')).single();
+    if (error) throw dbError(error);
+    const svc = serviceClient(), [dir, name] = row.path.split('/');
+    const { data: files } = await svc.storage.from('media').list(dir, { search: name });
+    if (!files || !files.some(x => x.name === name)) throw new HttpError(409, 'The file has not arrived. Please upload it again.');
+    const { error: e2 } = await svc.from('media').update({ uploaded: true }).eq('id', row.id);
+    if (e2) throw dbError(e2);
+    send(res, 200, { ok: true, url: mediaUrl(row.path) });
+  },
+  'POST media/update': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req, 4 * 1024);
+    const { data, error } = await s.db.from('media').update({ alt: V.plainText(b.alt, 'Description', { max: 300 }) }).eq('id', String(b.id || '')).select('id, alt').single();
+    if (error) throw dbError(error);
+    send(res, 200, { media: data });
+  },
+  'POST media/delete': async (req, res) => {
+    const s = await requireSession(req, res);
+    const b = await readBody(req);
+    const { data: row, error } = await s.db.from('media').select('id, path').eq('id', String(b.id || '')).single();
+    if (error) throw dbError(error);
+    // the row first: row-level security decides who may delete; the file follows
+    const { data: gone, error: e2 } = await s.db.from('media').delete().eq('id', row.id).select('id');
+    if (e2) throw dbError(e2);
+    if (!gone || !gone.length) throw new HttpError(403, 'Authors can delete only the pictures they uploaded.');
+    await serviceClient().storage.from('media').remove([row.path]).catch(e => console.error(e));
+    send(res, 200, { deleted: true });
   },
 
   /* ---------------------------------------------------------------- notes for staff viewing the public site */

@@ -68,7 +68,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -88,7 +88,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -661,6 +661,106 @@
       api('POST', 'submissions/status', { id: Number(b.dataset.id), status: b.dataset.to, staff_note: noteText }).then(function () { b.closest('tr').remove(); toast('Marked ' + SSTATUS[b.dataset.to].toLowerCase() + '.'); $('#snone').hidden = !!$('#srows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
     });
     load();
+  }
+
+  /* ------------------------------------------------------------ media library (Milestone 2) */
+  // pictures for posts and page sections; each file goes from this browser straight into the public "media"
+  // bucket through a one-time link (POST media/upload), then the server checks it arrived (POST media/done)
+  var kb = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+  function imageSize(file) {
+    return new Promise(function (ok) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { ok({ width: im.naturalWidth, height: im.naturalHeight }); URL.revokeObjectURL(u); };
+      im.onerror = function () { ok({}); URL.revokeObjectURL(u); };
+      im.src = u;
+    });
+  }
+  function uploadMedia(file, alt) {
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return Promise.reject(new Error(file.name + ': upload a PNG, JPEG, WebP or GIF picture.'));
+    if (file.size > 5 * 1048576) return Promise.reject(new Error(file.name + ': a picture can be up to 5 MB (this one is ' + kb(file.size) + ').'));
+    return imageSize(file).then(function (dim) {
+      return api('POST', 'media/upload', { name: file.name, mime: file.type, size: file.size, width: dim.width, height: dim.height, alt: alt || '' });
+    }).then(function (r) {
+      return fetch(r.upload.url, { method: 'PUT', headers: { 'Content-Type': file.type, 'x-upsert': 'false' }, body: file }).then(function (up) {
+        if (!up.ok) throw new Error(file.name + ': the upload failed (' + up.status + '). Please try again.');
+        return api('POST', 'media/done', { id: r.id });
+      });
+    });
+  }
+  function mediaCard(m, pick) {
+    return '<li class="mcard" data-mid="' + m.id + '"><a class="mthumb" href="' + esc(m.url) + '" target="_blank" rel="noopener"><img src="' + esc(m.url) + '" alt="" loading="lazy"></a>' +
+      '<div class="mbody"><div class="mname" title="' + esc(m.name) + '">' + esc(m.name) + '</div><div class="muted small">' + (m.width ? m.width + ' x ' + m.height + ', ' : '') + kb(m.size) + ', ' + esc(when(m.created_at)) + '</div>' +
+      (pick ? '<button class="btn sm" type="button" data-pick="' + m.id + '">Use this picture</button>' :
+        '<div class="fld"><label for="alt-' + m.id + '">Description (for people who cannot see it)</label><input id="alt-' + m.id + '" data-alt="' + m.id + '" maxlength="300" value="' + esc(m.alt) + '"></div>' +
+        '<div class="actions"><button class="btn ghost sm" type="button" data-copy="' + esc(m.url) + '">Copy link</button>' +
+        (canPublish() || m.mine ? '<button class="btn ghost sm danger" type="button" data-del="' + m.id + '">Delete</button>' : '') + '</div>') + '</div></li>';
+  }
+  var MEDIA_FORM = '<form class="actions mupload" id="mform"><input type="file" id="mfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple>' +
+    '<button class="btn sm" type="submit">Upload</button><span class="muted small" id="mmsg" role="status"></span></form>';
+  function bindUpload(root, after) {
+    $('#mform', root).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var files = Array.prototype.slice.call($('#mfile', root).files), msg = $('#mmsg', root), btn = e.target.querySelector('button');
+      if (!files.length) return toast('Choose one or more pictures first.', true);
+      busy(btn, true); var done = 0, errs = [];
+      files.reduce(function (p, f) {
+        return p.then(function () { msg.textContent = 'Uploading ' + (done + 1) + ' of ' + files.length + '...'; return uploadMedia(f).then(function () { done++; }, function (er) { errs.push(er.message); }); });
+      }, Promise.resolve()).then(function () {
+        busy(btn, false); msg.textContent = ''; $('#mfile', root).value = '';
+        if (done) toast(done + (done === 1 ? ' picture' : ' pictures') + ' uploaded.');
+        if (errs.length) toast(errs.join(' '), true);
+        after();
+      });
+    });
+  }
+  function viewMedia() {
+    view.innerHTML = '<h1>Media</h1><p class="lede">Pictures for posts and page sections: PNG, JPEG, WebP or GIF, up to 5 MB each. A picture here is public to anyone who has its link, so upload only what may be shown on the site. Give each one a description for people using screen readers.</p>' +
+      '<div class="panel">' + MEDIA_FORM + '</div><div class="panel"><p class="muted small" id="mcount">Loading...</p><ul class="mgrid" id="mgrid"></ul></div>';
+    var load = function () {
+      api('GET', 'media').then(function (r) {
+        $('#mcount').textContent = r.media.length ? r.media.length + (r.media.length === 1 ? ' picture.' : ' pictures, newest first.') : 'No pictures yet.';
+        $('#mgrid').innerHTML = r.media.map(function (m) { return mediaCard(m, false); }).join('');
+      }).catch(function (e) { $('#mcount').textContent = e.message; });
+    };
+    bindUpload(view, load);
+    $('#mgrid').addEventListener('change', function (e) {
+      var a = e.target.closest('[data-alt]'); if (!a) return;
+      api('POST', 'media/update', { id: a.dataset.alt, alt: a.value }).then(function () { toast('Description saved.'); }).catch(fail);
+    });
+    $('#mgrid').addEventListener('click', function (e) {
+      var c = e.target.closest('[data-copy]');
+      if (c) { (navigator.clipboard ? navigator.clipboard.writeText(c.dataset.copy) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { prompt('Copy this link:', c.dataset.copy); }); return; }
+      var d = e.target.closest('[data-del]'); if (!d) return;
+      if (!confirm('Delete this picture? Posts and sections that show it will show nothing in its place.')) return;
+      busy(d, true);
+      api('POST', 'media/delete', { id: d.dataset.del }).then(function () { d.closest('li').remove(); toast('Picture deleted.'); }).catch(function (er) { busy(d, false); fail(er); });
+    });
+    load();
+  }
+  // a dialog to choose (or upload) a picture: resolves with the media row, or null when closed
+  function pickMedia() {
+    return new Promise(function (resolve) {
+      var dlg = document.createElement('dialog'); dlg.className = 'mpick';
+      dlg.innerHTML = '<div class="mpickhead"><h2>Choose a picture</h2><button class="btn ghost sm" type="button" data-close>Close</button></div>' + MEDIA_FORM +
+        '<p class="muted small" id="mcount">Loading...</p><ul class="mgrid" id="mgrid"></ul>';
+      document.body.appendChild(dlg);
+      var list = [];
+      var load = function () {
+        api('GET', 'media').then(function (r) {
+          list = r.media;
+          $('#mcount', dlg).textContent = list.length ? 'Pick one, or upload a new one above.' : 'No pictures yet: upload one above.';
+          $('#mgrid', dlg).innerHTML = list.map(function (m) { return mediaCard(m, true); }).join('');
+        }).catch(function (e) { $('#mcount', dlg).textContent = e.message; });
+      };
+      var close = function (m) { dlg.close(); dlg.remove(); resolve(m || null); };
+      dlg.addEventListener('click', function (e) {
+        if (e.target.closest('[data-close]') || e.target === dlg) return close(null);
+        var p = e.target.closest('[data-pick]'); if (p) close(list.filter(function (m) { return m.id === p.dataset.pick; })[0]);
+      });
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
+      bindUpload(dlg, load);
+      dlg.showModal(); load();
+    });
   }
 
   /* ------------------------------------------------------------ visitors' reports: a wrong picture or wrong topic tags */
