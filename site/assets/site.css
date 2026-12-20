@@ -764,7 +764,24 @@ p, li { text-wrap: pretty; }
 .tour-skip { margin-left: auto; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .tourspot { transition: none; } }
 @media print { .tourblock, .tourspot, .tourpop { display: none !important; } }
-.me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 28px; }
+.me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 8px; }
+/* My progress: each section stands apart, with a smaller heading than the page's own (2026-12-20) */
+.mehead-acts { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.mesec { margin-top: clamp(36px, 5vw, 52px); }
+.mesec > .h2, .meacct > summary { font-size: clamp(22px, 2.4vw, 27px); margin: 0 0 8px; }
+.mesec > .h2 + .small, .mesec > .h2 + p { margin-top: 0; }
+.mesec .frow { margin-top: 12px; }
+.melegend { margin: 14px 0 12px; }
+.topicbars { gap: 14px; }
+.topicbars .track { height: 10px; }
+.mestats { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mestats a { display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
+.mestats a:hover .small, .mestats a:focus-visible .small { text-decoration: underline; }
+.mestats .big { font-size: 32px; }
+.mestats li:nth-child(2) .big { color: var(--ink); } .mestats li:nth-child(3) .big { color: var(--navy); }
+.meacct > summary { cursor: pointer; list-style-position: inside; width: fit-content; font-weight: 700; }
+#v-me > .wrap:last-child { padding-bottom: clamp(32px, 5vw, 56px); }
+.meacct[open] > summary { margin-bottom: 14px; }
 .mebox .h3 { margin: 0 0 8px; }
 .days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 10px 0 6px; }
 .days span { height: 16px; border-radius: 2px; background: var(--qnone); }
