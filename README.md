@@ -482,7 +482,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 ### Once the admin panel is set up (2026-12-15)
 
 **Connect it** (the one-time setup in section 16; steps 1 to 5 done 2026-12-19, `REPORT_SALT` not confirmed):
-1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, (since 2026-12-19, for the Stats screen) `0005_stats.sql`, (since 2026-12-20) `0006_staff_learners.sql` and `0007_account_controls.sql`, and (Milestone 2, not run yet) `0008_media.sql`.
+1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, (since 2026-12-19, for the Stats screen) `0005_stats.sql`, (since 2026-12-20) `0006_staff_learners.sql` and `0007_account_controls.sql`, and (Milestone 2, run 2026-12-20) `0008_media.sql`.
 2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
 3. Add the owner as a user and make them Super Admin.
 4. Set the three `SUPABASE_*` variables in Vercel (Production and Preview), **and `REPORT_SALT`** (any long random text). Without it, `api/report.js` salts the hashed sender addresses with the Supabase URL, which is not secret. Redeploy.
@@ -503,7 +503,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 15. **Favicon and share image:** done in the site itself (2026-12-20): the red logo on white, made by `make_icons.py`. A favicon or share image set in Global settings still takes their place.
 
 **Still to build:**
-16. Milestone 2: the media library and news posts with the text editor are built (2026-12-20; migration `0008_media.sql` still to run on live). Still to build: page sections with show and hide, paper and problem corrections (stored as overrides; the archive is never changed).
+16. Milestone 2: the media library and news posts with the text editor are built (2026-12-20; migration `0008_media.sql` run on live the same day). Still to build: page sections with show and hide, paper and problem corrections (stored as overrides; the archive is never changed).
 17. Milestone 3: draft preview polish, a scheduled-publishing screen, and a final run-through with the owner.
 
 **Ongoing:**
