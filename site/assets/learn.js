@@ -452,7 +452,7 @@ window.LEARN = (function () {
     }).join('');
     const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
     const days = new Set(S.data.days);
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.</p><p><button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.' + (S.user.staff ? ' This is your own learner account as staff: it is kept apart from your staff login and left out of the admin panel\'s learner figures.' : '') + '</p><p><button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
       '<div class="wrap me-grid">' +
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
@@ -520,6 +520,11 @@ window.LEARN = (function () {
         '<button type="submit" class="btn pressable wide">' + (up ? 'Create account' : 'Continue') + '</button>' +
         '<p class="small">' + (up ? 'Already have an account? <a href="#account-signin">Sign in</a>' : 'New here? <a href="#account-signup">Create a free account</a>') + '</p>' +
         '<p class="repmsg" id="acc-msg" role="status" aria-live="polite"></p></form>';
+    // signed in to the admin panel: one button opens the staff member's own learner account (api/admin.js)
+    const staffBox = ACC.step !== 'code' && /(?:^|;\s*)om_staff=1/.test(document.cookie)
+      ? '<div class="staffbox"><p><b>You are signed in to the admin panel.</b> Use the site as a learner with your own learner account, kept apart from your staff login. No code is needed.</p>' +
+        '<button type="button" class="btn pressable" id="acc-staff">Continue as a learner</button><p class="repmsg" id="acc-staff-msg" role="status" aria-live="polite"></p></div>'
+      : '';
     v.innerHTML = '<div class="acct"><aside class="acct-side"><a class="acct-back" href="' + esc(store.get(BACK) || '#home') + '">Back</a>' +
       '<h2 class="acct-h">One free account for every practice tool</h2>' +
       '<div class="flowbox" aria-hidden="true"><ul class="flow">' + flow + flow + '</ul></div>' +
@@ -527,9 +532,21 @@ window.LEARN = (function () {
       '<dl class="facts"><div><dt>Free</dt><dd>The account costs nothing.</dd></div><div><dt>Your progress, saved</dt><dd>Marks, reminders, streaks and sets, on every device you sign in on.</dd></div>' +
       '<div><dt>A code by email</dt><dd>Each sign-in is confirmed with an 8-digit code.</dd></div></dl>' +
       '<p class="small muted">Papers, problems and topic charts work without an account. So do reporting a mistake and sending us a paper.</p></aside>' +
-      '<div class="acct-main">' + form + '</div></div>';
+      '<div class="acct-main">' + staffBox + form + '</div></div>';
     const msg = $('#acc-msg');
     const fail = er => { msg.textContent = er.status === 503 ? 'Accounts are not switched on yet. Please try again another day.' : er.message; $$('#v-account button[type=submit]').forEach(b => { b.disabled = false; }); };
+    const sb = $('#acc-staff');
+    if (sb) sb.addEventListener('click', () => {
+      const m = $('#acc-staff-msg'); sb.disabled = true; m.textContent = 'Opening your learner account...';
+      fetch('/api/admin/learner/open', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-OM-Admin': '1' }, body: '{}' })
+        .then(r => { if (!r.ok) { const e = new Error(); e.status = r.status; throw e; } return api('GET', 'me'); })
+        .then(r => {
+          setUser(r.user, r.data); if (!r.data) save();
+          const back = store.get(BACK); store.set(BACK, null); refresh();
+          location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me';
+        })
+        .catch(e => { sb.disabled = false; m.textContent = e.status === 401 || e.status === 403 ? 'Your admin session has ended. Sign in again at /admin/, then come back here.' : 'Your learner account could not be opened just now. Please try again.'; });
+    });
     const f = $('#acc-form');
     if (f) {
       $('#acc-show').addEventListener('click', e => { const p = f.password, on = p.type === 'password'; p.type = on ? 'text' : 'password'; e.target.textContent = on ? 'Hide' : 'Show'; e.target.setAttribute('aria-pressed', String(on)); });

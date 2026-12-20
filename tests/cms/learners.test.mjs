@@ -20,6 +20,17 @@ test('a learner gets no staff profile and is not staff', async () => {
   assert.deepEqual(s.rows[0], { ok: false, l: true });
 });
 
+test('a staff member\u2019s own learner account gets no staff profile and no staff rights (0006)', async () => {
+  const id = '00000000-0000-4000-9000-0000000000aa';
+  await q(`insert into auth.users (id, email, raw_app_meta_data) values ($1, $2, jsonb_build_object('kind', 'learner', 'verified', true, 'staff_of', $3::text))`, [id, 'staff-x@learner.chintok.invalid', EDITOR]);
+  const r = await q('select count(*)::int as n from profiles where id = $1', [id]);
+  assert.equal(r.rows[0].n, 0);
+  const claims = { sub: id, role: 'authenticated', aal: 'aal1', app_metadata: { kind: 'learner', staff_of: EDITOR } };
+  const s = await as(db, claims, () => q('select public.staff_ok() as ok, public.is_learner() as l'));
+  assert.deepEqual(s.rows[0], { ok: false, l: true });
+  await assert.rejects(as(db, claims, () => q('select admin_stats()')));
+});
+
 test('a learner reads and writes only their own progress', async () => {
   await as(db, learner(L1), () => q(`insert into learner_data (user_id, data) values ($1, '{"marks":{"x":{"s":"solved"}}}')`, [L1]));
   const mine = await as(db, learner(L1), () => q('select data from learner_data'));

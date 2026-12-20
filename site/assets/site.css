@@ -811,6 +811,10 @@ body[data-view="account"] main { min-height: 0; }
 .acct-side .facts dd { margin: 0; color: var(--ink2); }
 .acct-side .muted { color: var(--ink2); }
 .acct-main { padding: 40px clamp(20px, 5vw, 64px); max-width: 560px; }
+.staffbox { border: 1.5px solid var(--navy); border-radius: 4px; padding: 14px 16px; margin: 0 0 28px; background: var(--card); }
+.staffbox p { margin: 0 0 12px; }
+.staffbox .repmsg { margin: 10px 0 0; }
+.staffbox .repmsg:empty { display: none; }
 .acctform { display: grid; gap: 14px; max-width: 460px; }
 .acctform label { display: block; font-size: 14px; font-weight: 500; color: var(--ink2); }
 .acctform label .input, .acctform label .pwrow { margin-top: 4px; }

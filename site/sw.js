@@ -6,9 +6,9 @@
      from the cache, with or without a connection; others always come from the network.
    - The API (/api/...) is never cached.
    Bump SHELL_VERSION when the list of shell files changes. */
-const SHELL_VERSION = 'shell-v2';
+const SHELL_VERSION = 'shell-v3';
 const SHELL = ['/', '/index.html', '/assets/site.css', '/assets/app.js', '/assets/cms.js', '/assets/learn.js',
-  '/data/archive.js', '/assets/logo.png', '/assets/logo-light.png', '/manifest.webmanifest', '/assets/icon-192.png',
+  '/data/archive.js', '/assets/logo.png', '/assets/logo-light.png', '/manifest.webmanifest', '/assets/icon-192.png', '/favicon.ico', '/assets/favicon-32.png',
   '/assets/fonts/hind-siliguri-latin-400.woff2', '/assets/fonts/hind-siliguri-latin-500.woff2',
   '/assets/fonts/hind-siliguri-latin-600.woff2', '/assets/fonts/hind-siliguri-latin-700.woff2', '/list.html'];
 const PICS = 'crops-v1', PAPERS = 'papers-v1';

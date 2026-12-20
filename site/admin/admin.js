@@ -43,6 +43,17 @@
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3000);
   }
   function fail(e) { if (!e.handled) toast(e.message, true); }
+
+  /* your own learner account (api/admin.js 'POST learner/open'): the site opens signed in to it in a new tab.
+     The tab is opened at once, so pop-up blockers allow it, then sent to My progress when the account is ready. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#as-learner'); if (!b) return;
+    var w = window.open('', '_blank'); b.disabled = true;
+    api('POST', 'learner/open', {}).then(function () {
+      try { localStorage.setItem('learner-in', 'true'); localStorage.removeItem('learner-v1'); } catch (er) { /* private mode */ }
+      if (w) w.location.href = '/#me'; else location.href = '/#me';
+    }).catch(function (er) { if (w) w.close(); fail(er); }).then(function () { b.disabled = false; });
+  });
   var when = function (iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
   var canPublish = function () { return ME && (ME.profile.role === 'editor' || ME.profile.role === 'super_admin'); };
   var isSuper = function () { return ME && ME.profile.role === 'super_admin'; };
@@ -259,7 +270,7 @@
   }
 
   var ACTION = { insert: 'created', update: 'edited', delete: 'deleted', publish: 'published', unpublish: 'unpublished', show: 'showed', hide: 'hid', role_change: 'changed the role of',
-    login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts' };
+    login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts', learner_open: 'opened their learner account' };
   function activityList(rows) {
     if (!rows.length) return '<p class="muted">Nothing yet.</p>';
     return '<ul class="list">' + rows.map(function (r) {
