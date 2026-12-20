@@ -6,7 +6,30 @@
 -- app_metadata.kind = 'learner' (so handle_new_user() gives it no staff profile and it never passes staff_ok())
 -- and app_metadata.staff_of = the staff member's id. Only the service key can set app_metadata.
 --
--- The only change to the database: the Stats screen leaves these accounts out of the learner figures.
+-- Two changes to the database:
+-- 1. Learners never keep a staff profile. Supabase makes a user first and writes its app_metadata (kind =
+--    'learner') in a second step, so handle_new_user() (0004) did not see the mark yet and gave every learner an
+--    inactive Author profile: they showed under Users as "Inactive". A trigger now removes that profile as soon as
+--    the account is marked a learner, and this migration removes the ones already made. Only a profile that was
+--    never activated is removed: no staff member loses access by a metadata change.
+-- 2. The Stats screen leaves staff members' own learner accounts out of the learner figures.
+
+create or replace function public.drop_learner_profile() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(new.raw_app_meta_data ->> 'kind', '') = 'learner' then
+    delete from public.profiles where id = new.id and not active;
+  end if;
+  return null;
+end $$;
+revoke all on function public.drop_learner_profile() from public;
+drop trigger if exists learner_no_profile on auth.users;
+create trigger learner_no_profile after update of raw_app_meta_data on auth.users
+  for each row execute function public.drop_learner_profile();
+
+delete from public.profiles p using auth.users u
+  where u.id = p.id and coalesce(u.raw_app_meta_data ->> 'kind', '') = 'learner' and not p.active;
+
 
 -- everything the Stats screen shows, for active staff only. Days are counted in Bangladesh time.
 create or replace function public.admin_stats() returns jsonb
