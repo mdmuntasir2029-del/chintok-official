@@ -233,7 +233,7 @@ window.LEARN = (function () {
   function problemCards(rows, opts) { return '<ul class="plist' + (opts && opts.compact ? ' compact' : '') + '">' + rows.map(r => OM.probCard(r)).join('') + '</ul>'; }
   const needAccount = (name, what) => {
     view(name).innerHTML = '<div class="wrap viewhead"><h1 class="title">' + esc(what) + '</h1><p class="lede">This needs a free account. It keeps your progress and your sets, on every device you sign in on.</p>' +
-      '<p><a class="btn pressable" href="#account-signup">Create a free account</a> <a class="btn ghost pressable" href="#account-signin">Sign in</a></p></div>';
+      '<p class="gateacts"><a class="btn pressable" href="#account-signup">Create a free account</a><a class="btn ghost pressable" href="#account-signin">Sign in</a></p></div>';
   };
 
   /* similar problems: sharing a technique (subtopic) first, then the same topics, then the same main topic */
@@ -678,7 +678,11 @@ window.LEARN = (function () {
       const n = due().length, initials = (S.user.name || S.user.email || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
       b.href = '#me'; b.className = 'acctbtn in'; b.innerHTML = '<span class="av" aria-hidden="true">' + esc(initials) + '</span><span class="sr">My progress</span>' + (n ? '<span class="due" title="' + n + ' reminders due">' + n + '<span class="sr"> reminders due</span></span>' : '');
       b.title = 'My progress';
-    } else { b.href = '#account-signin'; b.className = 'acctbtn'; b.textContent = 'Sign in'; b.title = 'Sign in or create a free account'; }
+    } else {
+      // the smallest phones show only the person icon (site.css); the words stay for screen readers
+      b.href = '#account-signin'; b.className = 'acctbtn'; b.title = 'Sign in or create a free account';
+      b.innerHTML = '<svg class="acct-ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 17c.8-3.4 3.4-5.2 6.5-5.2s5.7 1.8 6.5 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="acct-t">Sign in</span>';
+    }
   }
   function route() { if (OM && OM.route) OM.route(); }
   function refresh() { header(); homePractice(); tray(); route(); }
