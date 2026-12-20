@@ -528,6 +528,8 @@ function paperMatches(s) {
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
     words.every(w => wordHit(w, p)));
 }
+const PHONE = matchMedia('(max-width: 640px)');
+PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });
 function renderPaperFilters() {
   const mine = P.filter(p => p.o === PS.o);
   const years = Array.from(new Set(mine.map(p => p.y).filter(Boolean))).sort((a, b) => b - a);
@@ -539,11 +541,14 @@ function renderPaperFilters() {
   const regions = Object.keys(regionCount).sort();
   $('#paper-filters').innerHTML =
     seg('pf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], PS.o, 'Olympiad') +
+    // on phones the lists fold under "Filters" (open while one is set); wider screens show them in the row as before
+    (PHONE.matches ? '<details class="pfmore" id="pf-more"' + (PS.moreOpen || [PS.y, PS.r, PS.c, PS.region, PS.kind].some(Boolean) ? ' open' : '') + '><summary>Filters' +
+      (() => { const n = [PS.y, PS.r, PS.c, PS.region, PS.kind].filter(Boolean).length; return n ? ' <span class="ct">' + n + ' on</span>' : ''; })() + '</summary><div class="pfsel">' : '') +
     '<label class="sr" for="pf-y">Year</label><select id="pf-y">' + options([['', 'All years']].concat(years.map(y => [String(y), PS.o === 'BdPhO' ? y + ' (' + ordinal(mine.find(p => p.y === y).ed) + ')' : String(y)])).concat(hasNone ? [['none', 'Year not stated']] : []), PS.y) + '</select>' +
     '<label class="sr" for="pf-r">Round</label><select id="pf-r">' + options([['', 'All rounds']].concat(rounds.map(r => [r, roundLabel(r)])), PS.r) + '</select>' +
     '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catWithClasses(c)])), PS.c) + '</select>' +
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
-    (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') +
+    (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') + (PHONE.matches ? '</div></details>' : '') +
     '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
     '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>';
   bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
@@ -554,6 +559,7 @@ function renderPaperFilters() {
   $('#pf-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { PS.q = e.target.value; PS.limit = 150; renderPaperList(); }, 120); });
   $('#pf-clear').addEventListener('click', () => { PS.y = PS.r = PS.c = PS.region = PS.kind = PS.q = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   placeThumb($('#pf-o'), false);
+  if ($('#pf-more')) $('#pf-more').addEventListener('toggle', e => { PS.moreOpen = e.target.open; });
 }
 function syncPaperHash() {
   const t = ['papers', PS.o.toLowerCase()];
@@ -611,12 +617,13 @@ function paperRow(p) {
   // the badge only appears when it changes how much to trust the file: official is the default
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
-  return '<li class="prow"><div><div class="t">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></div>' +
+  // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
+  return '<li class="prow"><div><div class="t"><a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></a></div>' +
     (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
-      (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + '<i class="brk" aria-hidden="true"></i>' +
-    '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
+      (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + 
+    '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
 }
 
 /* ============================================================ PROBLEMS */
