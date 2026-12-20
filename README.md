@@ -516,7 +516,7 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 
 | Path | What |
 |---|---|
-| `site/admin/` | The admin app at `/admin/` (plain HTML/JS, no inline scripts, strict Content-Security-Policy from `vercel.json`). |
+| `site/admin/` | The admin app at `/admin/` (`/admin` without the slash redirects there; plain HTML/JS, no inline scripts, strict Content-Security-Policy from `vercel.json`). |
 | `api/admin.js` | Every `/api/admin/...` route in one Vercel function (`vercel.json` rewrites the path to `?r=`). |
 | `api/report.js` | A visitor's "Report a mistake" (the link under every problem on the public site): the picture is wrong, or the topic tags are. Checks the values, refuses other sites, drops bot posts (a hidden field), and stores the report through `report_problem()` (migration 0003), which limits each sender (a salted hash of the address) to 10 an hour and one report of each sort (picture or topics) per problem a day, and all senders to 500 a day. |
 | `api/account.js` | Learner accounts (`/api/account/...`, rewritten to `?r=`): sign up, sign in, an 8-digit code by email, sign out, profile, delete, saving a learner's progress, and share links. Not staff accounts: see "Learner accounts" below. |
