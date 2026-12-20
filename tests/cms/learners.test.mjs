@@ -31,6 +31,20 @@ test('a staff member\u2019s own learner account gets no staff profile and no sta
   await assert.rejects(as(db, claims, () => q('select admin_stats()')));
 });
 
+test('a learner made as Supabase makes one (user first, the learner mark after) keeps no staff profile (0006)', async () => {
+  const id = '00000000-0000-4000-9000-0000000000bb';
+  await q(`insert into auth.users (id, email, raw_app_meta_data) values ($1, $2, '{"provider":"email","providers":["email"]}')`, [id, 'two-step@example.org']);
+  assert.equal((await q('select count(*)::int as n from profiles where id = $1', [id])).rows[0].n, 1, 'the insert alone looks like staff');
+  await q(`update auth.users set raw_app_meta_data = raw_app_meta_data || '{"kind":"learner","verified":false}' where id = $1`, [id]);
+  assert.equal((await q('select count(*)::int as n from profiles where id = $1', [id])).rows[0].n, 0);
+});
+
+test('marking an active staff member a learner does not remove their profile', async () => {
+  await q(`update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"kind":"learner"}' where id = $1`, [EDITOR]);
+  assert.equal((await q('select count(*)::int as n from profiles where id = $1 and active', [EDITOR])).rows[0].n, 1);
+  await q(`update auth.users set raw_app_meta_data = raw_app_meta_data - 'kind' where id = $1`, [EDITOR]);
+});
+
 test('a learner reads and writes only their own progress', async () => {
   await as(db, learner(L1), () => q(`insert into learner_data (user_id, data) values ($1, '{"marks":{"x":{"s":"solved"}}}')`, [L1]));
   const mine = await as(db, learner(L1), () => q('select data from learner_data'));
