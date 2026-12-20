@@ -3,6 +3,7 @@
   "outputDirectory": "site",
   "cleanUrls": false,
   "redirects": [
+    { "source": "/admin", "destination": "/admin/", "permanent": false },
     {
       "source": "/",
       "has": [{ "type": "host", "value": "oly-maestro.vercel.app" }],
