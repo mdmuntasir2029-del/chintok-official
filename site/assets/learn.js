@@ -160,19 +160,30 @@ window.LEARN = (function () {
   }
 
   /* ---------------------------------------------------------------- problem of the day */
-  // the same problem for everyone on a given day: chosen from problems with a picture, by the date
-  function potd(o) {
-    const pool = OM.TAGGED.filter(r => r.o === o && r.pic);
+  // one problem a day for each category (owner, 2026-12-20): the same for everyone on a given day, chosen by the
+  // date from the category's tagged problems with a picture. Category codes are unique across the two olympiads.
+  const POTD_OLYS = ['BdMO', 'BdPhO'];
+  function potd(cat) {
+    const pool = OM.TAGGED.filter(r => r.cat === cat && r.pic);
     if (!pool.length) return null;
-    let h = 2166136261; const s = o + today(); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    let h = 2166136261; const s = cat + today(); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return pool[(h >>> 0) % pool.length];
+  }
+  // an olympiad's problems of the day as a list of links, one per category
+  function potdList(o, cls) {
+    return '<ul class="potdlist' + (cls ? ' ' + cls : '') + '">' + (OM.A.cats[o] || []).map(c => {
+      const r = potd(c); if (!r) return '';
+      return '<li><a href="#similar-' + simId(r.key) + '" data-potd="' + esc(c) + '"><b>' + esc(OM.catLabel(c)) + '</b>' +
+        '<span class="small">' + esc(OM.paperHead(r.p) + ', problem ' + r.num) + '</span>' +
+        '<span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></a></li>';
+    }).join('') + '</ul>';
   }
   function homePractice() {
     const box = $('#home-practice'); if (!box) return;
     box.classList.toggle('tight', !signedIn());
     if (!signedIn()) {
       box.innerHTML = '<div class="wrap practice locked-card"><div><h2 class="h3">Problem of the day, and a streak</h2>' +
-        '<p class="small muted">A new BdMO and BdPhO problem every day, a streak for each day you practise, and reminders for the problems you got stuck on.</p></div>' +
+        '<p class="small muted">A new problem every day for each BdMO and BdPhO category, a streak for each day you practise, and reminders for the problems you got stuck on.</p></div>' +
         locked('Sign up free to start', 'big') + '</div>';
       return;
     }
@@ -180,14 +191,14 @@ window.LEARN = (function () {
     box.innerHTML = '<div class="wrap practice"><div class="pr-head"><h2 class="h2">Your practice</h2><a href="#me">My progress</a></div>' +
       '<div class="pr-grid"><div class="streakbox"><span class="big">' + st.n + '</span> <span>' + (st.n === 1 ? 'day' : 'days') + ' in a row</span>' +
       '<p class="small muted">' + (st.today ? 'You have practised today.' : 'Mark a problem today to keep it going.') + (d.length ? ' <a href="#me-due">' + d.length + ' reminder' + (d.length === 1 ? '' : 's') + ' due</a>.' : '') + '</p></div>' +
-      ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<a class="potd" href="#similar-' + simId(r.key) + '" data-potd="' + o + '"><span class="small muted">Problem of the day, ' + o + '</span><b>' + esc(OM.paperHead(r.p)) + ' ' + esc(OM.catLabel(r.cat)) + ', problem ' + esc(r.num) + '</b><span class="small">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></a>' : ''; }).join('') +
+      POTD_OLYS.map(o => '<section class="potd"><h3 class="small muted">Problems of the day, ' + o + '</h3>' + potdList(o) + '</section>').join('') +
       '</div></div>';
   }
 
   /* the problem of the day opens in a popup over the page: its card (picture, marks, Open paper), and a way on to
      similar problems. The link still goes to the similar-problems page where a popup cannot open. */
-  function potdPopup(o) {
-    const r = potd(o); if (!r) return false;
+  function potdPopup(cat) {
+    const r = potd(cat); if (!r) return false;
     let d = $('#potd-dlg');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'potd-dlg'; d.className = 'potddlg'; d.setAttribute('aria-labelledby', 'potd-h');
@@ -196,7 +207,7 @@ window.LEARN = (function () {
         if (e.target === d || e.target.closest('.dlgclose') || e.target.closest('a[href^="#"]')) d.close();   // the backdrop, Close, or a link on
       });
     }
-    d.innerHTML = '<div class="dlghead"><h2 class="h3" id="potd-h">Problem of the day, ' + esc(o) + '</h2>' +
+    d.innerHTML = '<div class="dlghead"><h2 class="h3" id="potd-h">Problem of the day, ' + esc(r.o + ' ' + OM.catLabel(cat)) + '</h2>' +
       '<button type="button" class="dlgclose" aria-label="Close">' + '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>' +
       '<p class="small muted dlgsub">The same problem for everyone today; a new one tomorrow. Mark it to keep your streak.</p>' +
       '<ul class="plist">' + OM.probCard(r) + '</ul>';
@@ -457,7 +468,7 @@ window.LEARN = (function () {
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
         '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
-      '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '" data-potd="' + o + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
+      '<section class="mebox mepotd"><h2 class="h3">Problems of the day</h2>' + POTD_OLYS.map(o => '<h3 class="small muted">' + o + '</h3>' + potdList(o, 'compact')).join('') + '</section>' +
       '<section class="mebox"><h2 class="h3">Marked</h2><ul class="mestats">' + [['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']].map(([s, l]) => '<li><a href="#problems-' + ME.o.toLowerCase() + '" data-status="' + s + '" title="Open them on Problems"><span class="big">' + count(s) + '</span><span class="small">' + l + '</span></a></li>').join('') + '</ul></section>' +
       '</div>' +
       '<div class="wrap mesec" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
@@ -493,7 +504,7 @@ window.LEARN = (function () {
 
   /* ---------------------------------------------------------------- the account page: sign up or sign in */
   const FLOW = ['Mark a problem solved, attempted or stuck', 'Get reminded of a stuck problem in 3, 7 or 21 days', 'See how much of each topic you have solved',
-    'Keep a daily streak going', 'A new problem of the day, every day', 'Find similar problems, by technique', 'Make a custom worksheet of 5, 10 or 15 problems',
+    'Keep a daily streak going', 'A new problem of the day for every category', 'Find similar problems, by technique', 'Make a custom worksheet of 5, 10 or 15 problems',
     'Take a timed test: 5 problems in 30 minutes', 'Print a clean set of problems', 'Send a set to your class with one link', 'Pick up where you left off, on any device'];
   const ACC = { step: 'form', email: '', mode: 'signup' };
   // a staff member's own learner account: the admin session is the proof (api/admin.js 'POST learner/open').
@@ -605,7 +616,7 @@ window.LEARN = (function () {
     { hash: 'problems-bdmo', sel: '#prob-filters [data-mk]', box: el => el.closest('.chips'), before: () => { const d = $('#qf-more'); if (d) d.open = true; }, title: 'Filter by your marks', text: 'Under More filters: show only what you have solved, what you are stuck on, or what you have not touched yet. The same chips sit over every list of problems.' },
     { hash: 'problems-bdmo', sel: '#prob-filters .sharebox', title: 'Share this view', text: 'Copies a link to exactly these filters. Anyone can open it, with or without an account: handy for a class.' },
     { hash: 'problems-bdmo', sel: '#probmenu', before: () => OM.openProbMenu && OM.openProbMenu(true), title: 'Worksheets and timed tests', text: 'Point at Problems (on a phone, tap it once) for the Custom worksheet, 5, 10 or 15 problems from any filters, ready to print, and the Timed test: 5 problems in 30 minutes or 10 in 60, with a clock.' },
-    { hash: 'home', sel: '#home-practice .practice', title: 'Your practice, every day', text: 'Your streak and a new problem of the day for each olympiad, the same for everyone. Press one to open it here.' },
+    { hash: 'home', sel: '#home-practice .practice', title: 'Your practice, every day', text: 'Your streak and a new problem of the day for every category, the same for everyone. Press one to open it here.' },
     { hash: 'me', sel: '#v-me .me-grid', title: 'My progress', text: 'Your streak, the problems of the day, and how many problems you have marked.' },
     { hash: 'me', sel: '#v-me .topicbars', title: 'Topic by topic', text: 'How much of each topic you have solved, attempted or are stuck on, by olympiad and category. Each topic opens its problems.' },
     { hash: 'me', sel: '#acct-btn', title: 'All in one place', text: 'Your account button leads back to My progress. Run this tour again from there with "Take the tour". Good luck!' },
