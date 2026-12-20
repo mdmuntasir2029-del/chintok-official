@@ -748,7 +748,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   const regionOpts = Array.from(new Set(mineRows.flatMap(r => r.p.regions || []))).sort();
   if (S.region && !regionOpts.includes(S.region)) regionOpts.push(S.region);
   const pairKey0 = S.tops.length === 2 && S.mode === 'exact' ? S.tops.join('+') : '';
-  const moreActive = [S.y0, S.y1, S.rg, S.region, S.q, S.main, S.hideRep, S.pics, S.sort !== 'new', pairKey0].filter(Boolean).length;
+  const moreActive = [S.y0, S.y1, S.rg, S.region, S.q, S.main, S.hideRep, S.pics, S.sort !== 'new', pairKey0, S.status].filter(Boolean).length;
   if (S.moreOpen === undefined) S.moreOpen = moreActive > 0;
   const presets = PRESETS[S.o].map(([l, pr]) => { const st = presetState(S.o, pr); return '<button type="button" class="chip pressable" data-preset="' + esc(l) + '" aria-pressed="' + sameState(S, st) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(S.o, pr) + '</span>' : '') + '</button>'; }).join('');
   const catKey = A.cats[S.o].filter(c => catClasses(c)).map(c => catLabel(c) + ': ' + catClasses(c)).join('; ');
@@ -769,11 +769,12 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
     (S.tops.length > 1 ? '<div class="frow" style="align-items:center">' + seg('qf-mode', [['all', 'Uses all of these'], ['exact', 'Only these topics']], S.mode, 'How to combine topics') +
       '<span class="small muted">' + (S.mode === 'exact' ? 'Problems tagged with these topics and no others.' : 'Problems that use every chosen topic; they may use others too.') + '</span></div>' : '') +
     (subs.length ? '<div class="frow"><div class="field"><label for="qf-sub">Subtopic</label><select id="qf-sub">' + options([['', 'All subtopics']].concat(subs.map(([s, l]) => [one + '/' + s, l + ' (' + fmt(subCount[one + '/' + s] || 0) + ')'])), S.sub) + '</select></div></div>' : '') +
-    // my marks: solved, attempted, stuck (an account's; shown locked without one), counted among the other filters' problems
-    (L ? '<div><p class="flabel" style="margin:0 0 8px">My marks</p><div class="chips" role="group" aria-label="My marks">' +
-      L.markChips(S.status, L.signedIn() ? (() => { const st = Object.assign({}, S, { status: '' }); return baseRows(st).filter(r => topicMatch(r, st)); })() : []) + '</div></div>' : '') +
     '<details class="moref" id="qf-more"' + (S.moreOpen ? ' open' : '') + '><summary>More filters' +
       (moreActive ? ' <span class="ct">' + moreActive + ' on</span>' : '') + '</summary>' +
+    // my marks: solved, attempted, stuck (an account's; shown locked without one), counted among the other filters' problems.
+    // Inside More filters since 2026-12-20, to keep the top of the page to three rows of chips; it opens by itself when one is on
+    (L ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">My marks</p><div class="chips" role="group" aria-label="My marks">' +
+      L.markChips(S.status, L.signedIn() ? (() => { const st = Object.assign({}, S, { status: '' }); return baseRows(st).filter(r => topicMatch(r, st)); })() : []) + '</div></div>' : '') +
     (pairs.length ? '<div style="margin-top:10px"><p class="flabel" style="margin:0 0 8px">Common combinations' + (S.c ? ' in ' + esc(catLabel(S.c)) : '') + '</p><div class="chips" role="group" aria-label="Common combinations">' +
       pairs.map(([k, n]) => '<button type="button" class="chip pressable" data-pair="' + k + '" aria-pressed="' + (pairKey === k) + '">' +
         k.split('+').map(t => '<i class="sw" style="background:' + TOPIC[t].color + '"></i>').join('') + esc(k.split('+').map(t => TOPIC[t].label).join(' + ')) + ' <span class="ct">' + fmt(n) + '</span></button>').join('') +
@@ -1022,10 +1023,12 @@ function probCard(r) {
   }
   const done = markOf(r.key) === 'solved';
   const head = '<b>' + esc(paperHead(p)) + '</b> ' + esc(paperLine(p));
+  // the number and the paper share one line; the category is left out on Problems when the list is already that category
+  const sameCat = QS.c === r.cat && /^#problems/.test(location.hash);
   return '<li class="pcard' + (done ? ' is-done' : '') + '" tabindex="-1" data-key="' + esc(r.key) + '"><div class="top"><div class="no"><span>' + (r.printed ? 'Problem' : 'Position') + '</span> ' + r.num + (facts.length ? infoSign(facts, 'About problem ' + r.num) : '') + '</div>' +
-    '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span></div>' +
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
+    (sameCat ? '' : '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span>') + '</div>' +
     pictureOf(r) +
     '<div class="tags">' + tags + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
@@ -1452,7 +1455,7 @@ document.addEventListener('click', e => {
 // view redrawn (the title template, the staff notes on problem cards).
 renderHome();
 if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pictureOf, paperHead, paperLine, catLabel, catSlug, tagLabel, seg, options, bindSeg, placeThumb, route,
-  currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; }, markChanged: () => { doneNote(); markCounts(); },
+  currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; QS.moreOpen = true; }, markChanged: () => { doneNote(); markCounts(); },
   openProbMenu: on => { if (probMenuOpen) probMenuOpen(on); },
   newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
   filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
