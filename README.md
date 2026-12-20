@@ -482,7 +482,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 ### Once the admin panel is set up (2026-12-15)
 
 **Connect it** (the one-time setup in section 16; steps 1 to 5 done 2026-12-19, `REPORT_SALT` not confirmed):
-1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, (since 2026-12-19, for the Stats screen) `0005_stats.sql`, and (since 2026-12-20) `0006_staff_learners.sql` and `0007_account_controls.sql`.
+1. Run `0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, (since 2026-12-19, for the Stats screen) `0005_stats.sql`, (since 2026-12-20) `0006_staff_learners.sql` and `0007_account_controls.sql`, and (Milestone 2, not run yet) `0008_media.sql`.
 2. Turn off sign-ups and set the Site URL and redirect URL. Add the staging address as a redirect URL too if the admin panel will be used there.
 3. Add the owner as a user and make them Super Admin.
 4. Set the three `SUPABASE_*` variables in Vercel (Production and Preview), **and `REPORT_SALT`** (any long random text). Without it, `api/report.js` salts the hashed sender addresses with the Supabase URL, which is not secret. Redeploy.
@@ -547,6 +547,8 @@ Built from the owner's PRD ("OLY Maestro Admin Panel & Content Management System
 
 **Stats** (2026-12-19, migration `0005_stats.sql`, `GET /api/admin/stats`): a "Stats" screen for all staff: learner accounts (confirmed ones; unconfirmed sign-ups counted apart), new in 7 days, practised in 7 and 30 days (progress saved), new accounts per day for 30 days, page views and visits (one visitor on one day) for 7 and 30 days, visits per day, the most opened pages, visitor reports and sent papers by status, shared sets and staff by role. `admin_stats()` reads `auth.users`, so it runs as its owner and refuses anyone who is not active staff. Visits are kept as daily totals per page (`site_visits`) and daily visitor hashes (`visit_uniques`, deleted after 35 days); a visitor counts at most 500 views a day. Days are Bangladesh days. Counting starts when 0005 is run.
 
+**Media library** (Milestone 2, migration `0008_media.sql`, 2026-12-20): a **Media** screen for all staff, for the pictures that posts and page sections use. PNG, JPEG, WebP or GIF, up to 5 MB each (no SVG: it can carry script). Each file goes from the browser straight into the public `media` bucket through a one-time signed link (`POST media/upload`, then `POST media/done` checks it arrived), so the function never carries it; the admin panel's Content-Security-Policy allows `https://*.supabase.co` for that upload. The `media` table keeps the name, type, size, pixel size and a description (alt text, the only thing that can change after upload: `media_guard()`); staff only by row-level security. Authors may delete only their own pictures, Editors and Super Admins any. Uploads, description changes and deletes are in the audit log. A file is public to anyone with its address, but the bucket cannot be listed. The editor's "Insert picture" opens the same library as a dialog.
+
 **Sent papers** (migration `0004`, `api/submit.js`): anyone can send a paper the archive is missing, or one it does not list, from the form at the foot of the About page (no account needed). Files (PDF, JPEG or PNG, up to 25 MB) go straight from the browser into the private `paper-submissions` bucket through a signed upload link; the function never carries the file. Staff see them under **Sent papers** in the admin panel, download the file through a one-hour link, and mark each New, Accepted, Duplicate or Rejected with a note. They are decided in `review_tool.py` ("Sent papers" in section 9): "Download for the review tool" saves the open ones, each with a 7-day link to its file (`GET submissions/export`), and "Upload review results" marks the ones decided there (`POST submissions/status-bulk`; only submissions still New change). Only the status and note can change; every change is in the audit log. An accepted paper is added to the archive by hand, as any other paper (the archive itself stays read-only to the site).
 
 ### Merging the review tool into the admin panel
@@ -570,7 +572,7 @@ The review tool stays a local page for now. This is the plan for moving it into 
 
 ### One-time setup (owner)
 
-1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, `0005_stats.sql`, `0006_staff_learners.sql` and `0007_account_controls.sql`.
+1. Create a Supabase project (free tier). In **SQL editor**, run `supabase/migrations/0001_cms_foundation.sql`, then `0002_picture_reports.sql`, `0003_topic_reports.sql`, `0004_learners.sql`, `0005_stats.sql`, `0006_staff_learners.sql`, `0007_account_controls.sql` and `0008_media.sql`.
 2. **Authentication > Providers > Email:** turn **off** "Allow new users to sign up". **Authentication > URL configuration:** Site URL `https://chintok.vercel.app/admin/`, and add the same as a redirect URL. MFA (TOTP) is on by default.
 3. **Authentication > Users > Add user** with your email and a password, then in SQL editor:
    `update public.profiles set role = 'super_admin', active = true where email = 'YOU@EXAMPLE.ORG';`

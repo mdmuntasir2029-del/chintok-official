@@ -129,6 +129,23 @@ export function adminSettings(d = {}) {
   return { idle_minutes: int(d.idle_minutes, 'Sign out after idle minutes', { min: 5, max: 240, fallback: 30 }) };
 }
 
+/** A picture about to be uploaded to the media library (migration 0008): its name, type, size, pixel size and
+ *  description. Returns { name, safe, mime, size, width, height, alt }; safe is the name used in the bucket. */
+export const MEDIA_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+export function mediaFile(d = {}) {
+  const raw = typeof d.name === 'string' ? d.name : '';
+  // file names come from people's computers: keep them readable, never refuse them for an unusual letter
+  const name = raw.replace(/[^\x20-\x7e]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 160) || 'picture';
+  const mime = String(d.mime || '');
+  if (!MEDIA_TYPES[mime]) throw new HttpError(400, 'Upload a PNG, JPEG, WebP or GIF picture.');
+  const size = Number(d.size);
+  if (!Number.isInteger(size) || size < 1 || size > 5 * 1024 * 1024) throw new HttpError(400, 'A picture can be up to 5 MB.');
+  let base = name.replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 100) || 'picture';
+  return { name, safe: base + '.' + MEDIA_TYPES[mime], mime, size,
+    width: d.width ? int(d.width, 'Width', { min: 1, max: 20000 }) : null, height: d.height ? int(d.height, 'Height', { min: 1, max: 20000 }) : null,
+    alt: plainText(d.alt, 'Description', { max: 300 }) };
+}
+
 /** One navigation or footer link (PRD 3.3). */
 export function menuItem(d = {}) {
   const group = d.group;
