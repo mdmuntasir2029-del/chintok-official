@@ -165,7 +165,7 @@ const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
 const LEARN_VIEWS = L ? Object.keys(L.views) : [];
-const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'settings'].concat(LEARN_VIEWS);
+const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'news', 'settings'].concat(LEARN_VIEWS);
 // The study plan is shown only on the staging deployment (Vercel's branch URL contains "-git-staging-")
 // and when the site is opened locally; the production site leaves it out.
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
@@ -194,6 +194,7 @@ function route() {
   if (view === 'study-plan') renderPlan();
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
+  if (view === 'news') renderNews(tokens);
   if (LEARN_VIEWS.includes(view)) L.views[view](tokens);
   if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
@@ -204,7 +205,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', news: newsTitle || 'News', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
   if (changed) countView(view);
 }
@@ -1220,6 +1221,61 @@ function renderPlan() {
 /* ============================================================ ABOUT */
 let aboutDone = false;
 let faqDone = false;
+/* ------------------------------------------------------------ news: posts from the admin panel (window.CMS.content.posts) */
+// The server stores only cleaned HTML (api/_lib/html.js); it is cleaned again here, so the page
+// shows only these tags, links to web addresses or the site's own pages, and https pictures.
+const POST_TAGS = { P: 'p', H2: 'h2', H3: 'h3', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', STRONG: 'strong', EM: 'em', A: 'a', BR: 'br', IMG: 'img' };
+function cleanPost(html) {
+  const doc = new DOMParser().parseFromString('<body>' + html, 'text/html');
+  const walk = node => Array.from(node.childNodes).map(n => {
+    if (n.nodeType === 3) return esc(n.nodeValue);
+    const t = n.nodeType === 1 && POST_TAGS[n.nodeName];
+    if (!t) return n.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(n.nodeName) ? walk(n) : '';
+    if (t === 'br') return '<br>';
+    if (t === 'img') { const src = n.getAttribute('src') || ''; return /^(https:\/\/|\/(?!\/))/i.test(src) ? '<img src="' + esc(src) + '" alt="' + esc(n.getAttribute('alt') || '') + '" loading="lazy">' : ''; }
+    if (t === 'a') {
+      const h = (n.getAttribute('href') || '').trim();
+      if (/^https?:\/\//i.test(h)) return '<a href="' + esc(h) + '" target="_blank" rel="noopener noreferrer">' + walk(n) + '</a>';
+      return /^(#|\/(?!\/))/.test(h) ? '<a href="' + esc(h) + '">' + walk(n) + '</a>' : walk(n);
+    }
+    return '<' + t + '>' + walk(n) + '</' + t + '>';
+  }).join('');
+  return walk(doc.body);
+}
+let cmsSettled = false, newsTitle = '';
+const newsPosts = () => ((window.CMS && window.CMS.content && window.CMS.content.posts) || []).filter(p => p && p.slug && p.title)
+  .sort((a, b) => (a.sort || 0) - (b.sort || 0) || String(b.published_at).localeCompare(String(a.published_at)));
+const newsDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
+function newsFoot() { const f = $('#news-foot'); if (f) f.hidden = !newsPosts().length; }
+function renderNews(tokens) {
+  const posts = newsPosts(), slug = tokens.join('-'), head = $('#news-head'), body = $('#news-body');
+  newsTitle = '';
+  if (!posts.length) {
+    head.hidden = false;
+    body.innerHTML = '<p class="muted">' + (cmsSettled || location.protocol === 'file:' ? 'No news yet. Announcements and changes to the archive will appear here.' : 'Loading...') + '</p>';
+    return;
+  }
+  const post = slug && posts.find(p => p.slug === slug);
+  if (slug && !post) {
+    head.hidden = false;
+    body.innerHTML = '<p class="muted">That post is not here: it may have been taken down or renamed. <a href="#news">See all news</a>.</p>';
+    return;
+  }
+  if (post) {
+    newsTitle = post.title;
+    head.hidden = true;
+    body.innerHTML = '<article class="post"><p class="postback"><a href="#news">&larr; All news</a></p>' +
+      '<h1 class="title">' + esc(post.title) + '</h1><p class="postdate">' + esc(newsDate(post.published_at)) + '</p>' +
+      (post.cover && /^(https:\/\/|\/(?!\/))/i.test(post.cover) ? '<img class="postcover" src="' + esc(post.cover) + '" alt="' + esc(post.cover_alt || '') + '">' : '') +
+      '<div class="postbody">' + cleanPost(post.body || '') + '</div></article>';
+    return;
+  }
+  head.hidden = false;
+  body.innerHTML = '<ol class="newslist">' + posts.map(p => '<li><a class="newsitem" href="#news-' + esc(p.slug) + '">' +
+    (p.cover && /^(https:\/\/|\/(?!\/))/i.test(p.cover) ? '<img src="' + esc(p.cover) + '" alt="" loading="lazy">' : '') +
+    '<span><span class="postdate">' + esc(newsDate(p.published_at)) + '</span><b>' + esc(p.title) + '</b>' + (p.summary ? '<span class="newssum">' + esc(p.summary) + '</span>' : '') + '</span></a></li>').join('') + '</ol>';
+}
+
 function renderFaq() {
   if (faqDone) return; faqDone = true;
   const T = A.totals, cnt = (o, f) => P.filter(p => p.o === o && f(p)).length;
@@ -1469,7 +1525,9 @@ if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pi
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
 route();
 (window.CMS_READY || Promise.resolve(false)).then(got => {
-  if (!got || !window.CMS || !window.CMS.apply) return;
+  cmsSettled = true;
+  if (!got || !window.CMS || !window.CMS.apply) { if (current === 'news') route(); return; }
+  newsFoot();
   window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
   route();
 }).catch(() => {});
