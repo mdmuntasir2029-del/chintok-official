@@ -43,6 +43,10 @@ const api = {
   'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
   'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
   'GET staff/extras': () => extras,
+  // the staff member's own learner account (api/admin.js): signs the preview in as that learner
+  'POST learner/open': () => { const e = 'staff-u1@learner.chintok.invalid';
+    learners[e] = learners[e] || { user: { name: 'Test Super Admin', email: 'super@example.org', country: '', city: '', staff: true }, pw: null, data: null, ok: true };
+    me = e; return { ok: true }; },
   // the Stats screen, with made-up figures (a pretend API: nothing here is real)
   'GET stats': () => {
     const day = i => new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10);

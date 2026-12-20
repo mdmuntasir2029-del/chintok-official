@@ -3,6 +3,7 @@
 // function limit. Every route checks its role here AND runs with the user's own token, so Postgres
 // row-level security and the guard triggers (supabase/migrations) have the final say.
 import { readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
 import { send, readBody, checkCsrf, clientIp, siteOrigin, cookie, addCookies, HttpError } from './_lib/http.js';
 import { anonClient, userClient, serviceClient, dbError } from './_lib/supa.js';
 import { requireSession, setSessionCookies, clearSessionCookies, isSuper, canPublish, requireRole, jwtPayload } from './_lib/session.js';
@@ -15,6 +16,52 @@ const staffHint = (req, on) => {
   if (!/^(localhost|127\.0\.0\.1)/.test(String(req.headers.host))) parts.push('Secure');
   return parts.join('; ');
 };
+
+/* ------------------------------------------------------------------ the staff member's own learner account */
+// Every staff member can use the public site as a normal learner (owner, 2026-12-20). Not with the staff login
+// itself: an emailed code (how learners sign in) would then open a staff account without its password and
+// two-step sign-in. Each staff member gets a separate learner account instead, made here on first use:
+// app_metadata.kind = 'learner' (no staff profile, never staff_ok(); migration 0004) and staff_of = their id
+// (left out of the Stats screen; migration 0006). The staff session is the proof: no code is emailed, and the
+// account is signed in with a new random password each time, which nobody ever sees.
+const companionEmail = id => `staff-${id}@learner.chintok.invalid`;
+function companionId(staffId) {
+  // a fixed id per staff member, so the account is found in one call
+  const h = createHash('sha256').update('chintok-staff-learner:' + staffId).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${'89ab'[parseInt(h[16], 16) % 4]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+async function findByEmail(svc, addr) {
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await svc.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw dbError(error);
+    const u = data.users.find(x => (x.email || '').toLowerCase() === addr);
+    if (u || data.users.length < 200) return u || null;
+  }
+  return null;
+}
+async function companionSession(profile) {
+  const svc = serviceClient(), addr = companionEmail(profile.id), pw = randomBytes(24).toString('base64url');
+  const app = { kind: 'learner', verified: true, staff_of: profile.id };
+  let id = companionId(profile.id);
+  const { data: got } = await svc.auth.admin.getUserById(id);
+  if (got?.user) {
+    if (got.user.app_metadata?.staff_of !== profile.id) throw new HttpError(409, 'The learner account could not be opened.');
+  } else {
+    const { data: made, error } = await svc.auth.admin.createUser({ id, email: addr, password: pw, email_confirm: true, app_metadata: app,
+      user_metadata: { name: profile.display_name || profile.email.split('@')[0], shown_email: profile.email } });
+    if (error) {
+      // made before under another id (or this Supabase ignores a chosen id): find it by its address
+      const old = /already|registered|exists/i.test(error.message || '') ? await findByEmail(svc, addr) : null;
+      if (!old || old.app_metadata?.staff_of !== profile.id) throw dbError(error, 'The learner account could not be made.');
+      id = old.id;
+    } else id = made.user.id;
+  }
+  const { error: e2 } = await svc.auth.admin.updateUserById(id, { password: pw, app_metadata: app });
+  if (e2) throw dbError(e2);
+  const { data, error: e3 } = await anonClient().auth.signInWithPassword({ email: addr, password: pw });
+  if (e3 || !data?.session) throw dbError(e3 || {}, 'The learner account could not be opened.');
+  return data.session;
+}
 
 /* ------------------------------------------------------------------ sign-in */
 async function rateLimited(email, ip) {
@@ -441,6 +488,15 @@ const routes = {
   },
 
   /* ---------------------------------------------------------------- notes for staff viewing the public site */
+  // sign this browser in to the staff member's own learner account (made on first use; see companionSession)
+  'POST learner/open': async (req, res) => {
+    const s = await requireSession(req, res);
+    const session = await companionSession(s.profile);
+    // the learner's cookies (api/account.js): httpOnly, on /api only, as after a learner's own sign-in
+    addCookies(res, [cookie(req, 'ol_at', session.access_token, 24 * 3600), cookie(req, 'ol_rt', session.refresh_token, 60 * 24 * 3600)]);
+    await serviceClient().from('audit_log').insert({ actor_id: s.profile.id, actor_email: s.profile.email, action: 'learner_open', entity: 'auth', summary: 'opened their learner account' }).then(() => {}, () => {});
+    send(res, 200, { ok: true });
+  },
   'GET staff/extras': async (req, res) => {
     const s = await requireSession(req, res);
     let extras;

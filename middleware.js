@@ -1,6 +1,7 @@
 // Vercel Routing Middleware for the home page only ("/").
 // Search engines and link previews (WhatsApp, Facebook, X) do not run JavaScript, so for them the page
-// title, meta description, share image and favicon set in the admin panel are written into the HTML here.
+// title, meta description, share image and favicon set in the admin panel are written into the HTML here
+// (without them, index.html's own share tags stand: the red logo on white).
 // (Custom scripts are added by cms.js in the browser; bots do not need them.)
 // It reads the same 5-second-cached /api/content the page uses. If that is slow or fails, the page
 // is served exactly as built.
@@ -31,13 +32,21 @@ export default async function middleware(request) {
     const abs = u => (u && u.startsWith('/') ? url.origin + u : u);
     html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(name)}</title>`);
     if (st.meta_description) html = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(st.meta_description)}">`);
+    // index.html carries its own share tags (the red logo on white, assets/og-image.png, owner 2026-12-20);
+    // the admin's settings replace them here, so a preview never sees two of a kind
+    html = html.replace(/<meta (?:property="og:[^"]*"|name="twitter:card") content="[^"]*">\n?/g, '');
+    const desc = st.meta_description || (html.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
+    const ownImage = !st.og_image;
     const head = [
-      `<meta property="og:title" content="${esc(name)}">`,
       `<meta property="og:type" content="website">`,
+      `<meta property="og:site_name" content="${esc(name)}">`,
+      `<meta property="og:title" content="${esc(name)}">`,
+      desc ? `<meta property="og:description" content="${st.meta_description ? esc(desc) : desc}">` : '',
       `<meta property="og:url" content="${esc(url.origin + '/')}">`,
-      st.meta_description ? `<meta property="og:description" content="${esc(st.meta_description)}">` : '',
-      st.og_image ? `<meta property="og:image" content="${esc(abs(st.og_image))}"><meta name="twitter:card" content="summary_large_image">` : '',
-      st.og_image_alt ? `<meta property="og:image:alt" content="${esc(st.og_image_alt)}">` : '',
+      `<meta property="og:image" content="${esc(ownImage ? url.origin + '/assets/og-image.png' : abs(st.og_image))}">`,
+      ownImage ? `<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">` : '',
+      `<meta property="og:image:alt" content="${esc(ownImage ? 'The Chintok logo in red on white' : st.og_image_alt || name)}">`,
+      `<meta name="twitter:card" content="summary_large_image">`,
       st.favicon ? `<link rel="icon" href="${esc(st.favicon)}">` : '',
     ].filter(Boolean).join('\n');
     html = html.replace('</head>', head + '\n</head>');

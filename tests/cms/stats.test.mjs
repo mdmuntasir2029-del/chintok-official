@@ -12,6 +12,10 @@ before(async () => {
   // L2 signed up but never typed the emailed code
   await db.query(`update auth.users set raw_app_meta_data = '{"kind":"learner","verified":false}' where id = $1`, [L2]);
   await db.query(`insert into learner_data (user_id, data) values ($1, '{}')`, [L1]);
+  // the editor's own learner account (migration 0006): it is a learner, but not counted as one
+  const S1 = await addLearner(db, 'staff-editor@learner.chintok.invalid');
+  await db.query(`update auth.users set raw_app_meta_data = jsonb_build_object('kind', 'learner', 'verified', true, 'staff_of', $2::text) where id = $1`, [S1, EDITOR]);
+  await db.query(`insert into learner_data (user_id, data) values ($1, '{}')`, [S1]);
 });
 const q = (sql, p) => db.query(sql, p);
 const H1 = 'a'.repeat(64), H2 = 'b'.repeat(64);
@@ -27,7 +31,7 @@ test('anyone can record a visit; nobody but the function can read or write the c
   await assert.rejects(as(db, null, () => q('select record_visit($1, $2)', ['home', 'short'])));
 });
 
-test('staff get the figures; learners and visitors do not', async () => {
+test('staff get the figures (their own learner accounts left out); learners and visitors do not', async () => {
   const r = await as(db, user(EDITOR), () => q('select admin_stats() as s'));
   const s = r.rows[0].s;
   assert.equal(s.learners.total, 1);

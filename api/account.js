@@ -90,7 +90,10 @@ async function findUser(addr) {
   }
   return null;
 }
-const profileOf = c => ({ name: c?.user_metadata?.name || '', email: c?.email || '', country: c?.user_metadata?.country || '', city: c?.user_metadata?.city || '' });
+// a staff member's own learner account (made by api/admin.js, 'POST learner/open') shows their staff address
+const profileOf = c => ({ name: c?.user_metadata?.name || '', email: c?.user_metadata?.shown_email || c?.email || '', country: c?.user_metadata?.country || '', city: c?.user_metadata?.city || '',
+  ...(c?.app_metadata?.staff_of ? { staff: true } : {}) });
+const STAFF_HINT = 'This is a staff account. To use the site as a learner, sign in at /admin/ and choose "View as learner".';
 
 /* ---------------------------------------------------------------- routes */
 const routes = {
@@ -133,7 +136,7 @@ const routes = {
     }
     const kind = jwtPayload(data.session.access_token)?.app_metadata?.kind;
     await c.auth.signOut({ scope: 'local' }).catch(() => {});   // the password step gives no session of its own
-    if (kind !== 'learner') throw new HttpError(403, 'This is a staff account. Staff sign in at /admin/.');
+    if (kind !== 'learner') throw new HttpError(403, STAFF_HINT);
     await note('signin', addr, ip, true);
     await sendCode(addr, ip);
     send(res, 200, { next: 'code', email: addr });
@@ -154,7 +157,7 @@ const routes = {
     const { data, error } = await anonClient().auth.verifyOtp({ email: addr, token: code, type: 'email' });
     if (error || !data?.session) { await note('verify', addr, ip, false); throw new HttpError(401, 'That code is not right, or it has expired. Ask for a new one.'); }
     const claims = jwtPayload(data.session.access_token);
-    if (claims?.app_metadata?.kind !== 'learner') throw new HttpError(403, 'This is a staff account. Staff sign in at /admin/.');
+    if (claims?.app_metadata?.kind !== 'learner') throw new HttpError(403, STAFF_HINT);
     if (claims.app_metadata.verified === false) {
       // the code proved the address: from now on a new sign-up with it is refused
       const { error: e2 } = await serviceClient().auth.admin.updateUserById(claims.sub, { app_metadata: { kind: 'learner', verified: true } });
