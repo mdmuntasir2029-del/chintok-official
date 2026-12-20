@@ -38,7 +38,7 @@ The only place that holds the whole run of papers (BdMO 2004 to 2026, BdPhO 2012
 ## Brand Commitments
 
 - Independent and not affiliated with BdMO or BdPhO: no logos, crests, seals or anything that looks official.
-- Not childish or gamified: no mascots, badges or streaks.
+- Not childish or gamified: no mascots or badges. (A signed-in learner's practice streak is kept, owner, 2026-12-20.)
 - Not a generic tech-startup look: no gradients, glow or the earlier purple accent.
 
 ## Evidence on Hand

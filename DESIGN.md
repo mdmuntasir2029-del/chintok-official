@@ -145,7 +145,7 @@ The site is a Bangladeshi exercise book. The page is white, the ink is ballpoint
 
 Density is moderate and ruled: content sits in one column to the right of an empty left gutter, separated by hairlines rather than boxes. Panels are a navy rule on top with no frame. Everything is flat. There are no gradients in the chrome, no glass and (apart from two overlays noted below) no shadows. Depth is made of rules, tints and the navy shell.
 
-The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, dark product-page heroes, soft rounded cards, mascots, badges and streaks, and anything that looks like an official BdMO or BdPhO mark (PRODUCT.md brand commitments).
+The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, dark product-page heroes, soft rounded cards, mascots and badges, and anything that looks like an official BdMO or BdPhO mark (PRODUCT.md brand commitments).
 
 **Key Characteristics:**
 - Ruled paper under every view, fixed to the screen (a position: fixed body::before layer, 28px pitch): only the content scrolls over it. Sticky bars paint the same --paper with background-attachment: fixed so the lines run on behind them. Inputs, chips and pictures sit on it as solid white. Bands are never tinted, so the ruling runs unbroken.
@@ -285,7 +285,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 - **Don't** use red for anything other than tick, current-tab foot, focus and the marked-done state.
 - **Don't** add gradients, glow, glass, blur or purple and indigo accents to chrome or panels.
 - **Don't** add a second typeface, all-caps labels or decorative eyebrow lines above headings.
-- **Don't** add logos, crests, seals, mascots, badges or streaks; the site is not affiliated with BdMO or BdPhO.
+- **Don't** add logos, crests, seals, mascots or badges; the site is not affiliated with BdMO or BdPhO.
 - **Don't** round corners beyond 4px or wrap panels in cards.
 - **Don't** invent counts, testimonials or endorsements.
 
