@@ -429,7 +429,7 @@ window.LEARN = (function () {
   });
   function pastTests() {
     if (!signedIn() || !S.data.tests.length) return '';
-    return '<div class="wrap"><h2 class="h2">Past tests</h2><ul class="rows">' + S.data.tests.slice(0, 10).map(t => {
+    return '<div class="wrap mesec"><h2 class="h2">Past tests</h2><ul class="rows">' + S.data.tests.slice(0, 10).map(t => {
       const n = t.keys.length, sol = t.keys.filter(k => t.res[k] === 'solved').length;
       return '<li class="prow"><div><div class="t">' + esc(t.title) + '</div><div class="m">' + new Date(t.t).toLocaleDateString('en-GB') + ', ' + n + ' problems in ' + Math.round(t.used / 60000) + ' of ' + t.mins + ' minutes</div></div><div class="acts"><b>' + sol + ' of ' + n + ' solved</b></div></li>';
     }).join('') + '</ul></div>';
@@ -452,26 +452,26 @@ window.LEARN = (function () {
     }).join('');
     const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
     const days = new Set(S.data.days);
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks, reminders, saved problems and collections are kept in your account.' + (S.user.staff ? ' This is your own learner account as staff: it is kept apart from your staff login and left out of the admin panel\'s learner figures.' : '') + '</p><p><button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks and sets are kept in your account.</p>' + (S.user.staff ? '<p class="small muted">Your own learner account as staff: kept apart from your staff login and left out of the admin panel\'s learner figures.</p>' : '') + '<p class="mehead-acts">' + (S.user.staff ? '<a class="btn sm pressable" href="/admin/">Admin panel</a>' : '') + '<button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
       '<div class="wrap me-grid">' +
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
         '<p class="small muted">A day counts when you mark a problem or take a timed test.</p></section>' +
       '<section class="mebox"><h2 class="h3">Problem of the day</h2>' + ['BdMO', 'BdPhO'].map(o => { const r = potd(o); return r ? '<p><a href="#similar-' + simId(r.key) + '" data-potd="' + o + '">' + esc(o + ': ' + OM.paperHead(r.p) + ' ' + OM.catLabel(r.cat) + ', problem ' + r.num) + '</a><br><span class="small muted">' + esc(r.prim.map(OM.tagLabel).join(', ')) + '</span></p>' : ''; }).join('') + '</section>' +
-      '<section class="mebox"><h2 class="h3">Marked</h2><p><a href="#problems-' + ME.o.toLowerCase() + '" data-status="solved">' + count('solved') + ' solved</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="attempted">' + count('attempted') + ' attempted</a>, <a href="#problems-' + ME.o.toLowerCase() + '" data-status="stuck">' + count('stuck') + ' stuck</a>.</p><p class="small muted">Each count opens them on Problems, filtered by "My marks".</p></section>' +
+      '<section class="mebox"><h2 class="h3">Marked</h2><ul class="mestats">' + [['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']].map(([s, l]) => '<li><a href="#problems-' + ME.o.toLowerCase() + '" data-status="' + s + '" title="Open them on Problems"><span class="big">' + count(s) + '</span><span class="small">' + l + '</span></a></li>').join('') + '</ul></section>' +
       '</div>' +
-      '<div class="wrap" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
-      '<div class="wrap"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
+      '<div class="wrap mesec" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Remind me in" 3, 7 or 21 days.</p>') + '</div>' +
+      '<div class="wrap mesec"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
-        '<p class="small muted"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
-      '<div class="wrap"><h2 class="h2">Saved problems and collections</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
+        '<p class="small muted melegend"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
+      '<div class="wrap mesec"><h2 class="h2">Saved problems and collections</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
         (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
       pastTests() +
-      '<div class="wrap"><h2 class="h2">Account</h2><form class="acctform" id="me-profile" novalidate>' +
+      '<div class="wrap mesec"><details class="meacct"><summary class="h2">Account</summary><form class="acctform" id="me-profile" novalidate>' +
         '<label>Full name <input class="input" name="name" maxlength="80" value="' + esc(S.user.name) + '" required></label>' +
         '<label>Country <span class="muted">(optional)</span> <input class="input" name="country" maxlength="60" value="' + esc(S.user.country || '') + '"></label>' +
         '<label>City <span class="muted">(optional)</span> <input class="input" name="city" maxlength="80" value="' + esc(S.user.city || '') + '"></label>' +
-        '<div class="setacts"><button type="submit" class="btn sm pressable">Save details</button><button type="button" class="btn ghost sm pressable" id="me-out">Sign out</button><button type="button" class="btn ghost sm pressable danger" id="me-del">Delete my account</button></div><p class="small muted" id="me-msg" role="status"></p></form></div>';
+        '<div class="setacts"><button type="submit" class="btn sm pressable">Save details</button><button type="button" class="btn ghost sm pressable" id="me-out">Sign out</button><button type="button" class="btn ghost sm pressable danger" id="me-del">Delete my account</button></div><p class="small muted" id="me-msg" role="status"></p></form></details></div>';
     syncNote();
     const oSeg = $('#me-o'); OM.bindSeg(oSeg, val => { ME.o = val; ME.cat = val === 'BdMO' ? 'Secondary' : 'C'; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); }); OM.placeThumb(oSeg, false);
     $('#me-cat').addEventListener('change', e => { ME.cat = e.target.value; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); });
@@ -501,7 +501,7 @@ window.LEARN = (function () {
   function openStaffLearner() {
     return fetch('/api/admin/learner/open', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-OM-Admin': '1' }, body: '{}' })
       .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || ''); e.status = r.status; throw e; } return api('GET', 'me'); }))
-      .then(r => { setUser(r.user, r.data); if (!r.data) save(); refresh(); });
+      .then(r => { setUser(r.user, r.data); if (!r.data) save(); });
   }
   const staffFail = e => e.status === 401 || e.status === 403
     ? 'You are not signed in to the admin panel on this browser. Sign in at /admin/, then press "View as learner" there.'
@@ -511,7 +511,8 @@ window.LEARN = (function () {
     // #account-staff: "View as learner" in the admin panel's header links here
     if (tokens[0] === 'staff') {
       v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Your learner account</h1><p class="lede" id="acc-staff-open" role="status">Opening your learner account...</p></div>';
-      openStaffLearner().then(() => { location.replace('#me'); })
+      // the address leaves #account-staff before the redraw, or the redraw would open the account a second time
+      openStaffLearner().then(() => { history.replaceState(null, '', '#me'); refresh(); })
         .catch(e => { const m = $('#acc-staff-open'); if (m) m.textContent = staffFail(e); });
       return;
     }
@@ -556,7 +557,7 @@ window.LEARN = (function () {
     if (sb) sb.addEventListener('click', () => {
       const m = $('#acc-staff-msg'); sb.disabled = true; m.textContent = 'Opening your learner account...';
       const back = store.get(BACK);
-      openStaffLearner().then(() => { store.set(BACK, null); location.hash = back && !/^#account/.test(back) ? back.slice(1) : 'me'; })
+      openStaffLearner().then(() => { store.set(BACK, null); history.replaceState(null, '', back && !/^#account/.test(back) ? back : '#me'); refresh(); })
         .catch(e => { sb.disabled = false; m.textContent = staffFail(e); });
     });
     const f = $('#acc-form');
