@@ -371,7 +371,8 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 /* the teacher's tick, hung in the margin beside a done problem */
 .pcard.is-done::before { content: ""; position: absolute; left: -34px; top: 24px; width: 24px; height: 24px; background: var(--red); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5l5.5 5.5L21 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (max-width: 760px) { .pcard.is-done::before { left: -38px; width: 16px; height: 16px; top: 29px; } }
-.pcard .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.pcard .top { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.pcard .top .catname { margin-left: auto; }
 .pcard .no { font-size: 30px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .pcard .catname { font-size: 14px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
 .pcard .no span { font-size: 17px; font-weight: 500; color: var(--ink2); }
@@ -546,7 +547,7 @@ p, li { text-wrap: pretty; }
 .empty-state .tries { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 
 /* ---------- a problem with no picture yet */
-.nopic { margin: 2px 0 0; border-radius: 2px; padding: 18px; border: 1.5px dashed var(--line); font-size: 15px; color: var(--ink2); }
+.nopic { margin: 2px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); font-size: 15px; color: var(--ink2); }
 .nopic strong { color: var(--ink); font-weight: 600; }
 .pcard .catname .cls { font-weight: 400; }
 
@@ -691,6 +692,7 @@ p, li { text-wrap: pretty; }
 .input[type="search"], .qsearch .input { max-width: 100%; }
 .pcard .top { flex-wrap: wrap; }
 .pcard .catname { white-space: normal; text-align: right; margin-left: auto; }
+@media (max-width: 600px) { .pcard .top { gap: 2px 12px; } .pcard .top .catname { margin-left: 0; text-align: left; flex-basis: 100%; } }
 
 .lockbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1.5px dashed var(--line); border-radius: var(--radius); background: transparent; color: var(--ink2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; opacity: .62; transition: opacity 160ms ease, border-color 160ms ease; }
 .lockbtn .lock { flex: none; color: var(--ink2); }
