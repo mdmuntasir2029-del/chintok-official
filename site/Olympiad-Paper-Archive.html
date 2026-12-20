@@ -298,6 +298,15 @@ p { margin: 0 0 14px; }
 .toolbar { position: sticky; top: var(--navh, 66px); z-index: 40; background: var(--paper); background-attachment: fixed; border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .toolbar { position: static; } }
 .toolbar .wrap { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding-top: 12px; padding-bottom: 12px; }
+@media (max-width: 640px) {
+  /* phones: the paper filters sit two to a row instead of one ragged column */
+  #paper-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  #paper-filters .seg { grid-row: 1; grid-column: 1 / -1; justify-self: start; }
+  #paper-filters #pf-clear { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; }
+  #paper-filters #pf-c, #paper-filters .input { grid-column: 1 / -1; }
+  #paper-filters .input { order: 1; width: 100%; }
+  #paper-filters select { width: 100%; min-width: 0; }
+}
 .field { display: flex; flex-direction: column; gap: 4px; }
 .qsearch .input { width: 13em; }
 .field label, .flabel { font-size: 14px; color: var(--ink2); font-weight: 500; }
@@ -341,16 +350,24 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .yeargroup h2 { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; font-size: clamp(32px, 4.2vw, 46px); line-height: 1; font-variant-numeric: tabular-nums; padding-bottom: 10px; border-bottom: 1.5px solid var(--navy); }
 .yeargroup h2 .muted { font-size: 16px; font-weight: 500; }
 .rows { list-style: none; margin: 0; padding: 0; }
-.prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.srclk { font-size: 14px; color: var(--ink2); min-height: 44px; display: inline-flex; align-items: center; }
+.srclk:hover { color: var(--navy); }
 .prow .t { font-size: 18px; font-weight: 600; }
 .prow .t .cat { font-weight: 400; color: var(--ink2); }
 .prow .m { font-size: 15px; color: var(--ink2); margin-top: 2px; }
-.prow .acts { display: flex; gap: 18px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.prow .acts { display: flex; gap: 8px 16px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .tlink { font-size: 15px; font-weight: 600; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; background: var(--bg); padding: 0 6px; margin: 0 -6px; border-radius: 4px; }
 .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 2px; font-size: 12px; font-weight: 700; background: var(--bg2); color: var(--ink2); margin-right: 6px; vertical-align: 2px; white-space: nowrap; border: 1px solid var(--hair); }
 .badge.off { background: var(--accent-soft); color: var(--navy); border-color: transparent; }
 .badge.sec { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
-@media (max-width: 640px) { .prow { grid-template-columns: 1fr; } .prow .acts { justify-content: flex-start; } }
+/* a break that only phones use: links on one line, the buttons on the next */
+.prow .brk { display: none; }
+@media (max-width: 640px) {
+  .prow { grid-template-columns: 1fr; gap: 2px; }
+  .prow .acts { justify-content: flex-start; gap: 4px 16px; }
+  .prow .acts .brk { display: block; flex-basis: 100%; height: 0; }
+}
 .more { display: flex; justify-content: center; padding: 26px 0 10px; }
 .empty-state { padding: 48px 0; text-align: center; color: var(--ink2); }
 
@@ -372,10 +389,6 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 2px; font-size: 14px; font-weight: 500; background: var(--bg2); border: 1px solid var(--hair); }
 .tag.sec { background: transparent; border-color: var(--line); color: var(--ink2); }
 .tag .sw { flex: none; width: 8px; height: 8px; border-radius: 1px; }
-/* beside the topics: opens the report form with "Suggest a different topic" already chosen */
-.topicbtn { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px dashed var(--line); border-radius: 2px; background: transparent; color: var(--navy); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-.topicbtn:hover { border-style: solid; border-color: var(--navy); }
-@media (pointer: coarse) { .topicbtn { min-height: 36px; } }
 /* the problem as printed: white like the paper, whatever the theme */
 .pic { position: relative; margin: 2px 0 0; border-radius: 2px; overflow: hidden; background: #ffffff; box-shadow: 0 0 0 1px var(--line); }
 .pic img { display: block; width: 100%; height: auto; }
@@ -396,7 +409,23 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .staffmark { font-weight: 600; color: var(--warn-ink); background: var(--warn-bg); border-radius: 2px; padding: 0 6px; }
 .staffbar { position: fixed; z-index: 95; left: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid color-mix(in srgb, var(--warn-ink) 30%, transparent); border-radius: 4px; padding: 8px 12px; font-size: 13px; box-shadow: 0 6px 18px rgba(17, 26, 58, 0.16); max-width: calc(100vw - 24px); }
 .staffbar a { color: inherit; font-weight: 600; }
-.pcard .acts { margin-top: 4px; display: flex; gap: 10px; flex-wrap: nowrap; align-items: center; }
+/* the card's foot: one row of everything a visitor can do with the problem, "Report a mistake" last and quietest */
+.pcard .acts { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.pcard .acts .lacts { display: contents; }
+.pcard .acts .repbtn { margin: 0 0 0 auto; align-self: center; }
+.markseg.is-locked { border-style: dashed; opacity: .62; transition: opacity 160ms ease; }
+.markseg.is-locked:hover, .markseg.is-locked:focus-within { opacity: 1; }
+.markseg.is-locked .lockbtn { border: 0; border-left: 1.5px dashed var(--line); border-radius: 0; opacity: 1; }
+.markseg.is-locked .lockbtn:first-child { border-left: 0; }
+.markseg.is-locked .lockbtn:not(:first-child) .lock { display: none; }
+@media (max-width: 640px) {
+  /* phones: Open and Save first, then the marks across the width, then Similar and the report link */
+  .pcard .acts .markseg { order: 1; flex: 1 1 100%; }
+  .pcard .acts .remind { order: 1; }
+  .pcard .acts .simlk, .pcard .acts .simlink, .pcard .acts .repbtn { order: 2; }
+  .pcard .acts .markseg > * { flex: 1 1 0; justify-content: center; padding: 0 6px; }
+}
+@media (max-width: 360px) { .pcard .acts .markseg > * { font-size: 13px; padding: 0 2px; gap: 4px; } }
 
 /* ---------- topic charts */
 .piegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 24px; padding-top: 18px; }
@@ -513,7 +542,6 @@ p, li { text-wrap: pretty; }
 .qpresets .chip { background: var(--accent-soft); border-color: transparent; color: var(--navy); font-weight: 600; }
 .qpresets .chip:hover { border-color: var(--navy); }
 .qpresets .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--navy-ink); }
-.catkey { margin: 8px 0 0; font-size: 14px; color: var(--ink2); }
 .sumbar { position: sticky; top: var(--navh, 66px); z-index: 30; background: var(--paper); background-attachment: fixed; border-bottom: 1.5px solid var(--navy); margin-top: 8px; }
 .sumbar:focus { outline: none; }
 .suminner { display: flex; align-items: center; gap: 6px 14px; min-height: 60px; padding: 8px 0; flex-wrap: wrap; }
@@ -575,9 +603,13 @@ p, li { text-wrap: pretty; }
 /* ---------- home: straight into the problems */
 .nw { white-space: nowrap; }
 @media (max-width: 480px) { .search .btn { padding: 0 18px; } }
-.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 18px; max-width: 760px; }
+.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
 .quick .btn { height: 44px; }
-.qlink { color: var(--navy); font-size: 16px; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; background: var(--bg); padding: 0 6px; margin: 0 -6px; border-radius: 4px; }
+.quick .qrow { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quick .qlabel { font-size: 15px; color: var(--ink2); margin-right: 4px; }
+.qchip .ct { color: var(--navy); opacity: .75; }
+.qchip { background: var(--accent-soft); border-color: transparent; color: var(--navy); font-weight: 600; text-decoration: none; }
+.qchip:hover { border-color: var(--navy); }
 
 /* ---------- problem cards: the paper line opens the whole paper; marked done */
 .srclink { color: var(--ink); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px; text-decoration: none; background: var(--bg); padding: 0 6px; margin: 0 -6px; border-radius: 4px; }
@@ -807,7 +839,7 @@ body[data-view="account"] main { min-height: 0; }
   .lacts, .listtools, .picktray, .acctbtn { display: none !important; }
 }
 @media print {
-  .nav, .toolbar, .acts, .repbtn, .topicbtn, .repform, .more, .search, .sumbar button, .skipres { display: none !important; }
+  .nav, .toolbar, .acts, .repbtn, .repform, .more, .search, .sumbar button, .skipres { display: none !important; }
   .sumbar { position: static; }
   .view { display: block !important; animation: none !important; }
 }
@@ -882,7 +914,7 @@ body[data-view="account"] main { min-height: 0; }
       <div class="matrix-head">
         <figcaption>
           <h2 class="h3">What the archive holds, year by year</h2>
-          <p class="muted matrix-sub">Tagged problems for each category and year; the key below gives the count for each shade. An empty square means the archive has no tagged problem for it; a striped one, that no paper at all was found for that year. Select a square to see those problems.<span class="swipe"> Swipe sideways for earlier years.</span></p>
+          <p class="muted matrix-sub">Tagged problems for each category and year, shaded by count. Select a square to see those problems.<span class="swipe"> Swipe sideways for earlier years.</span></p>
         </figcaption>
       </div>
       <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="group" aria-label="Tagged problems by year and category" aria-describedby="matrix-readout"><p class="loadmsg">Loading the archive...</p></div></div>
@@ -900,8 +932,7 @@ body[data-view="account"] main { min-height: 0; }
 
   <div class="band alt">
     <div class="wrap">
-      <h2 class="title">Where to start</h2>
-      <p class="lede lede-gap">Students, coaches and organisers come here for different things.</p>
+      <h2 class="title lede-gap">Where to start</h2>
       <ul class="startlist" id="startlist"></ul>
     </div>
   </div>
@@ -1546,10 +1577,11 @@ function renderHome() {
 
   // straight into the problems: the same ready-made selections as on the Problems page
   $('#home-quick').innerHTML = '<a class="btn line pressable" href="#problems">Browse problems by topic</a>' +
+    '<div class="qrow"><span class="qlabel">Or start with</span>' +
     PRESETS.BdMO.slice(0, 2).concat(PRESETS.BdPhO.slice(0, 1)).map(([l, pr]) => {
       const o = PRESETS.BdMO.some(x => x[1] === pr) ? 'BdMO' : 'BdPhO';
-      return '<a class="qlink" href="#' + presetHash(o, pr) + '">' + esc(presetName(o, l, pr)) + '</a>';
-    }).join('');
+      return '<a class="chip qchip pressable" href="#' + presetHash(o, pr) + '">' + esc(l) + (pr.recent ? ' <span class="ct">' + presetYears(o, pr) + '</span>' : '') + '</a>';
+    }).join('') + '</div>';
 
   // where to start: one row per reader, each with a real figure from the archive
   const prim = stats(TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Primary'));
@@ -1848,9 +1880,10 @@ function paperRow(p) {
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   return '<li class="prow"><div><div class="t">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></div>' +
-    (badge || bits.length || A.local ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) +
-      (A.local ? (bits.length || badge ? '. ' : '') + '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Where it was published</a>' : '') + '</div>' : '') + '</div>' +
+    (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') + '</div>' +
+    // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
+      (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + '<i class="brk" aria-hidden="true"></i>' +
     '<a class="btn sm pressable" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
 }
 
@@ -1993,11 +2026,11 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   $(BOX + '').innerHTML = paperChip +
     '<div class="frow">' + seg('qf-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], S.o, 'Olympiad') + (share && L ? L.shareButton() : '') + '</div>' +
     '<div><p class="flabel" style="margin:0 0 8px">Start here</p><div class="chips qpresets" role="group" aria-label="Ready-made selections">' + presets + '</div></div>' +
-    '<div><p class="flabel" style="margin:0 0 8px">Category</p><div class="chips" role="group" aria-label="Category">' +
+    '<div><p class="flabel" style="margin:0 0 8px">Category' + (catKey ? ' ' + infoSign(catKey.split('; ').map(x => x + '.'), 'Which classes each category is for') : '') + '</p><div class="chips" role="group" aria-label="Category">' +
       [['', 'All']].concat(A.cats[S.o].map(c => [c, catLabel(c)])).map(([c, l]) =>
         '<button type="button" class="chip pressable" data-c="' + esc(c) + '" aria-pressed="' + (S.c === c) + '">' + esc(l) + ' <span class="ct">' + fmt(c ? (catCount[c] || 0) : pool.length) + '</span></button>').join('') +
-    '</div>' + (catKey ? '<p class="catkey">' + esc(catKey) + '</p>' : '') + '</div>' +
-    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to find problems that combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
+    '</div></div>' +
+    '<div><p class="flabel" style="margin:0 0 8px">Topic <span class="muted">(pick two to combine them)</span></p><div class="chips" role="group" aria-label="Topic">' +
       '<button type="button" class="chip pressable" data-t="" aria-pressed="' + (!S.tops.length) + '">All topics</button>' +
       A.topics[S.o].map(([t, l]) => '<button type="button" class="chip pressable" data-t="' + t + '" aria-pressed="' + S.tops.includes(t) + '"><i class="sw" style="background:' + TOPIC[t].color + '"></i>' + esc(l) + ' <span class="ct">' + fmt(topCount[t] || 0) + '</span></button>').join('') +
     '</div></div>' +
@@ -2156,8 +2189,6 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.pcard') || e.target.closest('#setrep')) return;
   const rb = e.target.closest('.repbtn');
   if (rb) { toggleReport(rb); return; }
-  const tb = e.target.closest('.topicbtn');
-  if (tb) { toggleReport(tb.closest('.pcard').querySelector('.repbtn'), 'wrong_topic'); return; }
   const rc = e.target.closest('.repcancel');
   if (rc) { const b = rc.closest('.pcard').querySelector('.repbtn'); rc.closest('.repform').remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); return; }
   const b = e.target.closest('.picmore'); if (!b) return;
@@ -2264,13 +2295,13 @@ function probCard(r) {
     '<div class="src">' + (QS.paper === null ? '<a class="srclink" href="#problems-p' + r.pi + '" title="All problems in this paper">' + head +
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
     pictureOf(r) +
-    '<div class="tags">' + tags + (r.st !== 'u' && ONLINE ? '<button type="button" class="topicbtn pressable">Suggest a different topic<span class="sr"> for problem ' + r.num + '</span></button>' : '') + '</div>' +
+    '<div class="tags">' + tags + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
-    '</div>' + (L ? L.cardActions(r) : '') +
+    (L ? L.cardActions(r) : '') +
     // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
     ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn" data-row="' + r.i + '"' +
-      ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</li>';
+      ' aria-expanded="false">Report a mistake<span class="sr"> in problem ' + r.num + '</span></button>' : '') + '</div></li>';
 }
 
 /* ============================================================ TOPIC FREQUENCY */
