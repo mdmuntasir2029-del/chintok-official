@@ -12,6 +12,14 @@
   var ME = null;           // { profile, aal, idle_minutes }
   var dirty = false;       // unsaved changes on the current form
 
+  // On phones the wide tables stack, one card per row (admin.css); each cell is labelled with its column's heading.
+  new MutationObserver(function () {
+    $$('table.audit td:not([data-l])').forEach(function (td) {
+      var head = td.closest('table').querySelectorAll('thead th')[td.cellIndex];
+      td.setAttribute('data-l', head ? head.textContent : '');
+    });
+  }).observe(view, { childList: true, subtree: true });
+
   var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ']];
   var GROUPS = [['header', 'Header'], ['footer_primary', 'Footer, primary'], ['footer_legal', 'Footer, legal']];
   var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };

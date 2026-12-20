@@ -66,6 +66,19 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 table.audit { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.audit th, table.audit td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
 table.audit th { color: var(--ink2); font-weight: 600; font-size: 13px; }
+@media (max-width: 640px) {
+  .awrap { padding: 0 16px; }
+  .panel { padding: 16px; }
+  #amain h1 { font-size: 28px; }
+  table.audit thead { display: none; }
+  table.audit, table.audit tbody, table.audit tr, table.audit td { display: block; width: 100%; }
+  table.audit tr { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+  table.audit td { border: 0; padding: 3px 0 3px 7.5em; overflow-wrap: anywhere; }
+  table.audit td::before { content: attr(data-l); float: left; width: 7em; margin-left: -7.5em; color: var(--ink2); font-size: 12px; font-weight: 600; line-height: 1.9; }
+  table.audit td[data-l=""] { padding-left: 0; }
+  table.audit td[colspan] { padding-left: 0; }
+  table.audit td[colspan]::before { content: none; }
+}
 table.audit details pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 280px; overflow: auto; background: var(--bg2); padding: 8px; border-radius: 8px; }
 .qr { background: #fff; border-radius: 12px; padding: 12px; width: 220px; height: 220px; }
 .qr img { width: 100%; height: 100%; }
