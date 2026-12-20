@@ -43,6 +43,16 @@ const api = {
   'GET users': () => ({ users: [{ id: 'u1', email: 'super@example.org', display_name: 'Test Super Admin', role: 'super_admin', active: true }, { id: 'u2', email: 'editor@example.org', display_name: 'Test Editor', role: 'editor', active: true }] }),
   'GET audit': () => ({ rows: [{ id: 3, at: now, actor_email: 'super@example.org', action: 'publish', summary: 'menu_item m1', before: { published: null }, after: { published: { label: 'Papers' } } }] }),
   'GET staff/extras': () => extras,
+  // Users: learner accounts and the Super Admin's sign-in controls (made-up accounts)
+  'GET learners': q => { const all = [
+      { id: 'l1', email: 'student1@example.org', name: 'Test Student One', kind: 'learner', staff_of: null, confirmed: true, created_at: now, last_sign_in_at: now, blocked: null, banned_until: null },
+      { id: 'l2', email: 'student2@example.org', name: 'Test Student Two', kind: 'learner', staff_of: null, confirmed: true, created_at: now, last_sign_in_at: null, blocked: 'banned', banned_until: new Date(Date.now() + 6 * 864e5).toISOString() },
+      { id: 'l3', email: 'student3@example.org', name: '', kind: 'learner', staff_of: null, confirmed: false, created_at: now, last_sign_in_at: null, blocked: 'disabled', banned_until: '2126-12-20T00:00:00Z' },
+      { id: 'l4', email: 'super@example.org', name: 'Test Super Admin', kind: 'learner', staff_of: 'u1', confirmed: true, created_at: now, last_sign_in_at: now, blocked: null, banned_until: null }];
+    const t = (q.get('q') || '').toLowerCase(), hits = all.filter(a => !t || a.email.includes(t) || a.name.toLowerCase().includes(t));
+    return { learners: hits, matched: hits.length, total: all.length }; },
+  'POST accounts/block': () => ({ account: {}, sessions_ended: true }),
+  'POST accounts/password': () => ({ ok: true, sessions_ended: true }),
   // the staff member's own learner account (api/admin.js): signs the preview in as that learner
   'POST learner/open': () => { const e = 'staff-u1@learner.chintok.invalid';
     learners[e] = learners[e] || { user: { name: 'Test Super Admin', email: 'super@example.org', country: '', city: '', staff: true }, pw: null, data: null, ok: true };

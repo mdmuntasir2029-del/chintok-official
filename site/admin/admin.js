@@ -44,16 +44,6 @@
   }
   function fail(e) { if (!e.handled) toast(e.message, true); }
 
-  /* your own learner account (api/admin.js 'POST learner/open'): the site opens signed in to it in a new tab.
-     The tab is opened at once, so pop-up blockers allow it, then sent to My progress when the account is ready. */
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#as-learner'); if (!b) return;
-    var w = window.open('', '_blank'); b.disabled = true;
-    api('POST', 'learner/open', {}).then(function () {
-      try { localStorage.setItem('learner-in', 'true'); localStorage.removeItem('learner-v1'); } catch (er) { /* private mode */ }
-      if (w) w.location.href = '/#me'; else location.href = '/#me';
-    }).catch(function (er) { if (w) w.close(); fail(er); }).then(function () { b.disabled = false; });
-  });
   var when = function (iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
   var canPublish = function () { return ME && (ME.profile.role === 'editor' || ME.profile.role === 'super_admin'); };
   var isSuper = function () { return ME && ME.profile.role === 'super_admin'; };
@@ -270,7 +260,7 @@
   }
 
   var ACTION = { insert: 'created', update: 'edited', delete: 'deleted', publish: 'published', unpublish: 'unpublished', show: 'showed', hide: 'hid', role_change: 'changed the role of',
-    login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts', learner_open: 'opened their learner account' };
+    login: 'signed in', logout: 'signed out', logout_all: 'signed out on all devices', login_failed: 'failed sign-in for', mfa_enrolled: 'turned on two-step sign-in', mfa_verified: 'passed two-step sign-in', preview: 'previewed drafts', learner_open: 'opened their learner account', account_ban: 'banned', account_disable: 'disabled', account_unban: 'unbanned', account_password: 'set the password of' };
   function activityList(rows) {
     if (!rows.length) return '<p class="muted">Nothing yet.</p>';
     return '<ul class="list">' + rows.map(function (r) {
@@ -494,6 +484,40 @@
   }
 
   /* ------------------------------------------------------------ users */
+  // Staff, and (since 2026-12-20) every learner account. A Super Admin can ban (1, 7 or 30 days), disable (until
+  // turned back on), unban and set the password of any account but their own (api/admin.js, accounts/...).
+  var LQ = '';
+  var day = function (iso) { return iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''; };
+  function blockBadge(a) {
+    if (a.blocked === 'banned') return ' <span class="status hidden">Banned until ' + esc(when(a.banned_until)) + '</span>';
+    if (a.blocked === 'disabled') return ' <span class="status hidden">Disabled</span>';
+    return '';
+  }
+  function acctControls(a, who) {
+    var blocked = !!a.blocked;
+    return '<details class="acctctl"><summary>Sign-in controls</summary><div class="acctctl-body">' +
+      '<p class="small muted">Each of these also signs ' + esc(who) + ' out on every device.</p>' +
+      '<div class="acctrow"><span>Ban for</span>' + [1, 7, 30].map(function (d) { return '<button class="btn ghost sm" type="button" data-acct="ban" data-days="' + d + '" data-id="' + a.id + '">' + d + (d === 1 ? ' day' : ' days') + '</button>'; }).join('') + '</div>' +
+      '<div class="acctrow">' + (blocked ? '<button class="btn sm" type="button" data-acct="unban" data-id="' + a.id + '">' + (a.blocked === 'disabled' ? 'Enable account' : 'Unban now') + '</button>' : '') +
+        (a.blocked === 'disabled' ? '' : '<button class="btn ghost sm danger" type="button" data-acct="disable" data-id="' + a.id + '">Disable account</button>') + '</div>' +
+      '<form class="acctrow" data-pw="' + a.id + '"><label class="sr" for="pw-' + a.id + '">New password for ' + esc(who) + '</label>' +
+        '<input id="pw-' + a.id + '" type="text" autocomplete="off" spellcheck="false" minlength="8" maxlength="128" placeholder="New password (8 or more characters)">' +
+        '<button class="btn ghost sm" type="submit">Set password</button></form>' +
+      '</div></details>';
+  }
+  function learnerList(r) {
+    var box = $('#lrows'); if (!box) return;
+    $('#lcount').textContent = r.total ? (LQ ? r.matched + ' of ' + r.total + ' learner accounts match.' : r.total + (r.total === 1 ? ' learner account.' : ' learner accounts.')) + (r.matched > r.learners.length ? ' The ' + r.learners.length + ' newest are shown.' : '') : 'No learner accounts yet.';
+    box.innerHTML = r.learners.map(function (a) {
+      return '<li><span class="grow"><b>' + esc(a.name || a.email) + '</b>' + (a.staff_of ? ' <span class="status">Staff member\'s learner account</span>' : '') +
+        (a.confirmed ? '' : ' <span class="status pending">Email not confirmed</span>') + blockBadge(a) +
+        '<br><span class="meta">' + esc(a.email) + ' &middot; joined ' + esc(day(a.created_at)) + (a.last_sign_in_at ? ' &middot; last sign-in ' + esc(day(a.last_sign_in_at)) : '') + '</span></span>' +
+        acctControls(a, a.name || a.email) + '</li>';
+    }).join('');
+  }
+  function loadLearners() {
+    api('GET', 'learners' + (LQ ? '?q=' + encodeURIComponent(LQ) : '')).then(learnerList).catch(function (e) { var c = $('#lcount'); if (c) c.textContent = e.message; });
+  }
   function viewUsers() {
     if (!isSuper()) return viewDashboard();
     view.innerHTML = '<h1>Users</h1><p class="muted">Loading...</p>';
@@ -502,15 +526,20 @@
         '<div class="split2"><div class="panel"><h2>Staff</h2><ul class="list">' + r.users.map(function (u) {
           var me = u.id === ME.profile.id;
           return '<li data-uid="' + u.id + '"><span class="grow"><b>' + esc(u.display_name || u.email) + '</b>' + (me ? ' <span class="status">you</span>' : '') + '<br><span class="meta">' + esc(u.email) + '</span>' +
-            (u.active ? '' : ' <span class="status hidden">Inactive</span>') + '</span>' +
+            (u.active ? '' : ' <span class="status hidden">Inactive</span>') + blockBadge(u) + '</span>' +
             '<label class="sr" for="role-' + u.id + '">Role of ' + esc(u.email) + '</label><select id="role-' + u.id + '" data-role="' + u.id + '">' +
             Object.keys(ROLE).map(function (k) { return '<option value="' + k + '"' + (k === u.role ? ' selected' : '') + '>' + ROLE[k] + '</option>'; }).join('') + '</select>' +
-            (me ? '' : '<button class="btn ghost sm" type="button" data-active="' + u.id + '" data-on="' + (u.active ? '0' : '1') + '">' + (u.active ? 'Deactivate' : 'Activate') + '</button>') + '</li>';
-        }).join('') + '</ul></div>' +
+            (me ? '' : '<button class="btn ghost sm" type="button" data-active="' + u.id + '" data-on="' + (u.active ? '0' : '1') + '">' + (u.active ? 'Deactivate' : 'Activate') + '</button>' + acctControls(u, u.display_name || u.email)) + '</li>';
+        }).join('') + '</ul><p class="small muted">Deactivate takes away staff access only. Ban and Disable stop the person signing in at all.</p></div>' +
         '<form class="form panel" id="inv"><h2>Invite someone</h2>' + field('iemail', 'Email', '', { type: 'email' }) + field('iname', 'Name', '', { max: 80 }) +
           '<div class="fld"><label for="irole">Role</label><select id="irole"><option value="author">Author</option><option value="editor">Editor</option><option value="super_admin">Super Admin</option></select></div>' +
           '<p class="small muted">They get an email with a link to choose a password. Super Admins also set up two-step sign-in.</p>' +
-          '<div class="actions"><button class="btn" type="submit">Send invitation</button></div></form></div>';
+          '<div class="actions"><button class="btn" type="submit">Send invitation</button></div></form></div>' +
+        '<section class="panel learners"><h2>Learners</h2><p class="small muted" id="lcount" role="status">Loading...</p>' +
+          '<form class="acctrow" id="lsearch" role="search"><label class="sr" for="lq">Find a learner by email or name</label><input id="lq" type="search" placeholder="Find by email or name" value="' + esc(LQ) + '"><button class="btn ghost sm" type="submit">Find</button></form>' +
+          '<ul class="list" id="lrows"></ul></section>';
+      loadLearners();
+      $('#lsearch').addEventListener('submit', function (e) { e.preventDefault(); LQ = val('lq').trim(); loadLearners(); });
       $$('[data-role]', view).forEach(function (s) {
         var before = s.value;
         s.addEventListener('change', function () {
@@ -521,10 +550,36 @@
       $$('[data-active]', view).forEach(function (b) {
         b.addEventListener('click', function () {
           var on = b.dataset.on === '1';
-          if (!on && !confirm('Deactivate this account? They are signed out everywhere and cannot sign in until activated again.')) return;
+          if (!on && !confirm('Deactivate this account? They lose staff access and are signed out everywhere until activated again.')) return;
           api('POST', 'users/update', { id: b.dataset.active, active: on }).then(function () { toast(on ? 'Activated.' : 'Deactivated.'); viewUsers(); }).catch(fail);
         });
       });
+      // ban, disable, unban, and set a password: for staff and learners alike (bound once: the view outlives each redraw)
+      if (!viewUsers.bound) { viewUsers.bound = true;
+      view.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-acct]'); if (!b) return;
+        var act = b.dataset.acct, days = +b.dataset.days || 0;
+        var ask = act === 'ban' ? 'Ban this account for ' + days + (days === 1 ? ' day' : ' days') + '? They are signed out everywhere and cannot sign in until it ends.'
+          : act === 'disable' ? 'Disable this account? They are signed out everywhere and cannot sign in until a Super Admin enables it again.' : '';
+        if (ask && !confirm(ask)) return;
+        busy(b, true);
+        api('POST', 'accounts/block', { id: b.dataset.id, action: act, days: days }).then(function (r) {
+          toast(act === 'ban' ? 'Banned.' : act === 'disable' ? 'Disabled.' : 'They can sign in again.');
+          if (!r.sessions_ended && act !== 'unban') toast('Blocked, but their open sessions could not be ended: run migration 0007. They are signed out within the hour.', true);
+          viewUsers();
+        }).catch(function (er) { busy(b, false); fail(er); });
+      });
+      view.addEventListener('submit', function (e) {
+        var f = e.target.closest('[data-pw]'); if (!f) return;
+        e.preventDefault();
+        var input = $('input', f), b = $('button', f), pw = input.value;
+        if (pw.length < 8) { toast('The password needs at least 8 characters.', true); input.focus(); return; }
+        if (!confirm('Set this password? They are signed out everywhere and must use the new one. Tell them yourself: no email is sent.')) return;
+        busy(b, true);
+        api('POST', 'accounts/password', { id: f.dataset.pw, password: pw }).then(function () { input.value = ''; busy(b, false); toast('Password set. Tell them the new password yourself.'); })
+          .catch(function (er) { busy(b, false); fail(er); });
+      });
+      }
       $('#inv').addEventListener('submit', function (e) {
         e.preventDefault(); var b = $('button[type="submit"]', e.target); busy(b, true);
         api('POST', 'users/invite', { email: val('iemail'), display_name: val('iname'), role: val('irole') }).then(function (r) { toast('Invitation sent to ' + r.invited + '.'); viewUsers(); })

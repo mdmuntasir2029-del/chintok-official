@@ -28,11 +28,11 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 .fld .hint { font-size: 13px; color: var(--ink2); }
 .fld .count { font-size: 12px; color: var(--ink2); justify-self: end; }
 .fld .count.over { color: #c4231a; font-weight: 600; }
-.fld input[type="text"], .fld input[type="email"], .fld input[type="password"], .fld input[type="url"], .fld input[type="number"], .fld input[type="datetime-local"], .fld textarea, .fld select {
+.acctrow input, .fld input[type="text"], .fld input[type="email"], .fld input[type="password"], .fld input[type="url"], .fld input[type="number"], .fld input[type="datetime-local"], .fld textarea, .fld select {
   width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
 .fld textarea { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.45; }
 .fld textarea.code { min-height: 140px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
-.fld input:focus-visible, .fld textarea:focus-visible, .fld select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.acctrow input:focus-visible, .fld input:focus-visible, .fld textarea:focus-visible, .fld select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fld .err { color: #c4231a; font-size: 13px; }
 .checkrow { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -47,12 +47,8 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 :root[data-theme="dark"] .status.draft, :root[data-theme="dark"] .status.pending { background: #3a2c08; color: #f2c55c; }
 :root[data-theme="dark"] .status.scheduled { background: #0f2747; color: #8cc0ff; }
 :root[data-theme="dark"] .status.hidden { background: #3d1512; color: #ff9b91; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .status.published { background: #12321f; color: #7fdba0; }
-  :root:not([data-theme="light"]) .status.draft, :root:not([data-theme="light"]) .status.pending { background: #3a2c08; color: #f2c55c; }
-  :root:not([data-theme="light"]) .status.scheduled { background: #0f2747; color: #8cc0ff; }
-  :root:not([data-theme="light"]) .status.hidden { background: #3d1512; color: #ff9b91; }
-}
+/* (no prefers-color-scheme rule: the panel is light unless dark is chosen, like the site; the OS setting made
+   the badges dark on a light page) */
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); flex-wrap: wrap; }
 .list li:last-child { border-bottom: 0; }
@@ -90,7 +86,6 @@ code.secret { font-size: 14px; word-break: break-all; background: var(--bg2); pa
 .callout.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .callout.ok { background: #e3f5ea; color: #116b35; }
 :root[data-theme="dark"] .callout.ok { background: #12321f; color: #7fdba0; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .callout.ok { background: #12321f; color: #7fdba0; } }
 .panel > .callout { margin: 0 0 12px; }
 .savepub .small { flex-basis: 100%; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: opacity 150ms ease; transform: translate(-50%, 0); } }
@@ -109,3 +104,17 @@ h2.sect { font-size: 20px; margin: 28px 0 12px; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 .panel h3.small { font-size: 14px; color: var(--ink2); margin: 16px 0 4px; }
 .panel h3.small:first-of-type { margin-top: 4px; }
+
+/* Users: sign-in controls for staff and learners (ban, disable, unban, set password), 2026-12-20 */
+.acctctl { flex-basis: 100%; }
+.acctctl > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--navy); width: max-content; padding: 4px 0; }
+.acctctl > summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 2px; }
+.acctctl-body { display: grid; gap: 10px; padding: 10px 0 4px 14px; border-left: 2px solid var(--hair); margin-top: 6px; }
+.acctctl-body p { margin: 0; }
+.acctrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.acctrow > span { font-size: 14px; color: var(--ink2); }
+.acctrow input { flex: 1 1 220px; min-width: 0; }
+.btn.danger { color: var(--red); border-color: var(--red); }
+.btn.danger:hover { background: var(--red-soft); }
+.panel.learners { margin-top: 20px; }
+.panel.learners #lsearch { margin: 4px 0 8px; max-width: 520px; }

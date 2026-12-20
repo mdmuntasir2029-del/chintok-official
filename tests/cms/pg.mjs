@@ -13,6 +13,8 @@ create role authenticator noinherit login; grant anon, authenticated, service_ro
 create schema auth;
 create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}',
   created_at timestamptz not null default now(), email_confirmed_at timestamptz default now());
+create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users on delete cascade);
+create table auth.refresh_tokens (id bigserial primary key, token text, user_id varchar(255), session_id uuid references auth.sessions on delete cascade, revoked boolean default false);
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create function auth.jwt() returns jsonb language sql stable as $$

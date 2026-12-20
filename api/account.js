@@ -132,6 +132,7 @@ const routes = {
     if (error) {
       await note('signin', addr, ip, false);
       if (/not confirmed/i.test(error.message || '')) { await sendCode(addr, ip); return send(res, 200, { next: 'code', email: addr }); }
+      if (/banned/i.test(error.message || '')) throw new HttpError(403, 'This account is blocked. If you think this is a mistake, write to us from Settings and help.');
       throw new HttpError(401, 'The email or password is not right.');
     }
     const kind = jwtPayload(data.session.access_token)?.app_metadata?.kind;
