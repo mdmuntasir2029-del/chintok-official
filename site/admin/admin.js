@@ -259,13 +259,21 @@
       var pageName = { home: 'Home', papers: 'Papers', problems: 'Problems', worksheet: 'Custom worksheet', test: 'Timed test', topics: 'Topic frequency', about: 'About', faq: 'FAQ', settings: 'Settings and help',
         account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set', study: 'Study plan' };
       var pv = V.pages.reduce(function (a, p) { return a + p[1]; }, 0);
+      // all-time totals and staff apart come with migration 0009
+      var split = V.views_all !== undefined, S = V.staff || {};
+      var since = function (dayIso) { return dayIso ? new Date(dayIso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'counting began'; };
       view.innerHTML = '<h1>Stats</h1><p class="lede">Learner accounts, visits and what visitors send in. Days are counted in Bangladesh time.</p>' +
         '<h2 class="sect">Learners</h2><div class="stats">' + stat(L.total, 'Learner accounts') + stat(L.new_7, 'New in the last 7 days') + stat(L.active_7, 'Practised in the last 7 days') + stat(L.active_30, 'Practised in the last 30 days') + '</div>' +
         '<div class="panel"><h2>New learner accounts per day</h2>' + dayBars(L.by_day, 'new accounts') +
           '<p class="small muted">"Practised" means the learner\'s marks or sets changed in that time. ' + f(L.pending) + ' sign-up' + (L.pending === 1 ? ' has' : 's have') + ' not been confirmed with the emailed code yet and ' + (L.pending === 1 ? 'is' : 'are') + ' not counted.</p></div>' +
-        '<h2 class="sect">Visits</h2><div class="stats">' + stat(V.views_7, 'Page views, last 7 days') + stat(V.views_30, 'Page views, last 30 days') + stat(V.visitors_7, 'Visits, last 7 days') + stat(V.visitors_30, 'Visits, last 30 days') + '</div>' +
-        '<div class="panel"><h2>Visits per day</h2>' + dayBars(V.by_day.map(function (r) { return [r[0], r[2]]; }), 'visits') +
-          '<p class="small muted">A visit is one visitor on one day: the same person on three days counts three times. A page view is each page they open. Counted by the site itself, without cookies; bots, and browsers that ask not to be tracked, are left out. Counting began when migration 0005 was run.</p></div>' +
+        '<h2 class="sect">Visits by visitors</h2><div class="stats">' + (split ? stat(V.visitors_all, 'All visits since ' + since(V.since)) : '') + stat(V.visitors_7, 'Visits, last 7 days') + stat(V.visitors_30, 'Visits, last 30 days') + '</div><div class="stats">' +
+          (split ? stat(V.views_all, 'All page views since ' + since(V.since)) : '') + stat(V.views_7, 'Page views, last 7 days') + stat(V.views_30, 'Page views, last 30 days') + '</div>' +
+        (split ? '<h2 class="sect">Visits by staff</h2><div class="stats">' + stat(S.visitors_all, 'All staff visits') + stat(S.visitors_7, 'Staff visits, last 7 days') + stat(S.visitors_30, 'Staff visits, last 30 days') + '</div><div class="stats">' +
+          stat(S.views_all, 'All staff page views') + stat(S.views_7, 'Staff page views, last 7 days') + stat(S.views_30, 'Staff page views, last 30 days') + '</div>' : '') +
+        '<div class="panel"><h2>Visits per day' + (split ? ', visitors only' : '') + '</h2>' + dayBars(V.by_day.map(function (r) { return [r[0], r[2]]; }), 'visits') +
+          '<p class="small muted">A visit is one visitor on one day: the same person on three days counts three times. A page view is each page they open. Counted by the site itself, without cookies; bots, and browsers that ask not to be tracked, are left out. Counting began when migration 0005 was run. ' +
+          (split ? 'Staff are counted apart: a visit is staff when the browser is signed in to the admin panel, or to a staff member\'s own learner account. Visits before migration 0009 could not be told apart and are counted as visitors.'
+                 : 'Run supabase/migrations/0009_visit_totals.sql to see all-time totals and staff counted apart from visitors.') + '</p></div>' +
         '<div class="split2"><div class="panel"><h2>Most opened pages, last 30 days</h2>' + (V.pages.length ? '<table class="tbl"><thead><tr><th>Page</th><th class="num">Views</th><th class="num">Share</th></tr></thead><tbody>' +
           V.pages.map(function (p) { return '<tr><td>' + esc(pageName[p[0]] || p[0]) + '</td><td class="num">' + f(p[1]) + '</td><td class="num">' + (pv ? Math.round(p[1] / pv * 100) : 0) + '%</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No visits counted yet.</p>') + '</div>' +
         '<div class="panel"><h2>Sent in by visitors</h2><h3 class="small">Visitor reports</h3><ul class="list">' + counts(d.reports, [['new', 'New'], ['fixed', 'Fixed'], ['not_a_fault', 'Not a fault']]) + '</ul>' +

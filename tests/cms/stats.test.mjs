@@ -53,3 +53,26 @@ test('one visitor counts at most 500 views a day', async () => {
   const after = (await q(`select coalesce(sum(views), 0)::int as n from site_visits`)).rows[0].n;
   assert.equal(after - before, 500);
 });
+
+test('staff are counted apart, and the all-time totals outlast the 35-day clear-out (migration 0009)', async () => {
+  const H4 = 'd'.repeat(64);
+  await as(db, null, () => q('select record_visit($1, $2, true)', ['home', H1]));   // a visitor from earlier, now signed in as staff
+  await as(db, null, () => q('select record_visit($1, $2, true)', ['papers', H1]));
+  await as(db, null, () => q('select record_visit($1, $2, $3)', ['me', H4, true]));
+  await assert.rejects(as(db, null, () => q('select * from visit_days')));
+  const stats = async () => (await as(db, user(EDITOR), () => q('select admin_stats() as s'))).rows[0].s.visits;
+  let v = await stats();
+  assert.equal(v.visitors_all, 3);           // H1, H2, H3 as visitors
+  assert.equal(v.views_all, 503);            // 3, and H3's 500
+  assert.equal(v.visitors_7, 3);
+  assert.equal(v.staff.visitors_all, 2);     // H1 and H4 as staff
+  assert.equal(v.staff.views_all, 3);
+  assert.equal(v.staff.views_7, 3);
+  assert.ok(!v.pages.some(p => p[0] === 'me'));   // the most opened pages are the visitors'
+  assert.deepEqual(v.by_day.at(-1).slice(2), [3, 2]);
+  // the visitor rows are cleared after 35 days; the totals stay
+  await q('delete from visit_uniques');
+  v = await stats();
+  assert.equal(v.visitors_all, 3);
+  assert.equal(v.staff.visitors_all, 2);
+});
