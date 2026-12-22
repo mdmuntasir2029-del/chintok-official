@@ -25,7 +25,21 @@
   var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };
 
   /* ------------------------------------------------------------ API */
+  /* a reply that comes back after the person has moved to another page is dropped (quietly): its page's elements are
+     gone, so drawing it would fail ("Cannot read properties of null"). A change sent before leaving still happened;
+     only its confirmation is not shown. route() moves PAGE on. */
+  var PAGE = 0;
   function api(method, route, body) {
+    var page = PAGE;
+    return apiNow(method, route, body).then(function (j) {
+      if (page !== PAGE) throw { message: 'stale', handled: true, stale: true };
+      return j;
+    }, function (e) {
+      if (page !== PAGE && !e.handled) e.handled = true;
+      throw e;
+    });
+  }
+  function apiNow(method, route, body) {
     return fetch('/api/admin/' + route, {
       method: method, credentials: 'same-origin',
       headers: Object.assign({ Accept: 'application/json', 'X-OM-Admin': '1' }, body ? { 'Content-Type': 'application/json' } : {}),
@@ -79,6 +93,7 @@
   }
 
   function route() {
+    PAGE++;
     var name = location.hash.slice(1) || 'dashboard';
     // links from invite and password-reset emails carry tokens in the address
     if (/access_token=/.test(name)) return adoptFromLink(name);
