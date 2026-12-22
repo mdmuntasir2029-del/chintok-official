@@ -147,3 +147,17 @@ test('review tool results: fixed or not a fault only, ids checked, no repeats, a
   throws400(() => V.reportStatuses({ items: [{ id: 2, status: 'fixed' }, { id: 2, status: 'not_a_fault' }] }), /twice/);
   throws400(() => V.reportStatuses({ items: Array.from({ length: 1001 }, (_, i) => ({ id: i + 1, status: 'fixed' })) }), /1000/);
 });
+
+test('page views: staff are told apart by their session cookies, visitors are not mistaken for staff', async () => {
+  const { isStaff } = await import('../../api/hit.js');
+  const jwt = o => 'x.' + Buffer.from(JSON.stringify(o)).toString('base64url') + '.y';
+  const req = c => ({ headers: { cookie: c } });
+  assert.equal(isStaff(req('')), false);
+  assert.equal(isStaff(req('theme-v2=dark')), false);
+  assert.equal(isStaff(req('om_at=abc; om_rt=def')), true);              // signed in to the admin panel
+  assert.equal(isStaff(req('om_staff=1')), true);
+  assert.equal(isStaff(req('om_staff=')), false);                        // the marker cleared at sign-out
+  assert.equal(isStaff(req('ol_at=' + jwt({ app_metadata: { kind: 'learner' } }))), false);
+  assert.equal(isStaff(req('ol_at=' + jwt({ app_metadata: { kind: 'learner', staff_of: 'u1' } }))), true);   // a staff member's own learner account
+  assert.equal(isStaff(req('ol_at=not-a-token')), false);
+});

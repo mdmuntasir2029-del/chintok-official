@@ -210,11 +210,12 @@ function route() {
   if (changed) countView(view);
 }
 // one page view for the admin panel's Stats screen (api/hit.js): only the page's name is sent, no cookie is set.
-// Not counted: the copy opened from disk, local previews, signed-in staff, and browsers that ask not to be tracked.
+// Not counted: the copy opened from disk, local previews, and browsers that ask not to be tracked. Signed-in staff
+// are counted apart from visitors (api/hit.js tells them by their session; migration 0009).
 function countView(view) {
   try {
     if (!/^https?:$/.test(location.protocol) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
-    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || /(?:^|;\s*)om_staff=1/.test(document.cookie)) return;
+    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
     const page = view.split('-')[0];
     if (navigator.sendBeacon) navigator.sendBeacon('/api/hit', JSON.stringify({ page }));
   } catch (e) { /* a lost count does not matter */ }
