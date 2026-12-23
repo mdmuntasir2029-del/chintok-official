@@ -649,6 +649,8 @@ p, li { text-wrap: pretty; }
 .qchip .ct { color: var(--navy); opacity: .75; }
 .qchip { background: var(--accent-soft); border-color: transparent; color: var(--navy); font-weight: 600; text-decoration: none; }
 .qchip:hover { border-color: var(--navy); }
+/* a long preset ("Recent Category C mechanics 2022 to 2026") wraps its years inside the chip instead of running past its edge on a phone */
+.qchip, .qpresets .chip { max-width: 100%; flex-wrap: wrap; row-gap: 0; padding-block: 6px; }
 
 /* ---------- problem cards: the paper line opens the whole paper; marked done */
 .srclink { color: var(--ink); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px; text-decoration: none; background: var(--bg); padding: 0 6px; margin: 0 -6px; border-radius: 4px; }
