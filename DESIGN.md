@@ -22,7 +22,7 @@ colors:
   topic-straw: "#e9c46a"
   topic-rose: "#e07a9f"
   topic-other: "#5f6b8a"
-  night-page: "#0d1426"
+  night-page: "#000000"
   night-card: "#121b33"
   night-shell: "#142250"
   night-ink: "#eef2fb"
@@ -153,7 +153,7 @@ The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, d
 - Navy is the only action colour: shell, buttons, outlines, selected states.
 - 4px corners, 1.5px outlines, hairline ruled rows.
 - Hind Siliguri throughout, self-hosted, Bangla-capable.
-- Light and dark themes with the same red rule; dark is a navy-black page with paper-white text.
+- Light and dark themes with the same red rule; dark is a black page (#000000 since 2026-12-12) with paper-white text.
 - Topic colours are a fixed five-colour pencil-box legend plus a grey for the rest.
 
 ## Colors
@@ -161,7 +161,7 @@ The system rejects the white-SaaS-page-with-one-purple-or-blue-accent default, d
 A white page with ballpoint navy and ruling-blue tints, and exactly one warm voice, the tick red.
 
 ### Primary
-- **Ballpoint Navy** (#1b2f6b): the top bar, footer, buttons, control outlines, selected chips, panel top rules, links. In dark mode this role becomes Night Navy (#c9d6ff) on the navy-black page, with the shell at #142250.
+- **Ballpoint Navy** (#1b2f6b): the top bar, footer, buttons, control outlines, selected chips, panel top rules, links. In dark mode this role becomes Night Navy (#c9d6ff) on the black page, with the shell at #142250.
 
 ### Secondary
 - **Margin Red** (#c8323c): done ticks, the current-tab foot rule, the focus ring and caret, the done button when marked (on Margin Red Wash #fbeaeb), row chevrons. Dark mode: #f06a70 on #3a1820.
@@ -171,7 +171,7 @@ A white page with ballpoint navy and ruling-blue tints, and exactly one warm voi
 - **Phys ember** (#9a3412, dark #ffa36e): the BdPhO olympiad marker; BdMO uses navy (`--mo`).
 
 ### Neutral
-- **Page White** (#ffffff): page and cards; dark Night Page (#0d1426) with Night Card (#121b33).
+- **Page White** (#ffffff): page and cards; dark Night Page (#000000, pitch black since 2026-12-12; navy-black #0d1426 before) with Night Card (#121b33).
 - **Ruling Tint** (#f3f6fc): alternate bands, empty coverage cells; **Ruling Soft** (#e6ecf8) hover and preset chips.
 - **Hairline** (#e1e8f5) and **Ruling Blue** (#c3cfe6): row dividers and control borders. The dark pair is #222e50 and #34426b.
 - **Text Ink** (#111a3a) and **Text Soft** (#46527a): body and secondary text; dark #eef2fb and #aab6d6.

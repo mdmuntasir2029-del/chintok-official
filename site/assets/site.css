@@ -56,6 +56,7 @@ a:hover { text-decoration-color: currentColor; }
 /* an opaque highlight: with a see-through one, lines whose boxes overlap (tight headings) show darker bands where they meet */
 ::selection { background: var(--sel); color: var(--sel-ink); }
 input, select { caret-color: var(--red); }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--navy); }   /* the action colour, not the browser's blue */
 html { scrollbar-color: color-mix(in srgb, var(--navy) 35%, transparent) transparent; }
 .matrix-scroll, .table-scroll, .navlinks { scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 8px; }
