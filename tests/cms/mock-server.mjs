@@ -8,7 +8,8 @@ import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { postDraft, postSlug } from '../../api/_lib/html.js';
-import { SECTIONS, sectionDraft } from '../../api/_lib/validate.js';
+import { SECTIONS, sectionDraft, fixKey, problemFix, paperFix } from '../../api/_lib/validate.js';
+import { publicContent } from '../../api/content.js';
 
 const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
 const PORT = +(process.argv[2] || 4791);
@@ -112,15 +113,27 @@ const sections = [];
 const shown = e => e.visible && (!e.show_from || new Date(e.show_from) <= new Date()) && (!e.show_until || new Date(e.show_until) > new Date());
 const sectionContent = prev => ({ sections: Object.fromEntries(sections.filter(e => (prev ? e.draft : e.published) && (prev || shown(e))).map(e => [e.key, { ...(prev ? e.draft : e.published), hidden: !shown(e) }])),
   hidden_sections: sections.filter(e => !shown(e)).map(e => e.key) });
+// corrections (paper_fix, problem_fix)
+const fixes = [];
+const fixContent = (kind, prev) => Object.fromEntries(fixes.filter(e => e.kind === kind && (prev ? e.draft : e.published)).map(e => [e.key, prev ? e.draft : e.published]));
+Object.defineProperty(content, 'paper_fixes', { enumerable: true, get: () => fixContent('paper_fix', false) });
+Object.defineProperty(content, 'problem_fixes', { enumerable: true, get: () => fixContent('problem_fix', false) });
 Object.defineProperty(content, 'sections', { enumerable: true, get: () => sectionContent(false).sections });
 Object.defineProperty(content, 'hidden_sections', { enumerable: true, get: () => sectionContent(false).hidden_sections });
 const err = (status, message) => Object.assign(new Error(message), { status });
 const wrapEntries = api['GET entries'], wrapEntry = api['GET entry'], wrapSave = api['POST entry/save'], wrapAction = api['POST entry/action'];
 Object.assign(api, {
-  'GET entries': q => q.get('kind') === 'post' ? { entries: posts } : wrapEntries(q),
+  'GET entries': q => q.get('kind') === 'post' ? { entries: posts } : /_fix$/.test(q.get('kind')) ? { entries: fixes.filter(e => e.kind === q.get('kind')) } : wrapEntries(q),
   'GET sections': () => ({ catalogue: SECTIONS, entries: sections, now: new Date().toISOString() }),
-  'GET entry': q => { const p = posts.concat(sections).find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
+  'GET entry': q => { const p = posts.concat(sections, fixes).find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
   'POST entry/save': (q, b) => {
+    if (/_fix$/.test(b.kind)) {
+      let draft, key; try { key = fixKey(b.kind, b.key); draft = b.kind === 'paper_fix' ? paperFix(b.draft) : problemFix(b.draft); } catch (e) { throw err(e.status || 400, e.message); }
+      let e = fixes.find(x => x.id === b.id);
+      if (!e) { e = { id: 'f' + (fixes.length + 1), kind: b.kind, key, published: null, visible: true, sort_index: 0, author_id: 'u1' }; fixes.push(e); }
+      Object.assign(e, { draft, status: 'draft', updated_at: new Date().toISOString() });
+      return { entry: e };
+    }
     if (b.kind === 'section') {
       let draft; try { draft = sectionDraft(b.key, b.draft); } catch (e) { throw err(e.status || 400, e.message); }
       let e = sections.find(x => x.key === b.key);
@@ -138,7 +151,8 @@ Object.assign(api, {
     return { entry: p };
   },
   'POST entry/action': (q, b) => {
-    const p = posts.concat(sections).find(x => x.id === b.id); if (!p) return wrapAction(q, b);
+    const p = posts.concat(sections, fixes).find(x => x.id === b.id); if (!p) return wrapAction(q, b);
+    if (b.action === 'delete' && fixes.includes(p)) { fixes.splice(fixes.indexOf(p), 1); return { deleted: true }; }
     if (b.action === 'visibility') { Object.assign(p, { visible: !!b.visible, show_from: b.show_from || null, show_until: b.show_until || null }); return { entry: p }; }
     if (b.action === 'publish') Object.assign(p, { published: p.draft, status: 'published', published_at: p.published_at || new Date().toISOString() });
     else if (b.action === 'unpublish') Object.assign(p, { published: null, status: 'draft' });
@@ -160,7 +174,7 @@ Object.assign(api, {
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const json = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-  if (u.pathname === '/api/content') return json(200, u.searchParams.get('preview') === '1' ? { ...content, preview: true, ...sectionContent(true) } : content);
+  if (u.pathname === '/api/content') return json(200, u.searchParams.get('preview') === '1' ? { ...content, preview: true, ...sectionContent(true), paper_fixes: fixContent('paper_fix', true), problem_fixes: fixContent('problem_fix', true) } : publicContent(JSON.parse(JSON.stringify(content))));
   // a visitor's picture report: /?report=off answers as the live site does while no database is connected
   if (u.pathname === '/api/report') return req.headers.referer && /report=off/.test(req.headers.referer) ? json(503, { error: 'Reporting is not switched on yet.' }) : json(200, { ok: true });
   const off = req.headers.referer && /accounts=off/.test(req.headers.referer);

@@ -322,6 +322,9 @@ const routes = {
     } else if (kind === 'section') {
       if (!canPublish(s)) throw new HttpError(403, 'Only Editors and Super Admins can change page sections.');
       draft = V.sectionDraft(key, b.draft);
+    } else if (kind === 'problem_fix' || kind === 'paper_fix') {
+      key = V.fixKey(kind, key);
+      draft = kind === 'paper_fix' ? V.paperFix(b.draft) : V.problemFix(b.draft);
     } else if (kind === 'post') {
       draft = postDraft(b.draft);
       key = postSlug(key);

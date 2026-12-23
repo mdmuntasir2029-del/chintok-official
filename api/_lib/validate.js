@@ -229,3 +229,38 @@ export function sectionDraft(key, d = {}) {
   if (out.link && !out.link_label) out.link_label = 'Read more';
   return out;
 }
+
+/** Corrections laid over the build data (Milestone 2). The archive is never changed: a correction is kept here,
+ *  shown on the site where it changes no figure, and exported as a CSV for the archive's builder.
+ *  A paper is named by its file path in the archive; a problem by its public key: path#category#number
+ *  (#n added for the few rows that share all three). */
+const PAPER_PATH = /^(BdMO|BdPhO)\/[A-Za-z0-9 '+\-./_]{1,260}\.pdf$/;
+const PROBLEM_KEY = /^((BdMO|BdPhO)\/[A-Za-z0-9 '+\-./_]{1,260}\.pdf)#([A-Za-z]{1,20})#(\d{1,3})(#\d{1,2})?$/;
+const TOPIC_TAG = /^[A-Za-z]{2,30}(\/[a-z_]{2,40})?$/;
+export function fixKey(kind, key) {
+  const k = typeof key === 'string' ? key : '';
+  if (kind === 'paper_fix' ? !PAPER_PATH.test(k) || k.includes('..') : !PROBLEM_KEY.test(k) || k.includes('..'))
+    throw new HttpError(400, kind === 'paper_fix' ? 'Choose a paper from the list.' : 'Choose a problem from the list.');
+  return k;
+}
+/** A problem's correction: the page it is on, taking its picture down, the right topic tags (kept for the
+ *  archive, not shown: the site's topic figures stay the archive's own), and a note shown under the problem. */
+export function problemFix(d = {}) {
+  d = d && typeof d === 'object' ? d : {};
+  const page = d.page === '' || d.page === null || d.page === undefined ? null : int(d.page, 'Page', { min: 1, max: 999 });
+  const topics = Array.isArray(d.topics) ? d.topics : [];
+  if (topics.length > 4) throw new HttpError(400, 'Topics: at most 4.');
+  for (const t of topics) if (typeof t !== 'string' || !TOPIC_TAG.test(t)) throw new HttpError(400, 'Topics: choose them from the list.');
+  const out = { page, hide_picture: bool(d.hide_picture), topics: Array.from(new Set(topics)),
+    note: plainText(d.note, 'Note', { max: 300 }), reason: plainText(d.reason, 'Why (for the archive)', { max: 500, multiline: true }) };
+  if (!out.page && !out.hide_picture && !out.topics.length && !out.note) throw new HttpError(400, 'Nothing to correct yet: change the page, take the picture down, choose topics or write a note.');
+  return out;
+}
+/** A paper's correction: a note shown with the paper, and a corrected link to where it was first published. */
+export function paperFix(d = {}) {
+  d = d && typeof d === 'object' ? d : {};
+  const out = { note: plainText(d.note, 'Note', { max: 300 }), source: url(d.source, 'Where it was published', {}),
+    reason: plainText(d.reason, 'Why (for the archive)', { max: 500, multiline: true }) };
+  if (!out.note && !out.source) throw new HttpError(400, 'Nothing to correct yet: write a note or a corrected link.');
+  return out;
+}
