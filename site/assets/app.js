@@ -1022,8 +1022,48 @@ function pictureOf(r) {
   const alt = (r.printed ? 'Problem ' : 'Position ') + r.num + ', ' + paperHead(r.p) + ' ' + paperLine(r.p) + ', ' + catLabel(r.cat) + ', as printed in the original paper';
   return '<figure class="pic' + (tall ? ' tall' : '') + '"><a href="crops/' + encodeURIComponent(f) + '" target="_blank" rel="noopener" title="Open the picture full size">' +
     '<img src="crops/' + encodeURIComponent(f) + '" width="' + w + '" height="' + h + '" loading="lazy" decoding="async" alt="' + esc(alt) + '"></a>' +
+    '<button type="button" class="piczoom" aria-label="Enlarge the picture of ' + (r.printed ? 'problem ' : 'position ') + esc(r.num) + '" title="Enlarge">' + ZOOM_ICON + '</button>' +
     (tall ? '<button type="button" class="picmore" aria-expanded="false">Show all</button>' : '') + '</figure>';
 }
+const ZOOM_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+  '<path d="M12.6 12.6L17 17M8.5 6v5M6 8.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+/* The picture viewer (round 3 critique, 2026-12-23: on a phone a picture fits the column and its text is 6 to 7px
+   tall). Pressing a picture, or its Enlarge button, opens it over the page at its printed size, about 16px text,
+   scrolling both ways; "Fit to screen" shrinks it to the window. Wide screens open fitted, as it fits there anyway.
+   A ctrl, cmd, shift or middle click still opens the picture in a new tab, as the link always did. */
+let picView;
+function openPicture(fig, from) {
+  const img = fig.querySelector('img'); if (!img) return false;
+  if (!picView) {
+    picView = document.createElement('dialog'); picView.className = 'picview'; picView.setAttribute('aria-labelledby', 'pv-h');
+    document.body.appendChild(picView);
+    picView.addEventListener('click', e => {
+      if (e.target === picView || e.target.closest('.pv-close')) { picView.close(); return; }
+      const t = e.target.closest('.pv-fit'); if (!t) return;
+      const fit = picView.classList.toggle('fit'); t.setAttribute('aria-pressed', String(fit));
+    });
+    picView.addEventListener('close', () => { const f = picView.from; if (f && f.isConnected) f.focus({ preventScroll: true }); });
+  }
+  if (typeof picView.showModal !== 'function') return false;
+  const src = img.getAttribute('src'), w = +img.getAttribute('width'), h = +img.getAttribute('height');
+  const fit = innerWidth >= w + 48;
+  picView.from = from;
+  picView.classList.toggle('fit', fit);
+  picView.innerHTML = '<div class="pv-bar"><h2 class="pv-h" id="pv-h">' + esc(img.alt.replace(/, as printed in the original paper$/, '')) + '</h2>' +
+    '<button type="button" class="btn ghost sm pv-fit" aria-pressed="' + fit + '">Fit to screen</button>' +
+    '<button type="button" class="dlgclose pv-close" aria-label="Close the picture"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>' +
+    '<div class="pv-body" tabindex="0" aria-label="The picture; scroll to move around it"><img src="' + esc(src) + '" width="' + w + '" height="' + h + '" alt="' + esc(img.alt) + '"></div>';
+  picView.showModal();
+  picView.querySelector('.pv-close').focus();
+  return true;
+}
+document.addEventListener('click', e => {
+  const z = e.target.closest('.piczoom') || (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey ? e.target.closest('.pic > a') : null);
+  if (!z) return;
+  const fig = z.closest('.pic');
+  if (fig && openPicture(fig, z)) e.preventDefault();
+});
 function probCard(r) {
   const p = r.p;
   const tags = r.prim.map(t => '<span class="tag"><i class="sw" style="background:' + TOPIC[top(t)].color + '"></i>' + esc(tagLabel(t)) + '</span>')
