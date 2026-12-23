@@ -554,14 +554,12 @@ window.LEARN = (function () {
       ? '<div class="staffbox"><p><b>You are signed in to the admin panel.</b> Use the site as a learner with your own learner account, kept apart from your staff login. No code is needed.</p>' +
         '<button type="button" class="btn pressable" id="acc-staff">Continue as a learner</button><p class="repmsg" id="acc-staff-msg" role="status" aria-live="polite"></p></div>'
       : '';
-    v.innerHTML = '<div class="acct"><aside class="acct-side"><a class="acct-back" href="' + esc(store.get(BACK) || '#home') + '">Back</a>' +
-      '<h2 class="acct-h">One free account for every practice tool</h2>' +
-      '<div class="flowbox" aria-hidden="true"><ul class="flow">' + flow + flow + '</ul></div>' +
-      '<ul class="sr">' + flow + '</ul>' +
-      '<dl class="facts"><div><dt>Free</dt><dd>The account costs nothing.</dd></div><div><dt>Your progress, saved</dt><dd>Marks, reminders, streaks and sets, on every device you sign in on.</dd></div>' +
-      '<div><dt>A code by email</dt><dd>Each sign-in is confirmed with an 8-digit code.</dd></div></dl>' +
-      '<p class="small muted">Papers, problems and topic charts work without an account. So do reporting a mistake and sending us a paper.</p></aside>' +
-      '<div class="acct-main">' + staffBox + form + '</div></div>';
+    // the page sits right of the margin like every view: the form first, then a still list of what the account gives
+    v.innerHTML = '<div class="wrap acct"><a class="acct-back" href="' + esc(store.get(BACK) || '#home') + '">Back</a>' +
+      '<div class="acct-grid"><div class="acct-main">' + staffBox + form + '</div>' +
+      '<aside class="acct-side" aria-labelledby="acct-h"><h2 class="acct-h" id="acct-h">What a free account gives you</h2>' +
+      '<ul class="acct-list">' + flow + '</ul>' +
+      '<p class="small muted">Papers, problems and topic charts work without an account. So do reporting a mistake and sending us a paper.</p></aside></div></div>';
     const msg = $('#acc-msg');
     const fail = er => { msg.textContent = er.status === 503 ? 'Accounts are not switched on yet. Please try again another day.' : er.message; $$('#v-account button[type=submit]').forEach(b => { b.disabled = false; }); };
     const sb = $('#acc-staff');
