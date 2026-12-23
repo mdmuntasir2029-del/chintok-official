@@ -784,7 +784,10 @@ p, li { text-wrap: pretty; }
 .mkbar { margin: 4px 0 6px; }
 .pcard[hidden] { display: none; }
 .sharebox { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; }
-.buildbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 18px 0 8px; padding: 14px 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); }
+.buildbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 0 0 8px; padding: 14px 0; border-top: 2px solid var(--navy); border-bottom: 1px solid var(--line); }
+/* worksheet and test lead with their action; the filters fold under "Change what you get" (2026-12-23) */
+.buildmore { border-top: 0; margin-bottom: 18px; }
+.buildmore[open] > summary { margin-bottom: 10px; }
 .buildbar p { margin: 0; }
 .bb-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bb-label { font-size: 14px; color: var(--ink2); font-weight: 500; }
@@ -798,7 +801,8 @@ p, li { text-wrap: pretty; }
 .practice.locked-card { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; }
 .pr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
-.streakbox, .potd, .mebox { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px 18px; background: var(--bg); }
+.streakbox, .potd { border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px 18px; background: var(--bg); }
+.mebox { border-top: 2px solid var(--navy); padding: 12px 0 8px; }
 .streakbox .big, .mebox .big { font-size: 40px; font-weight: 700; line-height: 1; color: var(--red); font-variant-numeric: tabular-nums; }
 .potd h3, .mepotd h3 { margin: 0; font-weight: 600; }
 .mepotd h3 + .potdlist { margin-bottom: 10px; }
@@ -832,7 +836,9 @@ p, li { text-wrap: pretty; }
 .tour-skip { margin-left: auto; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .tourspot { transition: none; } }
 @media print { .tourblock, .tourspot, .tourpop { display: none !important; } }
-.me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 8px; }
+.me-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 40px; margin-bottom: 8px; align-items: start; }
+/* on My progress the account button shows as the current page, like the nav links */
+body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--navy); }
 /* My progress: each section stands apart, with a smaller heading than the page's own (2026-12-20) */
 .mehead-acts { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .mesec { margin-top: clamp(36px, 5vw, 52px); }
@@ -867,7 +873,7 @@ p, li { text-wrap: pretty; }
 .testbar { position: sticky; top: var(--navh, 64px); z-index: 40; background: var(--chrome); border-bottom: 1.5px solid var(--line); }
 .testbar .wrap { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
 .tb-title { font-weight: 600; flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-clock { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--navy); min-width: 4ch; }
+.tb-clock { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--navy); min-width: 4ch; line-height: 1.15; padding: 2px 12px; border: 1.5px solid var(--navy); border-radius: var(--radius); background: var(--card); text-align: center; }   /* a time box, as printed on an exam paper */
 .tb-clock.over { color: var(--red); font-size: 20px; }
 .testlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
 .trow { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
