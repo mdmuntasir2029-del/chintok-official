@@ -146,6 +146,7 @@ p { margin: 0 0 14px; }
 .setblock { max-width: 72ch; }
 .setblock .h3 { margin: 0; }
 .setblock .sub { margin: 4px 0 14px; }
+.setblock-theme { display: none; }   /* the header's theme button does this; Settings holds the switch only where that button is left out (under 390px) */
 .msgform { display: grid; gap: 14px; }
 .msgform fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .msgform legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
@@ -413,7 +414,10 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .piczoom:hover { background: #e6ecf8; }
 .piczoom:active { transform: translateY(1px); }
 .piczoom:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
-@media (pointer: coarse) { .piczoom { width: 44px; height: 44px; } }
+/* the button must never cover the problem: with a mouse it shows on hover or focus (the picture's zoom cursor is the cue);
+   on a touch screen a short picture gets a white strip at its foot to hold it (a tall one has its fade there already) */
+@media (hover: hover) and (pointer: fine) { .piczoom { opacity: 0; transition: opacity 150ms ease; } .pic:hover .piczoom, .piczoom:focus-visible { opacity: 1; } }
+@media (pointer: coarse) { .piczoom { width: 44px; height: 44px; } .pic:not(.tall) { padding-bottom: 50px; } }
 /* the picture viewer: the printed page at its own size, scrolling both ways; on phones it takes the whole screen */
 .picview { width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 1.5px solid var(--navy); border-radius: var(--radius); background: var(--bg); color: var(--ink); overflow: hidden; }
 .picview[open] { display: flex; flex-direction: column; }
@@ -446,16 +450,16 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .pcard .acts { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
 .pcard .acts .lacts { display: contents; }
 .pcard .acts .repbtn { margin: 0 0 0 auto; align-self: center; }
-.markseg.is-locked { border-style: dashed; opacity: .62; transition: opacity 160ms ease; }
-.markseg.is-locked:hover, .markseg.is-locked:focus-within { opacity: 1; }
-.markseg.is-locked .lockbtn { border: 0; border-left: 1.5px dashed var(--line); border-radius: 0; opacity: 1; }
-.markseg.is-locked .lockbtn:first-child { border-left: 0; }
-.markseg.is-locked .lockbtn:not(:first-child) .lock { display: none; }
+/* signed out: one line in place of the marks, Save and Similar */
+.lockline { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; font-size: 15px; font-weight: 500; color: var(--ink2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.lockline .lock { flex: none; }
+.lockline:hover, .lockline:focus-visible { color: var(--navy); text-decoration-color: currentColor; }
+@media (pointer: coarse) { .lockline { min-height: 44px; } }
 @media (max-width: 640px) {
   /* phones: Open and Save first, then the marks across the width, then Similar and the report link */
   .pcard .acts .markseg { order: 1; flex: 1 1 100%; }
   .pcard .acts .remind { order: 1; }
-  .pcard .acts .simlk, .pcard .acts .simlink, .pcard .acts .repbtn { order: 2; }
+  .pcard .acts .simlink, .pcard .acts .repbtn { order: 2; }
   .pcard .acts .markseg > * { flex: 1 1 0; justify-content: center; padding: 0 6px; }
 }
 @media (max-width: 360px) { .pcard .acts .markseg > * { font-size: 13px; padding: 0 2px; gap: 4px; } }
@@ -723,6 +727,7 @@ p, li { text-wrap: pretty; }
 @media (max-width: 389px) {
   /* the smallest phones: the theme switch moves to Settings and help (the corner menu), the logo shrinks */
   .theme-btn { display: none; }
+  .setblock-theme { display: block; }
   .brand { margin-right: 0; }
   .brand .logo { height: 24px; }
   .display { font-size: 31px; }
