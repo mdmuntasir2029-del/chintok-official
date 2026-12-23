@@ -2,8 +2,9 @@
 Coordinates are PDF points with the origin at the TOP-left (y grows downwards)."""
 import pypdfium2 as pdfium
 
-def page_lines(page):
-    """[(x0, y0, x1, y1, text)] for one pypdfium2 page, top to bottom."""
+def page_lines(page, split_gap=None):
+    """[(x0, y0, x1, y1, text)] for one pypdfium2 page, top to bottom. With split_gap (pt), a line is split where the
+    space between two characters is wider than that (a figure's label printed on the same row as the text)."""
     W, H = page.get_size()
     tp = page.get_textpage()
     n = tp.count_chars()
@@ -30,12 +31,17 @@ def page_lines(page):
     out = []
     for ln in lines:
         cs = sorted(ln['ch'])
-        s, last = '', None
-        for l, r, ch in cs:
-            if last is not None and l - last > 2.2 and not s.endswith(' '): s += ' '
-            s += ch; last = r
-        s = ' '.join(s.split())
-        if s: out.append((cs[0][0], ln['y0'], max(c[1] for c in cs), ln['y1'], s))
+        parts = [[]]
+        for c in cs:
+            if split_gap and parts[-1] and c[0] - parts[-1][-1][1] > split_gap: parts.append([])
+            parts[-1].append(c)
+        for cs in parts:
+            s, last = '', None
+            for l, r, ch in cs:
+                if last is not None and l - last > 2.2 and not s.endswith(' '): s += ' '
+                s += ch; last = r
+            s = ' '.join(s.split())
+            if s: out.append((cs[0][0], ln['y0'], max(c[1] for c in cs), ln['y1'], s))
     out.sort(key=lambda o: o[1])
     return out, (W, H)
 
