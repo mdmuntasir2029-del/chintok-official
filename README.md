@@ -163,6 +163,8 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 
 **Search:** a word of one or two letters matches whole words only ("Category C" finds the Category C papers, not every paper with a "c" in it). When a paper search finds three papers or fewer, the list offers the same words as a problem search: the topics, subtopics, category, round and years in it become the Problems view's filters, and the rest searches paper names ("geometry": no paper, 2,326 problems).
 
+**Problem pictures on a phone (2026-12-23):** each picture has an Enlarge button; it, or the picture itself, opens a viewer that shows the picture at its actual size (scroll to read) with "Fit to screen" to see it whole, full screen under 600px. Paper links in the Papers list have a 44px touch area on phones.
+
 **Years with no papers:** a year the archive lists as missing altogether (`missing.csv`: BdMO 2025, no paper found in the official sources) is striped in the home page's year grid, with a line in its key, instead of plain grey.
 
 **Accounts (2026-12-18):** a free account (the "Sign in" button at the right of the header, `#account-signup` / `#account-signin`) unlocks the practice tools, all in `site/assets/learn.js`. Without one they are still shown, dimmed with a lock, and pressing one opens the sign-up page. Reporting a mistake, suggesting a topic and sending a paper never need an account.
