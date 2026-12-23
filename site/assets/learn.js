@@ -352,6 +352,8 @@ window.LEARN = (function () {
       acts(n);
     };
     draw();
+    const fold = $('#' + box).closest('details');
+    if (fold) fold.addEventListener('toggle', () => { if (fold.open) draw(); });
   }
   function makeSheet(st, k) {
     const pick = sample(OM.filterRows(st), k);
@@ -367,8 +369,9 @@ window.LEARN = (function () {
     const v = view('worksheet');
     if (!signedIn()) { needAccount('worksheet', 'Custom worksheet'); return; }
     if (!WS.st) WS.st = S.data.sheet && S.data.sheet.st ? Object.assign(OM.newFilters(), S.data.sheet.st) : OM.newFilters();
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Custom worksheet</h1><p class="lede">Choose any of the Problems filters, then the number of problems. They are picked at random, problems with a picture and ones you have not solved first.</p></div>' +
-      '<div class="wrap"><div class="filters" id="ws-filters"></div><div class="buildbar"><p class="small" id="worksheet-count"></p><div class="bb-acts" id="ws-acts"></div></div></div><div id="ws-out"></div>';
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Custom worksheet</h1><p class="lede">A sheet of problems picked at random, ones with a picture and ones you have not solved first. Change what you get to choose the olympiad, category, topics or years.</p></div>' +
+      '<div class="wrap"><div class="buildbar"><p class="small" id="worksheet-count"></p><div class="bb-acts" id="ws-acts"></div></div>' +
+      '<details class="moref buildmore"><summary>Change what you get</summary><div class="filters" id="ws-filters"></div></details></div><div id="ws-out"></div>';
     builder('worksheet', 'ws-filters', WS.st, null, n => {
       $('#ws-acts').innerHTML = n ? '<span class="bb-label">Problems on the sheet</span>' + OM.seg('ws-size', [['5', '5'], ['10', '10'], ['15', '15']], String(WS.size), 'Problems on the sheet') +
         '<button type="button" class="btn pressable" id="ws-make">Make the worksheet</button>' + (n < WS.size ? '<span class="small muted">Only ' + n + ' match, so the sheet has ' + n + '.</span>' : '') : '<span class="small muted">No problems match these filters.</span>';
@@ -379,8 +382,9 @@ window.LEARN = (function () {
   }
   function testBuilder(v) {
     if (!TB.st) TB.st = OM.newFilters();
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Timed test</h1><p class="lede">Choose any of the Problems filters, then the test: 5 problems in 30 minutes or 10 in 60. The clock starts when you press Start, and keeps running if you reload the page.</p></div>' +
-      '<div class="wrap"><div class="filters" id="ts-filters"></div><div class="buildbar"><p class="small" id="test-count"></p><div class="bb-acts" id="ts-acts"></div></div></div>' + pastTests();
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Timed test</h1><p class="lede">5 problems in 30 minutes or 10 in 60, picked at random. Change what you get to choose the olympiad, category, topics or years. The clock starts only when you press "Start the clock", and keeps running if you reload the page.</p></div>' +
+      '<div class="wrap"><div class="buildbar"><p class="small" id="test-count"></p><div class="bb-acts" id="ts-acts"></div></div>' +
+      '<details class="moref buildmore"><summary>Change what you get</summary><div class="filters" id="ts-filters"></div></details></div>' + pastTests();
     builder('test', 'ts-filters', TB.st, null, n => {
       $('#ts-acts').innerHTML = (n >= 5 ? '<button type="button" class="btn pressable" data-newtest="5">5 problems, 30 minutes</button>' : '') +
         (n >= 10 ? '<button type="button" class="btn ghost pressable" data-newtest="10">10 problems, 60 minutes</button>' : '') +
