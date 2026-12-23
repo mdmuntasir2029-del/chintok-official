@@ -45,19 +45,21 @@ function attrs(src) {
   return out;
 }
 
-/** A link in a post: a web address, a page of this site (#papers) or a file on it (/papers/x.pdf). */
+/** A link in a post: a web address, a page of this site (#papers), a file on it (/papers/x.pdf) or an email address. */
+const MAILTO = /^mailto:[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 function href(v) {
   v = v.trim();
-  if (/^#[a-z0-9-]{1,120}$/i.test(v)) return v;
+  if (/^#[a-z0-9-]{1,120}$/i.test(v) || MAILTO.test(v)) return v;
   return checkUrl(v, 'A link in the post', { required: true, allowPath: true });
 }
 
 /** Cleans a post's body. Returns the safe HTML; throws HttpError for words the site cannot show
- *  or a bad link or picture address. */
-export function cleanPostHtml(input, { max = 100000 } = {}) {
+ *  or a bad link or picture address. `label` names the field in errors. `plain` (a page section's text):
+ *  no pictures, and headings become paragraphs, as the section has its own heading. */
+export function cleanPostHtml(input, { max = 100000, label = 'Body', plain = false } = {}) {
   if (input === undefined || input === null) input = '';
-  if (typeof input !== 'string') throw new HttpError(400, 'Body: must be text.');
-  if (input.length > max * 2) throw new HttpError(400, `Body: at most ${max} characters.`);
+  if (typeof input !== 'string') throw new HttpError(400, `${label}: must be text.`);
+  if (input.length > max * 2) throw new HttpError(400, `${label}: at most ${max} characters.`);
   let html = input.replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<!\[CDATA\[[\s\S]*?(\]\]>|$)/g, '').replace(/<![^>]*>/g, '').replace(/<\?[^>]*>/g, '');
   const out = [], stack = [];
   let skip = null;          // inside a dropped element: its name
@@ -74,7 +76,7 @@ export function cleanPostHtml(input, { max = 100000 } = {}) {
     const [, slash, rawName, rawAttrs, text, lt] = m;
     if (text !== undefined || lt !== undefined) {
       if (skip) continue;
-      const t = asciiText(decode(text ?? '<'), 'Body');
+      const t = asciiText(decode(text ?? '<'), label);
       if (!t.trim()) { if (stack.length && !['ul', 'ol'].includes(stack[stack.length - 1])) out.push(escText(t)); continue; }
       if (['ul', 'ol'].includes(stack[stack.length - 1])) { out.push('<li>'); stack.push('li'); }
       openP();
@@ -85,6 +87,8 @@ export function cleanPostHtml(input, { max = 100000 } = {}) {
     if (skip) { if (slash && name === skip) skip = null; continue; }
     if (DROP.has(name)) { if (!slash && !/\/\s*$/.test(rawAttrs)) skip = name; continue; }
     name = RENAME[name] || name;
+    if (plain && (name === 'h2' || name === 'h3')) name = 'p';
+    if (plain && name === 'img') continue;
     if (!ALLOWED.has(name)) continue;      // unknown tags vanish; their text stays
     if (slash) { if (!VOID.has(name)) close(name); continue; }
     const a = attrs(rawAttrs);
@@ -136,7 +140,7 @@ export function cleanPostHtml(input, { max = 100000 } = {}) {
     .replace(/<(p|h2|h3|li|blockquote)>(\s|<br>)*<\/\1>/g, '')  // empty blocks
     .replace(/<(ul|ol)><\/\1>/g, '')
     .trim();
-  if (res.length > max) throw new HttpError(400, `Body: at most ${max} characters of text and formatting (now ${res.length}).`);
+  if (res.length > max) throw new HttpError(400, `${label}: at most ${max} characters of text and formatting (now ${res.length}).`);
   return res;
 }
 

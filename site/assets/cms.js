@@ -75,9 +75,11 @@
   }
 
   // page sections (Milestone 2): blocks marked data-section="<key>" in index.html can be hidden, shown only
-  // between two dates (the database decides: hidden_sections), and a few have their wording changed. A class,
-  // not the hidden attribute, so the site's own scripts showing a block again cannot undo it. In a staff
-  // preview, hidden blocks stay on the page, dimmed and labelled.
+  // between two dates (the database decides: hidden_sections), and their wording changed: each element marked
+  // data-sfield="<name>" inside one (and not inside a section nested in it) takes that field's words; an empty
+  // field keeps the page's own. data-rich ones take formatted text, cleaned again here by app.js's cleanPost
+  // (the server cleaned it first). A class, not the hidden attribute, so the site's own scripts showing a block
+  // again cannot undo it. In a staff preview, hidden blocks stay on the page, dimmed and labelled.
   function paras(text) {
     return String(text).split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('');
   }
@@ -88,9 +90,13 @@
       el.classList.toggle('cms-off', hide && !CMS.preview);
       el.classList.toggle('cms-off-preview', hide && CMS.preview);
       if (!d) return;
-      var h = el.querySelector('[data-sfield="heading"]'), b = el.querySelector('[data-sfield="body"]');
-      if (h && d.heading) h.textContent = d.heading;
-      if (b && d.body) b.innerHTML = paras(d.body);
+      Array.prototype.forEach.call(el.querySelectorAll('[data-sfield]'), function (f) {
+        if (f.closest('[data-section]') !== el) return;
+        var v = d[f.getAttribute('data-sfield')];
+        if (typeof v !== 'string' || !v.trim()) return;
+        if (!f.hasAttribute('data-rich')) f.textContent = v;
+        else f.innerHTML = /[<>]/.test(v) ? (typeof cleanPost === 'function' ? cleanPost(v) : esc(v.replace(/<[^>]*>/g, ' '))) : paras(v);
+      });
     });
     var n = secs.notice, old = document.getElementById('cms-notice');
     if (old) old.remove();

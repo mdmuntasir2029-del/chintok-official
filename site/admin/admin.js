@@ -799,25 +799,49 @@
     if (until && t >= until) return ['draft', 'Hidden: the dates are over (' + span + ')'];
     return ['published', 'Shown now, ' + span];
   }
+  // The built-in wording is the public page's own (site/index.html): each element marked data-sfield inside a
+  // data-section block, read here so it is never copied into the admin panel or the API.
+  var BUILTIN = null;
+  function builtinWords() {
+    if (BUILTIN) return Promise.resolve(BUILTIN);
+    return fetch('/index.html', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('page'); return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html'), out = {};
+      Array.prototype.forEach.call(doc.querySelectorAll('[data-section]'), function (el) {
+        var w = out[el.getAttribute('data-section')] = {};
+        Array.prototype.forEach.call(el.querySelectorAll('[data-sfield]'), function (f) {
+          if (f.closest('[data-section]') !== el) return;
+          w[f.getAttribute('data-sfield')] = f.hasAttribute('data-rich') ? cleanPost(f.innerHTML) : f.textContent.replace(/\s+/g, ' ').trim();
+        });
+      });
+      return (BUILTIN = out);
+    });
+  }
+  // the same words, whatever the spaces and line breaks between tags
+  var sameWords = function (a, b) { var n = function (x) { return String(x || '').replace(/\s+/g, ' ').replace(/>\s+</g, '><').replace(/\s*<br>\s*/g, '<br>').trim(); }; return n(a) === n(b); };
+  var PAGE_HASH = { Home: '', Papers: 'papers', Problems: 'problems', 'Topic frequency': 'topics', 'Study plan': 'study-plan', About: 'about', News: 'news', FAQ: 'faq', 'Settings and help': 'settings' };
+
   function viewSections(openKey) {
     if (!canPublish()) return viewDashboard();
     view.innerHTML = '<h1>Page sections</h1><p class="muted">Loading...</p>';
-    api('GET', 'sections').then(function (r) {
+    Promise.all([api('GET', 'sections'), builtinWords().catch(function () { return null; })]).then(function (rr) {
+      var r = rr[0], B = rr[1];
       var byKey = {}; r.entries.forEach(function (e) { byKey[e.key] = e; });
       var pages = []; r.catalogue.forEach(function (s) { if (pages.indexOf(s.page) < 0) pages.push(s.page); });
       var row = function (s) {
         var e = byKey[s.key], st = sectionState(s, e, r.now), mode = !e || (e.visible && !e.show_from && !e.show_until) ? 'shown' : !e.visible ? 'hidden' : 'dates';
-        var words = s.fields ? (e && e.published ? (e.status === 'published' ? 'Your wording is live.' : 'Your wording is live; newer changes are not published yet.') : s.off ? 'Not written yet.' : 'Built-in wording.') : '';
-        var canToggle = !s.off || (e && e.published);
-        return '<li class="secrow" data-key="' + s.key + '"><div class="grow"><b>' + esc(s.label) + '</b> <span class="status ' + st[0] + '">' + esc(st[1]) + '</span>' +
-          '<div class="muted small">' + esc(s.where) + (words ? ' ' + esc(words) : '') + '</div>' +
+        var live = e && e.published, words = s.fields ? (live ? (e.status === 'published' ? 'Your wording is live.' : 'Your wording is live; newer changes are not published yet.') : s.off ? 'Not written yet.' : e && e.status !== 'published' ? 'Built-in wording; your changes are a draft.' : 'Built-in wording.') : 'Show or hide only.';
+        var canToggle = !s.fixed && (!s.off || live);
+        var badge0 = s.fixed ? '<span class="status ' + (live ? 'published' : 'draft') + '">' + (live ? 'Your wording' : 'Built-in wording') + '</span>' : '<span class="status ' + st[0] + '">' + esc(st[1]) + '</span>';
+        return '<li class="secrow" data-key="' + s.key + '"><div class="grow"><b>' + esc(s.label) + '</b> ' + badge0 +
+          '<div class="muted small">' + esc(s.where) + (s.fixed ? '' : ' ' + esc(words)) + '</div>' +
           (canToggle ? '<div class="secvis"><label class="sr" for="vis-' + s.key + '">Show ' + esc(s.label) + '</label><select id="vis-' + s.key + '" data-vis>' +
             [['shown', 'Shown'], ['hidden', 'Hidden'], ['dates', 'Shown only between dates']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
             '<span class="secdates"' + (mode === 'dates' ? '' : ' hidden') + '><label>From <input type="datetime-local" data-from value="' + localInput(e && e.show_from) + '"></label><label>Until <input type="datetime-local" data-until value="' + localInput(e && e.show_until) + '"></label></span>' +
             '<button class="btn sm" type="button" data-apply hidden>Apply</button></div>' : '') +
           '</div>' + (s.fields ? '<button class="btn ghost sm" type="button" data-words>' + (s.off ? (e ? 'Edit the notice' : 'Write the notice') : 'Change wording') + '</button>' : '') + '</li>';
       };
-      view.innerHTML = '<h1>Page sections</h1><p class="lede">Blocks of the public pages you can hide, show only between two dates, or (a few) reword. Showing and hiding takes effect within a few seconds; new wording goes live when you publish it. The independence notice cannot be hidden. <a href="/?preview=1" target="_blank" rel="noopener">Preview with drafts</a> shows hidden blocks dimmed.</p>' +
+      view.innerHTML = '<h1>Page sections</h1><p class="lede">The wording of the public pages, and the blocks you can hide or show only between two dates. New wording goes live when you publish it; showing and hiding takes effect within a few seconds. Wording built from the archive\'s figures, the forms\' own labels and the independence notice stay as they are. <a href="/?preview=1" target="_blank" rel="noopener">Preview with drafts</a> shows drafts, and hidden blocks dimmed.</p>' +
+        (B ? '' : '<p class="note">The site\'s own page did not load, so its built-in wording cannot be shown here. Fields you leave empty keep it.</p>') +
         '<div class="split2"><div>' + pages.map(function (p) {
           return '<div class="panel"><h2>' + esc(p) + '</h2><ul class="list seclist">' + r.catalogue.filter(function (s) { return s.page === p; }).map(row).join('') + '</ul></div>';
         }).join('') + '</div><div id="editor"></div></div>';
@@ -836,32 +860,37 @@
               body.show_from = f ? new Date(f).toISOString() : null; body.show_until = u ? new Date(u).toISOString() : null;
             }
             busy(apply, true);
-            // a section gets its entry the first time it is changed; its wording stays the built-in one until published
-            var made = e ? Promise.resolve(e) : api('POST', 'entry/save', { kind: 'section', key: s.key, sort_index: 0, draft: s.text || {} }).then(function (x) { return x.entry; });
+            // a section gets its entry the first time it is changed; empty fields keep the built-in wording
+            var made = e ? Promise.resolve(e) : api('POST', 'entry/save', { kind: 'section', key: s.key, sort_index: 0, draft: {} }).then(function (x) { return x.entry; });
             made.then(function (en) { body.id = en.id; return api('POST', 'entry/action', body); })
               .then(function () { toast(sel.value === 'hidden' ? 'Hidden. Gone from the site within a few seconds.' : sel.value === 'dates' ? 'Dates saved.' : 'Shown on the site.'); viewSections(); })
               .catch(function (er) { busy(apply, false); fail(er); });
           });
         }
-        var w = $('[data-words]', li); if (w) w.addEventListener('click', function () { sectionEditor(s, e); });
+        var w = $('[data-words]', li); if (w) w.addEventListener('click', function () { sectionEditor(s, e, B); });
       });
-      if (openKey) { var s0 = r.catalogue.filter(function (x) { return x.key === openKey; })[0]; if (s0) sectionEditor(s0, byKey[openKey]); }
+      if (openKey) { var s0 = r.catalogue.filter(function (x) { return x.key === openKey; })[0]; if (s0) sectionEditor(s0, byKey[openKey], B); }
     }).catch(fail);
   }
-  function sectionEditor(s, e) {
-    var d = (e && e.draft && Object.keys(e.draft).length ? e.draft : s.text) || {};
-    var ed = $('#editor');
-    ed.innerHTML = '<form class="form panel" id="sf"><h2>' + esc(s.label) + '</h2>' + (e ? workflowBar(e) : '') +
-      '<p class="muted small">' + esc(s.where) + '</p>' +
-      Object.keys(s.fields).map(function (k) {
+  function sectionEditor(s, e, B) {
+    var base = (B && B[s.key]) || {}, d = (e && e.draft) || {}, keys = Object.keys(s.fields);
+    var value = function (k) { return d[k] || base[k] || ''; };
+    var ed = $('#editor'), hash = PAGE_HASH[s.page];
+    ed.innerHTML = '<form class="form panel" id="sf"><h2>' + esc(s.label) + (s.page !== 'Every page' ? ' <span class="muted small">' + esc(s.page) + '</span>' : '') + '</h2>' + (e ? workflowBar(e) : '') +
+      '<p class="muted small">' + esc(s.where) + (s.off ? '' : ' Change only what you need: a field emptied, or left as the page\'s own words, keeps the built-in wording.') +
+      (hash !== undefined ? ' <a href="/?preview=1' + (hash ? '#' + hash : '') + '" target="_blank" rel="noopener">Preview this page with drafts</a>' : '') + '</p>' +
+      keys.map(function (k) {
         var f = s.fields[k];
-        return field('sf-' + k, f.label, d[k] || '', { max: f.link ? 2000 : f.max, textarea: !!f.multiline, rows: f.multiline ? 6 : 0,
-          hint: f.link ? 'A web address (https://...), or a page of this site such as #news or #news-results-2026.' : f.multiline ? 'Leave an empty line between paragraphs.' : '' });
+        if (f.rich) return editorHtml(value(k), { id: 'sf-' + k, label: f.label, plain: true });
+        return field('sf-' + k, f.label, value(k), { max: f.link ? 2000 : f.max,
+          hint: f.link ? 'A web address (https://...), or a page of this site such as #news or #news-results-2026.' : '' });
       }).join('') +
       '<div class="actions"><button class="btn" type="submit">Save draft</button>' +
       (e && e.published ? '<button class="btn ghost" type="button" id="sreset">' + (s.off ? 'Turn the notice off' : 'Back to the built-in wording') + '</button>' : '') +
       '<span class="spacer"></span><button class="btn ghost" type="button" id="scancel">Close</button></div></form>';
-    var f = $('#sf'); liveCounts(f); setDirty(false); trackDirty(f);
+    var f = $('#sf'), rich = {};
+    keys.forEach(function (k) { if (s.fields[k].rich) rich[k] = bindEditor(f, 'sf-' + k); });
+    liveCounts(f); setDirty(false); trackDirty(f);
     $('#scancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
     var rs = $('#sreset');
     if (rs) rs.addEventListener('click', function () {
@@ -871,14 +900,19 @@
     });
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var draft = {}; Object.keys(s.fields).forEach(function (k) { draft[k] = val('sf-' + k); });
+      var draft = {};
+      keys.forEach(function (k) {
+        var v = rich[k] ? rich[k]() : val('sf-' + k);
+        // the page's own words are not saved: the field keeps following the built-in wording
+        draft[k] = !s.off && base[k] !== undefined && sameWords(v, base[k]) ? '' : v;
+      });
       var b = $('button[type="submit"]', f); busy(b, true);
       api('POST', 'entry/save', { id: e && e.id, kind: 'section', key: s.key, sort_index: 0, draft: draft })
         .then(function () { setDirty(false); toast('Saved as a draft. Publish it to put it on the site.'); viewSections(s.key); })
         .catch(function (er) { busy(b, false); fail(er); });
     });
     if (e) { bindWorkflow(f, function () { viewSections(s.key); }); ed.appendChild(revisionsPanel(e.id, function () { viewSections(s.key); })); }
-    $('#sf-' + Object.keys(s.fields)[0]).focus();
+    $('#sf-' + keys[0]).focus();
   }
 
   /* ------------------------------------------------------------ corrections to papers and problems */
@@ -1044,7 +1078,7 @@
         if (!t) { out += inner; return; }
         if (t === 'br') { out += '<br>'; return; }
         if (t === 'img') { var src = n.getAttribute('src') || ''; if (/^(https:\/\/|\/(?!\/))/i.test(src)) out += '<img src="' + esc(src) + '" alt="' + esc(plainChars(n.getAttribute('alt') || '')) + '">'; return; }
-        if (t === 'a') { var h = (n.getAttribute('href') || '').trim(); out += /^(https?:\/\/|#|\/(?!\/))/i.test(h) ? '<a href="' + esc(h) + '">' + inner + '</a>' : inner; return; }
+        if (t === 'a') { var h = (n.getAttribute('href') || '').trim(); out += /^(https?:\/\/|#|\/(?!\/)|mailto:[^\s<>"]+@[^\s<>"]+$)/i.test(h) ? '<a href="' + esc(h) + '">' + inner + '</a>' : inner; return; }
         out += '<' + t + '>' + inner + '</' + t + '>';
       });
       return out;
@@ -1057,22 +1091,28 @@
   var TOOLS = [['p', 'Paragraph', 'formatBlock', 'p'], ['h2', 'Heading', 'formatBlock', 'h2'], ['h3', 'Subheading', 'formatBlock', 'h3'], ['|'],
     ['b', 'Bold', 'bold'], ['i', 'Italic', 'italic'], ['|'], ['ul', 'Bulleted list', 'insertUnorderedList'], ['ol', 'Numbered list', 'insertOrderedList'], ['q', 'Quote', 'formatBlock', 'blockquote'], ['|'],
     ['a', 'Link', 'link'], ['unlink', 'Remove link', 'unlink'], ['img', 'Picture', 'picture'], ['|'], ['clear', 'Clear formatting', 'removeFormat']];
-  function editorHtml(body) {
-    return '<div class="fld"><span class="lab" id="ed-lab">Body</span><div class="rte"><div class="rtebar" role="toolbar" aria-label="Formatting" aria-controls="ed">' +
-      TOOLS.map(function (t) { return t[0] === '|' ? '<span class="rtesep" aria-hidden="true"></span>' : '<button type="button" class="rtebtn" data-cmd="' + t[2] + '"' + (t[3] ? ' data-arg="' + t[3] + '"' : '') + ' data-k="' + t[0] + '" title="' + t[1] + '" aria-label="' + t[1] + '">' + RTE_ICON[t[0]] + '</button>'; }).join('') +
-      '</div><div class="rtebody" id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ed-lab" spellcheck="true">' + (body || '<p><br></p>') + '</div></div>' +
-      '<span class="hint">Headings, bold, italic, lists, quotes, links and pictures from Media. Pasted text keeps only this formatting. Plain letters only: curly quotes and long dashes become plain ones.</span><span class="count" id="ed-count"></span></div>';
+  // o.id names the editor (several can share a form), o.label its label; o.plain: a page section's text,
+  // with no headings or pictures (the section has its own heading)
+  function editorHtml(body, o) {
+    o = o || {};
+    var id = o.id || 'ed', tools = o.plain ? TOOLS.filter(function (t) { return ['h2', 'h3', 'img'].indexOf(t[0]) < 0; }).filter(function (t, i, a) { return !(t[0] === '|' && (i === 0 || a[i - 1][0] === '|')); }) : TOOLS;
+    return '<div class="fld"><span class="lab" id="' + id + '-lab">' + esc(o.label || 'Body') + '</span><div class="rte' + (o.plain ? ' short' : '') + '"><div class="rtebar" role="toolbar" aria-label="Formatting" aria-controls="' + id + '">' +
+      tools.map(function (t) { return t[0] === '|' ? '<span class="rtesep" aria-hidden="true"></span>' : '<button type="button" class="rtebtn" data-cmd="' + t[2] + '"' + (t[3] ? ' data-arg="' + t[3] + '"' : '') + ' data-k="' + t[0] + '" title="' + t[1] + '" aria-label="' + t[1] + '">' + RTE_ICON[t[0]] + '</button>'; }).join('') +
+      '</div><div class="rtebody" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="' + id + '-lab" spellcheck="true">' + (body || '<p><br></p>') + '</div></div>' +
+      '<span class="hint">' + (o.hint ? esc(o.hint) + ' ' : '') + (o.plain ? 'Bold, italic, lists, quotes and links (to a web address, a page of this site or an email address).' : 'Headings, bold, italic, lists, quotes, links and pictures from Media.') +
+      ' Pasted text keeps only this formatting. Plain letters only: curly quotes and long dashes become plain ones.</span><span class="count" id="' + id + '-count"></span></div>';
   }
   var RTE_ICON = { p: '&para;', h2: 'H2', h3: 'H3', b: '<b>B</b>', i: '<i>I</i>', ul: '&bull;&mdash;', ol: '1.', q: '&ldquo;', a: 'Link', unlink: 'Unlink', img: 'Picture', clear: 'Clear' };
-  function bindEditor(root) {
-    var ed = $('#ed', root), count = $('#ed-count', root);
+  function bindEditor(root, id) {
+    id = id || 'ed';
+    var ed = $('#' + id, root), count = $('#' + id + '-count', root), bar = ed.parentNode.querySelector('.rtebar');
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* older browsers */ }
     var saved = null;
     var keep = function () { var s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
     var back = function () { ed.focus(); if (saved) { var s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
     var upd = function () {
       var n = wordsOf(ed.innerHTML); count.textContent = n + (n === 1 ? ' word' : ' words');
-      $$('.rtebtn', root).forEach(function (b) {
+      $$('.rtebtn', bar).forEach(function (b) {
         var on = false, c = b.dataset.cmd;
         try {
           if (c === 'bold' || c === 'italic' || c === 'insertUnorderedList' || c === 'insertOrderedList') on = document.queryCommandState(c);
@@ -1081,9 +1121,11 @@
         if (c !== 'link' && c !== 'unlink' && c !== 'picture' && c !== 'removeFormat') b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     };
-    // one listener for the whole page; it follows whichever editor is open
-    if (!bindEditor.on) { bindEditor.on = true; document.addEventListener('selectionchange', function () { if (bindEditor.sel) bindEditor.sel(); }); }
-    bindEditor.sel = function () { if (document.activeElement === ed) { keep(); upd(); } };
+    // one listener for the whole page; it tells whichever editor has the focus (editors no longer on the page are dropped)
+    if (!bindEditor.on) { bindEditor.on = true; bindEditor.sels = []; document.addEventListener('selectionchange', function () { bindEditor.sels.forEach(function (f) { f(); }); }); }
+    var sel = function () { if (document.activeElement === ed) { keep(); upd(); } };
+    sel.ed = ed;
+    bindEditor.sels = bindEditor.sels.filter(function (f) { return document.contains(f.ed); }).concat(sel);
     ed.addEventListener('input', function () { setDirty(true); upd(); });
     ed.addEventListener('paste', function (e) {
       e.preventDefault();
@@ -1094,17 +1136,18 @@
     ed.addEventListener('keydown', function (e) {
       if (!(e.ctrlKey || e.metaKey)) return;
       var k = e.key.toLowerCase();
-      if (k === 'k') { e.preventDefault(); $('[data-cmd="link"]', root).click(); }
+      if (k === 'k') { e.preventDefault(); var lb = $('[data-cmd="link"]', bar); if (lb) lb.click(); }
     });
-    $('.rtebar', root).addEventListener('mousedown', function (e) { if (e.target.closest('.rtebtn')) e.preventDefault(); });   // keep the selection in the text
-    $('.rtebar', root).addEventListener('click', function (e) {
+    bar.addEventListener('mousedown', function (e) { if (e.target.closest('.rtebtn')) e.preventDefault(); });   // keep the selection in the text
+    bar.addEventListener('click', function (e) {
       var b = e.target.closest('.rtebtn'); if (!b) return;
       var c = b.dataset.cmd;
       back();
       if (c === 'link') {
-        var u = prompt('Link to: a web address (https://...) or a page of this site (#papers, #news)', 'https://');
+        var u = prompt('Link to: a web address (https://...), a page of this site (#papers, #news) or an email address (mailto:name@example.com)', 'https://');
         if (!u || u === 'https://') return;
-        if (!/^(https?:\/\/[^\s]+|#[a-z0-9-]+|\/[^\s/][^\s]*)$/i.test(u.trim())) return toast('That is not a web address or a page of this site.', true);
+        if (/^[^\s@:\/]+@[^\s@]+\.[a-z]{2,}$/i.test(u.trim())) u = 'mailto:' + u.trim();
+        if (!/^(https?:\/\/[^\s]+|#[a-z0-9-]+|\/[^\s/][^\s]*|mailto:[^\s@]+@[^\s@]+\.[a-z]{2,})$/i.test(u.trim())) return toast('That is not a web address, a page of this site or an email address.', true);
         back();
         if (getSelection().isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u.trim()) + '">' + esc(u.trim()) + '</a>');
         else document.execCommand('createLink', false, u.trim());

@@ -156,7 +156,7 @@ p { margin: 0 0 14px; }
 .msgform .repacts, .msgform .repmsg { margin: 0; }
 .msgform .repmsg:empty { display: none; }
 .msgform p.small { margin: 0; }
-.helplist { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.helplist > ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
 .navlinks .short { display: none; }
 @media (max-width: 860px) { .navlinks .long { display: none; } .navlinks .short { display: inline; } }
 @media (max-width: 800px) { .navlinks a { padding: 0 11px; } }
@@ -540,9 +540,9 @@ p, li { text-wrap: pretty; }
 .faq summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--navy); border-bottom: 2px solid var(--navy); transform: translateY(-70%) rotate(45deg); transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .faq details[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
 .faq summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-.faq details > :not(summary) { color: var(--ink); margin: 0 0 14px; }
-.faq details > ul { padding-left: 1.2em; }
-.faq details > ul li { margin-bottom: 8px; }
+.faq details > :not(summary):not(div), .faq details > div > * { color: var(--ink); margin: 0 0 14px; }
+.faq details ul { padding-left: 1.2em; }
+.faq details ul li { margin-bottom: 8px; }
 
 /* ---------- problems: skip link, presets, sticky summary */
 .skipres { position: absolute; left: -9999px; }

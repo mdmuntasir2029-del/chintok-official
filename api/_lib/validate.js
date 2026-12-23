@@ -2,6 +2,7 @@
 // this decides. Text follows the site's rule: plain ASCII, so curly quotes, long dashes and the like
 // are turned into their plain forms, and anything else unusual is refused with a clear message.
 import { HttpError } from './http.js';
+import { cleanPostHtml } from './html.js';
 
 /** Public routes a menu link may point at (the site's #views). */
 export const ROUTES = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'news'];
@@ -188,32 +189,77 @@ export async function checkLinks(urls, { timeoutMs = 6000 } = {}) {
   }));
 }
 
-/** The page sections an Editor can show, hide or show only between two dates (Milestone 2). The keys are fixed:
- *  each matches a data-section="<key>" block in site/index.html, applied by site/assets/cms.js. A few have
- *  wording that can be changed (`fields`); `text` is the built-in wording, shown in the admin panel as the
- *  starting point (tests/cms/sections.test.mjs checks it still matches index.html). The independence notice
- *  is deliberately not on this list: it can never be hidden. */
+/** The parts of the public pages an Editor can reword, and the blocks they can also show, hide or show only
+ *  between two dates (Milestone 2). The keys are fixed: each matches a data-section="<key>" element in
+ *  site/index.html, applied by site/assets/cms.js. Each field matches a data-sfield="<name>" element inside
+ *  it (data-rich on the formatted ones); the built-in wording is the page's own, which the admin panel reads
+ *  from index.html, so it is never copied here. tests/cms/sections.test.mjs checks the two agree.
+ *  A field left empty keeps the built-in wording.
+ *  Field kinds: a line of plain text ({max}); formatted text ({max, rich}: paragraphs, bold, italic, lists,
+ *  links, cleaned by api/_lib/html.js); a link ({link}).
+ *  `fixed`: a page's own heading and text, which can be reworded but never hidden.
+ *  Never here: the independence notice (About page and footer) and the FAQ's "Is this an official site?":
+ *  they can be neither hidden nor reworded. Wording built from the archive's figures stays built in. */
+const line = (label, max = 300) => ({ label, max });
+const rich = (label, max = 3000) => ({ label, max, rich: true });
+const HEAD = { heading: line('Heading', 120), lede: line('Text under the heading', 400) };
+const FAQ_Q = ['Where do the papers come from?', 'What does "Secondary source" on a paper mean?', 'Are the papers changed in any way?',
+  'Why are problems shown as pictures instead of text?', 'Why do some problems have no picture?', 'Why does a problem say "Position" instead of "Problem"?',
+  'How were the topics tagged?', 'How accurate are the tags?', 'Some papers are missing. Can I help?'];
+const faqFields = Object.fromEntries(FAQ_Q.flatMap((q, i) => [['q' + (i + 1), line(`Question ${i + 1} ("${q}")`, 200)], ['a' + (i + 1), rich(`Answer ${i + 1}`)]]));
+const days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap(n => [['day' + n, line(`Day ${n}: what`, 200)], ['time' + n, line(`Day ${n}: time`, 20)]]));
 export const SECTIONS = [
   { key: 'notice', page: 'Every page', label: 'Notice bar', where: 'A short line at the top of every page, under the header, with an optional link. Visitors can close it. Off until you write it and publish it.',
     fields: { text: { label: 'Text', max: 200, required: true }, link_label: { label: 'Link text (optional)', max: 40 }, link: { label: 'Link to (optional)', link: true } }, off: true },
-  { key: 'home-matrix', page: 'Home', label: 'What the archive holds, year by year', where: 'The grid of squares under the search box.' },
-  { key: 'home-practice', page: 'Home', label: 'Practice', where: 'The problem of the day and practice links, shown to signed-in learners.' },
-  { key: 'home-olys', page: 'Home', label: 'BdMO and BdPhO panels', where: 'One panel per olympiad with its topic split.' },
-  { key: 'home-start', page: 'Home', label: 'Where to start', where: 'The list of ready-made starting points.' },
+
+  { key: 'home-page', page: 'Home', label: 'Heading and introduction', where: 'The big heading at the top and the line under it.', fixed: true, fields: HEAD },
+  { key: 'home-matrix', page: 'Home', label: 'What the archive holds, year by year', where: 'The grid of squares under the search box. The grid itself is drawn from the archive.',
+    fields: { heading: line('Heading', 80), sub: line('Text under the heading') } },
+  { key: 'home-practice', page: 'Home', label: 'Practice', where: 'The problem of the day and practice links. Its wording is built from each learner\'s own progress.' },
+  { key: 'home-olys', page: 'Home', label: 'BdMO and BdPhO panels', where: 'One panel per olympiad with its topic split. Its wording is built from the archive\'s figures.' },
+  { key: 'home-start', page: 'Home', label: 'Where to start', where: 'The list of ready-made starting points. The list is built from the archive\'s figures; its heading can be changed.',
+    fields: { heading: line('Heading', 80) } },
   { key: 'home-about', page: 'Home', label: 'Made by a student', where: 'The last block of the home page.',
-    fields: { heading: { label: 'Heading', max: 80, required: true }, body: { label: 'Text', max: 800, required: true, multiline: true } },
-    text: { heading: 'Made by a student, free for everyone.', body: 'This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.' } },
-  { key: 'about-missing', page: 'About', label: 'What is missing', where: 'The list of papers the archive does not have.' },
+    fields: { heading: line('Heading', 80), body: rich('Text', 1500) } },
+
+  { key: 'papers-page', page: 'Papers', label: 'Heading and introduction', where: 'The top of the Papers page.', fixed: true, fields: HEAD },
+  { key: 'problems-page', page: 'Problems', label: 'Heading and introduction', where: 'The top of the Problems page.', fixed: true, fields: HEAD },
+  { key: 'topics-page', page: 'Topic frequency', label: 'Heading and notes', where: 'The Topic frequency page. The text under its heading names the archive\'s figures, so it stays built in.', fixed: true,
+    fields: { heading: HEAD.heading, method: line('How the pies count', 500), sub_note: line('Note above the subtopic bars', 400),
+      compare_heading: line('Heading of the comparison table', 80), compare_note: line('Note above the comparison table', 400) } },
+  { key: 'plan-page', page: 'Study plan', label: 'The study plan\'s wording', where: 'The 12-week study plan page. The weeks and the "Why this order" figures are built from the archive.', fixed: true,
+    fields: { ...HEAD, weeks_note: line('Note under the weeks'), days_heading: line('Heading of the day-by-day table', 80), days_note: line('Note above the table'), ...days,
+      split_heading: line('Heading of the practice split', 80), split_note: line('Note above the split', 200),
+      split_own: line('Split: your own category', 160), split_above: line('Split: the category above', 160), split_below: line('Split: the category below', 160),
+      split_tip: line('Tip under the split', 400), notebook_tip: line('Mistake notebook tip', 400), why_heading: line('Heading of "Why this order"', 80), why_note: line('Note at the end', 300) } },
+
+  { key: 'about-page', page: 'About', label: 'Heading and introduction', where: 'The top of the About page. The independence notice under it cannot be changed or hidden.', fixed: true,
+    fields: { ...HEAD, faq_link: line('Link to the FAQ (its words)', 160) } },
+  { key: 'about-missing', page: 'About', label: 'What is missing', where: 'The list of papers the archive does not have. The list is built from the archive.',
+    fields: { heading: line('Heading', 80), note: line('Text under the heading', 400) } },
   { key: 'about-using', page: 'About', label: 'Using the papers', where: 'Beside Contact.',
-    fields: { heading: { label: 'Heading', max: 80, required: true }, body: { label: 'Text', max: 800, required: true, multiline: true } },
-    text: { heading: 'Using the papers', body: 'The papers remain the work of their setters and organisers. The official sites stay the first place to find them.\n\nTopic shares describe past tagged papers, not future exams. The original paper is always the authority.' } },
-  { key: 'about-contact', page: 'About', label: 'Contact', where: 'The email address and Instagram link.' },
-  { key: 'about-send', page: 'About', label: 'Send us a paper', where: 'The form for sending a missing paper.' },
-  { key: 'settings-message', page: 'Settings and help', label: 'Send us a message', where: 'The message form.' },
-  { key: 'settings-offline', page: 'Settings and help', label: 'Use it offline', where: 'The list of papers saved on the device.' },
+    fields: { heading: line('Heading', 80), body: rich('Text', 1500) } },
+  { key: 'about-contact', page: 'About', label: 'Contact', where: 'The email address and Instagram link.',
+    fields: { heading: line('Heading', 80), body: rich('Text', 1000) } },
+  { key: 'about-send', page: 'About', label: 'Send us a paper', where: 'The form for sending a missing paper. The form\'s own labels stay as they are.',
+    fields: { heading: line('Heading', 80), intro: line('Text under the heading', 400) } },
+
+  { key: 'news-page', page: 'News', label: 'Heading and introduction', where: 'The top of the News page.', fixed: true, fields: HEAD },
+  { key: 'faq-page', page: 'FAQ', label: 'Questions and answers', where: 'The FAQ page. The archive\'s counts under the first answer, and the last question, "Is this an official site?", stay as they are.', fixed: true,
+    fields: { ...HEAD, ...faqFields } },
+
+  { key: 'settings-page', page: 'Settings and help', label: 'Heading, notes and help', where: 'The Settings and help page, apart from the two blocks below.', fixed: true,
+    fields: { ...HEAD, appearance_heading: line('Appearance: heading', 80), appearance_note: line('Appearance: note', 200),
+      report_heading: line('Report a mistake: heading', 80), report_note: line('Report a mistake: note', 400), help_heading: line('Help: heading', 80), help: rich('Help') } },
+  { key: 'settings-message', page: 'Settings and help', label: 'Send us a message', where: 'The message form. Its choices and buttons stay as they are.',
+    fields: { heading: line('Heading', 80), intro: line('Text under the heading', 400), privacy_lead: line('Security note: first words (bold)', 80),
+      privacy: line('Security note: the rest', 600), email_note: line('Words before the email address', 160) } },
+  { key: 'settings-offline', page: 'Settings and help', label: 'Use it offline', where: 'The list of papers saved on the device.',
+    fields: { heading: line('Heading', 80), intro: line('Text under the heading', 400) } },
 ];
 
-/** A section's draft: only its own fields, or {} for a section that can only be shown or hidden. */
+/** A section's draft: only its own fields. Empty means the built-in wording. Formatted fields are cleaned;
+ *  a formatted field saved as plain text (one paragraph per empty line) is turned into paragraphs first. */
 export function sectionDraft(key, d = {}) {
   const s = SECTIONS.find(x => x.key === key);
   if (!s) throw new HttpError(400, 'Unknown page section.');
@@ -223,7 +269,12 @@ export function sectionDraft(key, d = {}) {
     if (f.link) {
       const v = plainText(d[name], f.label, { max: 2000 });
       out[name] = !v ? '' : /^#[a-z0-9-]{1,120}$/.test(v) ? v : url(v, f.label, { allowPath: true });
-    } else out[name] = plainText(d[name], f.label, { max: f.max, required: f.required, multiline: f.multiline });
+    } else if (f.rich) {
+      let v = typeof d[name] === 'string' ? d[name] : d[name] == null ? '' : null;
+      if (v === null) throw new HttpError(400, `${f.label}: must be text.`);
+      if (v && !/[<>]/.test(v)) v = v.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(p => '<p>' + p.replace(/&/g, '&amp;') + '</p>').join('');
+      out[name] = cleanPostHtml(v, { max: f.max, label: f.label, plain: true });
+    } else out[name] = plainText(d[name], f.label, { max: f.max, required: f.required });
   }
   if (out.link_label && !out.link) throw new HttpError(400, 'Link to: required when the link has text.');
   if (out.link && !out.link_label) out.link_label = 'Read more';

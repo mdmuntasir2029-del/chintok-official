@@ -381,6 +381,7 @@ const routes = {
       case 'cancel_schedule': editorOnly(); patch = { scheduled: null, scheduled_at: null, status: 'draft' }; break;
       case 'visibility': {
         editorOnly();
+        if (e.kind === 'section' && V.SECTIONS.find(x => x.key === e.key)?.fixed) throw new HttpError(400, 'This part of the page cannot be hidden: change its wording instead.');
         const show_from = V.isoTime(b.show_from, 'Show from'), show_until = V.isoTime(b.show_until, 'Hide after');
         if (show_from && show_until && new Date(show_until) <= new Date(show_from)) throw new HttpError(400, 'Hide after must be later than Show from.');
         patch = { visible: V.bool(b.visible), show_from, show_until }; break;

@@ -1240,7 +1240,8 @@ let aboutDone = false;
 let faqDone = false;
 /* ------------------------------------------------------------ news: posts from the admin panel (window.CMS.content.posts) */
 // The server stores only cleaned HTML (api/_lib/html.js); it is cleaned again here, so the page
-// shows only these tags, links to web addresses or the site's own pages, and https pictures.
+// shows only these tags, links to web addresses, the site's own pages or email addresses, and https pictures.
+// cms.js uses it too, for the formatted text of page sections.
 const POST_TAGS = { P: 'p', H2: 'h2', H3: 'h3', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', STRONG: 'strong', EM: 'em', A: 'a', BR: 'br', IMG: 'img' };
 function cleanPost(html) {
   const doc = new DOMParser().parseFromString('<body>' + html, 'text/html');
@@ -1253,7 +1254,7 @@ function cleanPost(html) {
     if (t === 'a') {
       const h = (n.getAttribute('href') || '').trim();
       if (/^https?:\/\//i.test(h)) return '<a href="' + esc(h) + '" target="_blank" rel="noopener noreferrer">' + walk(n) + '</a>';
-      return /^(#|\/(?!\/))/.test(h) ? '<a href="' + esc(h) + '">' + walk(n) + '</a>' : walk(n);
+      return /^(#|\/(?!\/)|mailto:[^\s<>"]+@[^\s<>"]+$)/i.test(h) ? '<a href="' + esc(h) + '">' + walk(n) + '</a>' : walk(n);
     }
     return '<' + t + '>' + walk(n) + '</' + t + '>';
   }).join('');
