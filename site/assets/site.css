@@ -183,8 +183,10 @@ p { margin: 0 0 14px; }
 @media (max-width: 760px) {
   .nav { transition: transform 220ms cubic-bezier(.2, .7, .3, 1); }
   .navhide .nav { transform: translateY(-100%); }
-  .sumbar { transition: top 220ms cubic-bezier(.2, .7, .3, 1); }
-  .navhide .sumbar { top: 0; }
+  /* moved by transform, the same as the nav, so the two slide in step on the compositor; animating "top" ran on
+     the main thread and could lag a frame behind, opening a gap the page flickered through */
+  .sumbar { transition: transform 220ms cubic-bezier(.2, .7, .3, 1); }
+  .navhide .sumbar { transform: translateY(calc(-1 * var(--navh, 66px))); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .nav, .sumbar { transition: none; }

@@ -237,9 +237,13 @@ function countView(view) {
 addEventListener('hashchange', route);
 const navEl = $('#nav');
 addEventListener('scroll', () => navEl.classList.toggle('scrolled', scrollY > 4), { passive: true });
-// sticky bars sit just under the nav, whose height changes when its links wrap onto a second row on phones
-const setNavH = () => document.documentElement.style.setProperty('--navh', navEl.offsetHeight + 'px');
+// sticky bars sit just under the nav, whose height changes when its links wrap onto a second row on phones.
+// Its exact height, rounded down, less 1px: at a fractional zoom or display scale offsetHeight rounds, and a
+// sub-pixel gap let the page flicker through between the two bars while scrolling. The bars sit under the nav
+// (lower z-index), so the 1px overlap never shows. A ResizeObserver also catches font loads and the account button.
+const setNavH = () => document.documentElement.style.setProperty('--navh', Math.max(0, Math.floor(navEl.getBoundingClientRect().height) - 1) + 'px');
 addEventListener('resize', setNavH); setNavH();
+if (window.ResizeObserver) new ResizeObserver(setNavH).observe(navEl);
 // phones: the header slides away while reading down and comes back on any scroll up (site.css .navhide);
 // never while its page menu is open or focus is inside it, and always near the top of the page
 const navPhone = matchMedia('(max-width: 760px)');
