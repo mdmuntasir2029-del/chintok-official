@@ -153,6 +153,7 @@ Object.assign(api, {
   'POST entry/action': (q, b) => {
     const p = posts.concat(sections, fixes).find(x => x.id === b.id); if (!p) return wrapAction(q, b);
     if (b.action === 'delete' && fixes.includes(p)) { fixes.splice(fixes.indexOf(p), 1); return { deleted: true }; }
+    if (b.action === 'visibility' && sections.includes(p) && SECTIONS.find(x => x.key === p.key)?.fixed) throw err(400, 'This part of the page cannot be hidden: change its wording instead.');
     if (b.action === 'visibility') { Object.assign(p, { visible: !!b.visible, show_from: b.show_from || null, show_until: b.show_until || null }); return { entry: p }; }
     if (b.action === 'publish') Object.assign(p, { published: p.draft, status: 'published', published_at: p.published_at || new Date().toISOString() });
     else if (b.action === 'unpublish') Object.assign(p, { published: null, status: 'draft' });

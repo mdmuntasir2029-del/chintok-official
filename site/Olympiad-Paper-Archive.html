@@ -177,7 +177,7 @@ p { margin: 0 0 14px; }
 .msgform .repacts, .msgform .repmsg { margin: 0; }
 .msgform .repmsg:empty { display: none; }
 .msgform p.small { margin: 0; }
-.helplist { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.helplist > ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
 .navlinks .short { display: none; }
 @media (max-width: 860px) { .navlinks .long { display: none; } .navlinks .short { display: inline; } }
 @media (max-width: 800px) { .navlinks a { padding: 0 11px; } }
@@ -561,9 +561,9 @@ p, li { text-wrap: pretty; }
 .faq summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--navy); border-bottom: 2px solid var(--navy); transform: translateY(-70%) rotate(45deg); transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .faq details[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
 .faq summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-.faq details > :not(summary) { color: var(--ink); margin: 0 0 14px; }
-.faq details > ul { padding-left: 1.2em; }
-.faq details > ul li { margin-bottom: 8px; }
+.faq details > :not(summary):not(div), .faq details > div > * { color: var(--ink); margin: 0 0 14px; }
+.faq details ul { padding-left: 1.2em; }
+.faq details ul li { margin-bottom: 8px; }
 
 /* ---------- problems: skip link, presets, sticky summary */
 .skipres { position: absolute; left: -9999px; }
@@ -1019,12 +1019,12 @@ body[data-view="account"] main { min-height: 0; }
 <noscript><div class="wrap viewhead"><h1 class="title">Every paper, without JavaScript</h1><p class="lede">This page needs JavaScript for problems by topic and the topic charts. Every paper is also on a <a href="list.html">simple list of links</a> that works in any browser.</p><p><a class="btn" href="list.html">Open the list of papers</a></p></div></noscript>
 
 <!-- ================================================================ HOME -->
-<section class="view" id="v-home" aria-labelledby="h-home">
+<section class="view" id="v-home" aria-labelledby="h-home" data-section="home-page">
   <div class="stage">
   <div class="hero">
     <div class="wrap">
-      <h1 class="display" id="h-home">Bangladesh olympiad <span class="nw">past papers,</span> <span class="nw">all in one place.</span></h1>
-      <p class="lede">BdMO and BdPhO papers sorted by year, round and category, with every readable problem tagged by topic. Free for students, coaches and organisers.</p>
+      <h1 class="display" id="h-home" data-sfield="heading">Bangladesh olympiad <span class="nw">past papers,</span> <span class="nw">all in one place.</span></h1>
+      <p class="lede" data-sfield="lede">BdMO and BdPhO papers sorted by year, round and category, with every readable problem tagged by topic. Free for students, coaches and organisers.</p>
       <form class="search" id="home-search" role="search">
         <label class="sr" for="home-q">Search papers by year, region or round</label>
         <input id="home-q" type="search" placeholder="e.g. 2019 Rajshahi" autocomplete="off" enterkeyhint="search">
@@ -1038,8 +1038,8 @@ body[data-view="account"] main { min-height: 0; }
     <figure class="matrix-card" data-section="home-matrix">
       <div class="matrix-head">
         <figcaption>
-          <h2 class="h3">What the archive holds, year by year</h2>
-          <p class="muted matrix-sub">Tagged problems for each category and year, shaded by count. Select a square to see those problems.<span class="swipe"> Swipe sideways for earlier years.</span></p>
+          <h2 class="h3" data-sfield="heading">What the archive holds, year by year</h2>
+          <p class="muted matrix-sub"><span data-sfield="sub">Tagged problems for each category and year, shaded by count. Select a square to see those problems.</span><span class="swipe"> Swipe sideways for earlier years.</span></p>
         </figcaption>
       </div>
       <div class="matrix-scroll" id="matrix-scroll"><div class="matrix" id="matrix" role="group" aria-label="Tagged problems by year and category" aria-describedby="matrix-readout"><p class="loadmsg">Loading the archive...</p></div></div>
@@ -1057,7 +1057,7 @@ body[data-view="account"] main { min-height: 0; }
 
   <div class="band alt" data-section="home-start">
     <div class="wrap">
-      <h2 class="title lede-gap">Where to start</h2>
+      <h2 class="title lede-gap" data-sfield="heading">Where to start</h2>
       <ul class="startlist" id="startlist"></ul>
     </div>
   </div>
@@ -1066,18 +1066,18 @@ body[data-view="account"] main { min-height: 0; }
     <div class="wrap grid2 start">
       <h2 class="title" data-sfield="heading">Made by a student, free for everyone.</h2>
       <div class="prose">
-        <div data-sfield="body"><p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p></div>
-        <p><a href="#faq">Questions about the papers? Read the FAQ</a></p>
+        <div data-sfield="body" data-rich><p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p>
+        <p><a href="#faq">Questions about the papers? Read the FAQ</a></p></div>
       </div>
     </div>
   </div>
 </section>
 
 <!-- ================================================================ PAPERS -->
-<section class="view" id="v-papers" aria-labelledby="h-papers">
+<section class="view" id="v-papers" aria-labelledby="h-papers" data-section="papers-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-papers">Papers</h1>
-    <p class="lede">Find a paper by year, round, category or region.</p>
+    <h1 class="title" id="h-papers" data-sfield="heading">Papers</h1>
+    <p class="lede" data-sfield="lede">Find a paper by year, round, category or region.</p>
   </div>
   <div class="toolbar">
     <div class="wrap" id="paper-filters"></div>
@@ -1090,10 +1090,10 @@ body[data-view="account"] main { min-height: 0; }
 </section>
 
 <!-- ================================================================ PROBLEMS -->
-<section class="view" id="v-problems" aria-labelledby="h-problems">
+<section class="view" id="v-problems" aria-labelledby="h-problems" data-section="problems-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-problems">Problems</h1>
-    <p class="lede">Every tagged problem, with its topics and a link to its paper.</p>
+    <h1 class="title" id="h-problems" data-sfield="heading">Problems</h1>
+    <p class="lede" data-sfield="lede">Every tagged problem, with its topics and a link to its paper.</p>
   </div>
   <div class="wrap">
     <a class="skipres" href="#prob-results">Skip to the problems</a>
@@ -1110,83 +1110,83 @@ body[data-view="account"] main { min-height: 0; }
 </section>
 
 <!-- ================================================================ TOPICS -->
-<section class="view" id="v-topics" aria-labelledby="h-topics">
+<section class="view" id="v-topics" aria-labelledby="h-topics" data-section="topics-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-topics">Which topics come up most</h1>
+    <h1 class="title" id="h-topics" data-sfield="heading">Which topics come up most</h1>
     <p class="lede" id="topics-lede">Each pie splits a category's tagged problems by main topic. Select a pie to see its subtopics below.</p>
   </div>
   <div class="wrap">
     <div class="frow" id="topic-filters"></div>
     <div class="piegrid" id="pies"></div>
-    <p class="small muted mt-s" id="pie-method">How the pies count: each problem counts once. A problem with two main topics gives half to each, so every pie adds up to 100%. Problems that could not be read are left out.</p>
+    <p class="small muted mt-s" id="pie-method" data-sfield="method">How the pies count: each problem counts once. A problem with two main topics gives half to each, so every pie adds up to 100%. Problems that could not be read are left out.</p>
   </div>
   <div class="band tight">
     <div class="wrap">
       <h2 class="h2" id="sub-title"></h2>
-      <p class="small muted sub">Share of the category's tagged problems with each subtopic tag, main or supporting. A problem can have several, so these do not add up to 100%.</p>
+      <p class="small muted sub" data-sfield="sub_note">Share of the category's tagged problems with each subtopic tag, main or supporting. A problem can have several, so these do not add up to 100%.</p>
       <ul class="bars" id="sub-bars"></ul>
     </div>
   </div>
   <div class="band alt">
     <div class="wrap">
-      <h2 class="h2">The categories side by side</h2>
-      <p class="small muted sub">Share of tagged problems that use each topic at all, as a main or supporting topic. Rows can add up to more than 100%.</p>
+      <h2 class="h2" data-sfield="compare_heading">The categories side by side</h2>
+      <p class="small muted sub" data-sfield="compare_note">Share of tagged problems that use each topic at all, as a main or supporting topic. Rows can add up to more than 100%.</p>
       <div class="table-scroll" id="compare"></div>
     </div>
   </div>
 </section>
 
 <!-- ================================================================ STUDY PLAN -->
-<section class="view" id="v-study-plan" aria-labelledby="h-plan">
+<section class="view" id="v-study-plan" aria-labelledby="h-plan" data-section="plan-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-plan">A 12-week plan for BdMO Secondary and BdPhO Category C</h1>
-    <p class="lede">Written for a class 9 student taking both olympiads, about 8 hours a week. It is a suggestion, not an official guideline. Adjust it to how you are actually doing.</p>
+    <h1 class="title" id="h-plan" data-sfield="heading">A 12-week plan for BdMO Secondary and BdPhO Category C</h1>
+    <p class="lede" data-sfield="lede">Written for a class 9 student taking both olympiads, about 8 hours a week. It is a suggestion, not an official guideline. Adjust it to how you are actually doing.</p>
   </div>
   <div class="wrap">
     <ol class="weeks" id="weeks"></ol>
-    <p class="small muted mt-s">Each practice link opens that topic's real past problems for the category. Do one experimental or data task every week from week 3 on.</p>
+    <p class="small muted mt-s" data-sfield="weeks_note">Each practice link opens that topic's real past problems for the category. Do one experimental or data task every week from week 3 on.</p>
   </div>
 
   <div class="band">
     <div class="wrap grid2 start">
       <div>
-        <h2 class="h2">A week, day by day</h2>
-        <p class="small muted sub">A suggestion. Alternate BdMO and BdPhO for the timed paper on day 6.</p>
+        <h2 class="h2" data-sfield="days_heading">A week, day by day</h2>
+        <p class="small muted sub" data-sfield="days_note">A suggestion. Alternate BdMO and BdPhO for the timed paper on day 6.</p>
         <div class="table-scroll">
           <table>
             <thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="n">Time</th></tr></thead>
             <tbody>
-              <tr><td>1</td><td>Read the maths topic: key ideas and worked examples. Cover each solution and try first.</td><td class="n">1 h</td></tr>
-              <tr><td>2</td><td>Maths practice on that topic's past problems</td><td class="n">1 h</td></tr>
-              <tr><td>3</td><td>Read the physics topic and its worked examples</td><td class="n">1 h</td></tr>
-              <tr><td>4</td><td>Physics practice on that topic's past problems</td><td class="n">1 h</td></tr>
-              <tr><td>5</td><td>Warm-up set: Junior and Category B problems, timed and quick</td><td class="n">45 min</td></tr>
-              <tr><td>6</td><td>One full past paper, timed</td><td class="n">2 h</td></tr>
-              <tr><td>7</td><td>Review your mistakes, then one stretch problem from the category above</td><td class="n">1 h 15 min</td></tr>
+              <tr><td>1</td><td data-sfield="day1">Read the maths topic: key ideas and worked examples. Cover each solution and try first.</td><td class="n" data-sfield="time1">1 h</td></tr>
+              <tr><td>2</td><td data-sfield="day2">Maths practice on that topic's past problems</td><td class="n" data-sfield="time2">1 h</td></tr>
+              <tr><td>3</td><td data-sfield="day3">Read the physics topic and its worked examples</td><td class="n" data-sfield="time3">1 h</td></tr>
+              <tr><td>4</td><td data-sfield="day4">Physics practice on that topic's past problems</td><td class="n" data-sfield="time4">1 h</td></tr>
+              <tr><td>5</td><td data-sfield="day5">Warm-up set: Junior and Category B problems, timed and quick</td><td class="n" data-sfield="time5">45 min</td></tr>
+              <tr><td>6</td><td data-sfield="day6">One full past paper, timed</td><td class="n" data-sfield="time6">2 h</td></tr>
+              <tr><td>7</td><td data-sfield="day7">Review your mistakes, then one stretch problem from the category above</td><td class="n" data-sfield="time7">1 h 15 min</td></tr>
             </tbody>
           </table>
         </div>
       </div>
       <div>
-        <h2 class="h2">How to split practice time</h2>
-        <p class="small muted sub0">Applies to days 2, 4, 5, 6 and 7.</p>
+        <h2 class="h2" data-sfield="split_heading">How to split practice time</h2>
+        <p class="small muted sub0" data-sfield="split_note">Applies to days 2, 4, 5, 6 and 7.</p>
         <div class="segbar" role="img" aria-label="Practice split: 60% your own category, 25% the category above, 15% the category below">
           <span class="sp1">60%</span><span class="sp2">25%</span><span class="sp3">15%</span>
         </div>
         <ul class="seglegend">
-          <li><i class="sw sp1"></i>Your own category: BdMO Secondary, BdPhO Category C</li>
-          <li><i class="sw sp2"></i>The category above: Higher Secondary, Category D</li>
-          <li><i class="sw sp3"></i>The category below: Junior, Category B, as timed warm-ups</li>
+          <li><i class="sw sp1"></i><span data-sfield="split_own">Your own category: BdMO Secondary, BdPhO Category C</span></li>
+          <li><i class="sw sp2"></i><span data-sfield="split_above">The category above: Higher Secondary, Category D</span></li>
+          <li><i class="sw sp3"></i><span data-sfield="split_below">The category below: Junior, Category B, as timed warm-ups</span></li>
         </ul>
-        <p class="small mt-m">If a warm-up from the category below takes a long time, that topic needs more work.</p>
-        <p class="small">Keep a mistake notebook. For every wrong answer, write down the idea you missed, not just the right number.</p>
+        <p class="small mt-m" data-sfield="split_tip">If a warm-up from the category below takes a long time, that topic needs more work.</p>
+        <p class="small" data-sfield="notebook_tip">Keep a mistake notebook. For every wrong answer, write down the idea you missed, not just the right number.</p>
       </div>
     </div>
   </div>
 
   <div class="band alt">
     <div class="wrap">
-      <h2 class="h2">Why this order</h2>
+      <h2 class="h2" data-sfield="why_heading">Why this order</h2>
       <p class="small muted sub measure" id="why-intro"></p>
       <div class="grid2 start">
         <div>
@@ -1199,25 +1199,25 @@ body[data-view="account"] main { min-height: 0; }
         </div>
       </div>
       <div class="grid3 mt-l" id="why-facts"></div>
-      <p class="small muted mt-l">Topic frequency describes past papers. It is not a promise about the next exam.</p>
+      <p class="small muted mt-l" data-sfield="why_note">Topic frequency describes past papers. It is not a promise about the next exam.</p>
     </div>
   </div>
 </section>
 
 <!-- ================================================================ ABOUT -->
-<section class="view" id="v-about" aria-labelledby="h-about">
+<section class="view" id="v-about" aria-labelledby="h-about" data-section="about-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-about">About this archive</h1>
-    <p class="lede">What the archive covers, what is still missing, and how to get in touch.</p>
+    <h1 class="title" id="h-about" data-sfield="heading">About this archive</h1>
+    <p class="lede" data-sfield="lede">What the archive covers, what is still missing, and how to get in touch.</p>
   </div>
   <div class="wrap">
     <div class="note warn measure mb-l"><strong>Independent and unofficial.</strong> This archive is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad, the Bangladesh Physics Olympiad or their organising committees. For official notices, rules and registration, use matholympiad.org.bd and bdpho.org.</div>
-    <p class="measure"><a href="#faq">Where the papers come from and how problems are tagged: see the FAQ</a></p>
+    <p class="measure"><a href="#faq" data-sfield="faq_link">Where the papers come from and how problems are tagged: see the FAQ</a></p>
   </div>
   <div class="band" data-section="about-missing">
     <div class="wrap">
-      <h2 class="h2">What is missing</h2>
-      <p class="small muted sub">If you have any of these papers, the organisers or this archive would be glad to hear of it.</p>
+      <h2 class="h2" data-sfield="heading">What is missing</h2>
+      <p class="small muted sub" data-sfield="note">If you have any of these papers, the organisers or this archive would be glad to hear of it.</p>
       <div class="grid2 start" id="gaps"></div>
     </div>
   </div>
@@ -1225,21 +1225,21 @@ body[data-view="account"] main { min-height: 0; }
     <div class="wrap grid2 start split">
       <div class="prose" data-section="about-using">
         <h2 class="h2 hgap" data-sfield="heading">Using the papers</h2>
-        <div data-sfield="body"><p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
+        <div data-sfield="body" data-rich><p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
         <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p></div>
       </div>
       <div class="prose" data-section="about-contact">
-        <h2 class="h2 hgap">Contact</h2>
-        <p>Corrections and missing papers are welcome.</p>
+        <h2 class="h2 hgap" data-sfield="heading">Contact</h2>
+        <div data-sfield="body" data-rich><p>Corrections and missing papers are welcome.</p>
         <p>Email: <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a><br>
-          Instagram: <a href="https://www.instagram.com/folk2.sir/" target="_blank" rel="noopener">folk2.sir</a></p>
+          Instagram: <a href="https://www.instagram.com/folk2.sir/" target="_blank" rel="noopener">folk2.sir</a></p></div>
       </div>
     </div>
   </div>
   <div class="band" id="send-paper" data-section="about-send">
     <div class="wrap">
-      <h2 class="h2">Send us a paper</h2>
-      <p class="small muted sub measure">Have a paper the archive is missing, or one it does not list at all? Send the file here; no account needed. Every paper is checked by hand before it is added.</p>
+      <h2 class="h2" data-sfield="heading">Send us a paper</h2>
+      <p class="small muted sub measure" data-sfield="intro">Have a paper the archive is missing, or one it does not list at all? Send the file here; no account needed. Every paper is checked by hand before it is added.</p>
       <form class="subform" id="subform" novalidate>
         <div class="frow">
           <div class="field"><label for="sp-o">Olympiad</label><select id="sp-o" name="olympiad" required><option value="">Choose</option><option value="BdMO">BdMO</option><option value="BdPhO">BdPhO</option><option value="other">Another olympiad</option></select></div>
@@ -1276,52 +1276,52 @@ body[data-view="account"] main { min-height: 0; }
 <section class="view" id="v-collection" aria-label="Collection"></section>
 
 <!-- ================================================================ FAQ -->
-<section class="view" id="v-news" aria-labelledby="h-news">
+<section class="view" id="v-news" aria-labelledby="h-news" data-section="news-page">
   <div class="wrap viewhead" id="news-head">
-    <h1 class="title" id="h-news">News</h1>
-    <p class="lede">Announcements and changes to the archive.</p>
+    <h1 class="title" id="h-news" data-sfield="heading">News</h1>
+    <p class="lede" data-sfield="lede">Announcements and changes to the archive.</p>
   </div>
   <div class="wrap" id="news-body"></div>
 </section>
 
-<section class="view" id="v-faq" aria-labelledby="h-faq">
+<section class="view" id="v-faq" aria-labelledby="h-faq" data-section="faq-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-faq">Questions about the papers</h1>
-    <p class="lede">Where the papers come from, how they were handled, and how the problems were tagged.</p>
+    <h1 class="title" id="h-faq" data-sfield="heading">Questions about the papers</h1>
+    <p class="lede" data-sfield="lede">Where the papers come from, how they were handled, and how the problems were tagged.</p>
   </div>
   <div class="wrap">
     <div class="faq">
-      <details><summary>Where do the papers come from?</summary>
-        <p><strong>BdMO:</strong> the official site matholympiad.org.bd, through its questions page and the Google Drive folder it links to, plus the question posts on the site for the 2020 and 2021 national rounds.</p>
+      <details><summary data-sfield="q1">Where do the papers come from?</summary>
+        <div data-sfield="a1" data-rich><p><strong>BdMO:</strong> the official site matholympiad.org.bd, through its questions page and the Google Drive folder it links to, plus the question posts on the site for the 2020 and 2021 national rounds.</p>
         <p><strong>BdPhO:</strong> the official past-paper pages on bdpho.org, including official solutions and sample question sets.</p>
-        <p><strong>Secondary sources, BdMO only, used to fill gaps:</strong> printable collections from AoPS (Art of Problem Solving), copies from the mathbustle site, and posts on the old BdMO online forum read through the Internet Archive.</p>
+        <p><strong>Secondary sources, BdMO only, used to fill gaps:</strong> printable collections from AoPS (Art of Problem Solving), copies from the mathbustle site, and posts on the old BdMO online forum read through the Internet Archive.</p></div>
         <p id="faq-counts"></p></details>
-      <details><summary>What does "Secondary source" on a paper mean?</summary>
-        <p>The paper was not found on an official site, so a copy from one of the secondary sources above fills the gap. Every such paper carries the label. Each paper also links to where it was published.</p></details>
-      <details><summary>Are the papers changed in any way?</summary>
-        <p>No. Every paper is the file as it was downloaded. Problems are never rewritten.</p>
+      <details><summary data-sfield="q2">What does "Secondary source" on a paper mean?</summary>
+        <div data-sfield="a2" data-rich><p>The paper was not found on an official site, so a copy from one of the secondary sources above fills the gap. Every such paper carries the label. Each paper also links to where it was published.</p></div></details>
+      <details><summary data-sfield="q3">Are the papers changed in any way?</summary>
+        <div data-sfield="a3" data-rich><p>No. Every paper is the file as it was downloaded. Problems are never rewritten.</p>
         <p>Some papers printed every category in one file. Each category's pages were also saved as a separate copy, page for page, so you can open just your category. For those copies the round is the one printed on their pages.</p>
-        <p>A year, round or category is used only when the source states it or the paper prints it. Otherwise the site says "not stated". Place names are spelled as the source spells them.</p></details>
-      <details><summary>Why are problems shown as pictures instead of text?</summary>
-        <p>Nothing is retyped. Text taken out of these PDFs by machine is often garbled, especially Bangla in older fonts, so a picture of the printed page is the only way to show a problem exactly as it was set.</p></details>
-      <details><summary>Why do some problems have no picture?</summary>
-        <p>Where no clean picture could be cut yet, the card links to the paper at the problem's page instead. More pictures are added over time.</p></details>
-      <details><summary>Why does a problem say "Position" instead of "Problem"?</summary>
-        <p>Some papers print their numbers in Bangla numerals that could not be read. Those problems are listed by their position among the readable problems in the paper.</p></details>
-      <details><summary>How were the topics tagged?</summary>
-        <p>Every readable problem was read and given one or more topics from a fixed list: a main topic and, where it really uses another, a supporting topic. No keyword rule decided any tag. Problems that could not be read are left untagged.</p>
-        <p>Some problems were read from a page image rather than from the PDF's text. Each tag also has a confidence level, and medium- or low-confidence tags are marked on their cards.</p></details>
-      <details><summary>How accurate are the tags?</summary>
-        <p>The tags were audited against the papers. These figures are from the archive's own audits:</p>
+        <p>A year, round or category is used only when the source states it or the paper prints it. Otherwise the site says "not stated". Place names are spelled as the source spells them.</p></div></details>
+      <details><summary data-sfield="q4">Why are problems shown as pictures instead of text?</summary>
+        <div data-sfield="a4" data-rich><p>Nothing is retyped. Text taken out of these PDFs by machine is often garbled, especially Bangla in older fonts, so a picture of the printed page is the only way to show a problem exactly as it was set.</p></div></details>
+      <details><summary data-sfield="q5">Why do some problems have no picture?</summary>
+        <div data-sfield="a5" data-rich><p>Where no clean picture could be cut yet, the card links to the paper at the problem's page instead. More pictures are added over time.</p></div></details>
+      <details><summary data-sfield="q6">Why does a problem say "Position" instead of "Problem"?</summary>
+        <div data-sfield="a6" data-rich><p>Some papers print their numbers in Bangla numerals that could not be read. Those problems are listed by their position among the readable problems in the paper.</p></div></details>
+      <details><summary data-sfield="q7">How were the topics tagged?</summary>
+        <div data-sfield="a7" data-rich><p>Every readable problem was read and given one or more topics from a fixed list: a main topic and, where it really uses another, a supporting topic. No keyword rule decided any tag. Problems that could not be read are left untagged.</p>
+        <p>Some problems were read from a page image rather than from the PDF's text. Each tag also has a confidence level, and medium- or low-confidence tags are marked on their cards.</p></div></details>
+      <details><summary data-sfield="q8">How accurate are the tags?</summary>
+        <div data-sfield="a8" data-rich><p>The tags were audited against the papers. These figures are from the archive's own audits:</p>
         <ul>
           <li>Two audits checked 60 and then 200 random rows, 25 in each of 8 groups.</li>
           <li>Main topic wrong: 0 to 12% per group before fixes. The worst group, BdMO Secondary, was then read again in full (1,599 problems at the time); about 1.3% needed a different topic, and a fresh 25-row check found no errors.</li>
           <li>Subtopic wrong: 0 to 8% per group.</li>
           <li>Wrong problem or number: 0 to 4% per group for papers with a text layer, but 24% for problems read by OCR from page images.</li>
         </ul>
-        <p>With 25 rows a group, each rate is only roughly known: the 95% range for 0 errors out of 25 is 0 to 13%. Treat small differences between topic shares as noise.</p></details>
-      <details><summary>Some papers are missing. Can I help?</summary>
-        <p>Yes. The <a href="#about">About page</a> lists every paper the archive knows is missing or incomplete. Corrections and missing papers are welcome.</p></details>
+        <p>With 25 rows a group, each rate is only roughly known: the 95% range for 0 errors out of 25 is 0 to 13%. Treat small differences between topic shares as noise.</p></div></details>
+      <details><summary data-sfield="q9">Some papers are missing. Can I help?</summary>
+        <div data-sfield="a9" data-rich><p>Yes. The <a href="#about">About page</a> lists every paper the archive knows is missing or incomplete. Corrections and missing papers are welcome.</p></div></details>
       <details><summary>Is this an official site?</summary>
         <p>No. It is an independent archive made by a student, not run by, endorsed by or affiliated with BdMO, BdPhO or their organising committees. For official notices, use matholympiad.org.bd and bdpho.org.</p></details>
     </div>
@@ -1330,55 +1330,55 @@ body[data-view="account"] main { min-height: 0; }
 </section>
 
 <!-- ================================================================ SETTINGS AND HELP -->
-<section class="view" id="v-settings" aria-labelledby="h-settings">
+<section class="view" id="v-settings" aria-labelledby="h-settings" data-section="settings-page">
   <div class="wrap viewhead">
-    <h1 class="title" id="h-settings">Settings and help</h1>
-    <p class="lede">Choose how the pages look, report a mistake in a problem, send a suggestion, or tell us privately about a security problem.</p>
+    <h1 class="title" id="h-settings" data-sfield="heading">Settings and help</h1>
+    <p class="lede" data-sfield="lede">Choose how the pages look, report a mistake in a problem, send a suggestion, or tell us privately about a security problem.</p>
   </div>
   <div class="wrap setgrid">
     <div class="setblock">
-      <h2 class="h3">Appearance</h2>
-      <p class="small muted sub">Saved in this browser.</p>
+      <h2 class="h3" data-sfield="appearance_heading">Appearance</h2>
+      <p class="small muted sub" data-sfield="appearance_note">Saved in this browser.</p>
       <div class="seg" role="group" aria-label="Theme" id="set-theme"><span class="thumb" aria-hidden="true"></span><button type="button" class="pressable" data-v="light" aria-pressed="true">Light</button><button type="button" class="pressable" data-v="dark" aria-pressed="false">Dark</button></div>
     </div>
 
     <div class="setblock" data-section="settings-message">
-      <h2 class="h3">Send us a message</h2>
-      <p class="small muted sub">Writing opens your email app with the message ready to send. Nothing is sent until you send it there.</p>
+      <h2 class="h3" data-sfield="heading">Send us a message</h2>
+      <p class="small muted sub" data-sfield="intro">Writing opens your email app with the message ready to send. Nothing is sent until you send it there.</p>
       <form class="msgform" id="msgform" novalidate>
         <fieldset><legend>What is it about?</legend>
           <label><input type="radio" name="msgkind" value="suggestion" checked> A suggestion or idea</label>
           <label><input type="radio" name="msgkind" value="security"> A security problem</label>
           <label><input type="radio" name="msgkind" value="other"> Something else</label>
         </fieldset>
-        <div class="note warn secnote" id="secnote" hidden><strong>Please keep it private.</strong> If you found a way into the admin panel, to see data you should not, or to change the site, describe it here and not in a public post or comment. Say what you did, step by step, so it can be repeated and fixed.</div>
+        <div class="note warn secnote" id="secnote" hidden><strong data-sfield="privacy_lead">Please keep it private.</strong> <span data-sfield="privacy">If you found a way into the admin panel, to see data you should not, or to change the site, describe it here and not in a public post or comment. Say what you did, step by step, so it can be repeated and fixed.</span></div>
         <label class="msgtext"><span>Your message</span><textarea id="msgtext" rows="6" maxlength="4000" required></textarea></label>
         <div class="repacts"><button type="submit" class="btn pressable">Open in my email app</button></div>
         <p class="repmsg" id="msgstatus" role="status" aria-live="polite"></p>
-        <p class="small muted">If no email app opens, write to <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a>.</p>
+        <p class="small muted"><span data-sfield="email_note">If no email app opens, write to</span> <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a>.</p>
       </form>
     </div>
 
     <div class="setblock" id="set-offline" data-section="settings-offline">
-      <h2 class="h3">Use it offline</h2>
-      <p class="small muted sub">For patchy connections: install the archive, and keep the papers you need on this device.</p>
+      <h2 class="h3" data-sfield="heading">Use it offline</h2>
+      <p class="small muted sub" data-sfield="intro">For patchy connections: install the archive, and keep the papers you need on this device.</p>
       <div id="offline"></div>
     </div>
 
     <div class="setblock" id="set-report">
-      <h2 class="h3">Report a mistake in a problem</h2>
-      <p class="small muted sub">A wrong or cut-off picture, the wrong topics, or anything else. Pick the problem, then say what is wrong. Anyone can send one; no account is needed.</p>
+      <h2 class="h3" data-sfield="report_heading">Report a mistake in a problem</h2>
+      <p class="small muted sub" data-sfield="report_note">A wrong or cut-off picture, the wrong topics, or anything else. Pick the problem, then say what is wrong. Anyone can send one; no account is needed.</p>
       <div id="setrep"><p class="small muted">Loading the problems...</p></div>
     </div>
 
     <div class="setblock">
-      <h2 class="h3">Help</h2>
-      <ul class="helplist">
+      <h2 class="h3" data-sfield="help_heading">Help</h2>
+      <div class="helplist" data-sfield="help" data-rich><ul>
         <li><strong>Finding papers and problems:</strong> use Papers, Problems and Topic frequency at the top of every page. Point at Problems (on a phone, tap it once) for the custom worksheet and the timed test. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
         <li><strong>A problem looks wrong:</strong> press "Report a mistake" under it, or "Suggest a different topic" beside its topics. You can also report it from this page, <a href="#settings-report">above</a>.</li>
         <li><strong>A paper is missing:</strong> the <a href="#about">About page</a> lists the ones the archive knows about.</li>
         <li><strong>Where the papers come from and how topics were tagged:</strong> see the <a href="#faq">FAQ</a>.</li>
-      </ul>
+      </ul></div>
     </div>
   </div>
 </section>
@@ -2641,7 +2641,8 @@ let aboutDone = false;
 let faqDone = false;
 /* ------------------------------------------------------------ news: posts from the admin panel (window.CMS.content.posts) */
 // The server stores only cleaned HTML (api/_lib/html.js); it is cleaned again here, so the page
-// shows only these tags, links to web addresses or the site's own pages, and https pictures.
+// shows only these tags, links to web addresses, the site's own pages or email addresses, and https pictures.
+// cms.js uses it too, for the formatted text of page sections.
 const POST_TAGS = { P: 'p', H2: 'h2', H3: 'h3', UL: 'ul', OL: 'ol', LI: 'li', BLOCKQUOTE: 'blockquote', STRONG: 'strong', EM: 'em', A: 'a', BR: 'br', IMG: 'img' };
 function cleanPost(html) {
   const doc = new DOMParser().parseFromString('<body>' + html, 'text/html');
@@ -2654,7 +2655,7 @@ function cleanPost(html) {
     if (t === 'a') {
       const h = (n.getAttribute('href') || '').trim();
       if (/^https?:\/\//i.test(h)) return '<a href="' + esc(h) + '" target="_blank" rel="noopener noreferrer">' + walk(n) + '</a>';
-      return /^(#|\/(?!\/))/.test(h) ? '<a href="' + esc(h) + '">' + walk(n) + '</a>' : walk(n);
+      return /^(#|\/(?!\/)|mailto:[^\s<>"]+@[^\s<>"]+$)/i.test(h) ? '<a href="' + esc(h) + '">' + walk(n) + '</a>' : walk(n);
     }
     return '<' + t + '>' + walk(n) + '</' + t + '>';
   }).join('');
