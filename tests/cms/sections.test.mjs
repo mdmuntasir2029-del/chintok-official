@@ -42,7 +42,7 @@ for (const el of ELS.filter(e => 'data-sfield' in e.attrs)) {
   assert.ok(sec, `data-sfield="${el.attrs['data-sfield']}" is outside any section`);
   const w = BUILTIN[sec.attrs['data-section']] ??= {};
   assert.ok(!(el.attrs['data-sfield'] in w), `${sec.attrs['data-section']}.${el.attrs['data-sfield']} is marked twice`);
-  w[el.attrs['data-sfield']] = { rich: 'data-rich' in el.attrs, value: 'data-rich' in el.attrs ? inner : textOf(inner), el };
+  w[el.attrs['data-sfield']] = { rich: 'data-rich' in el.attrs, list: 'data-list' in el.attrs, value: 'data-rich' in el.attrs ? inner : textOf(inner), el };
 }
 
 test('every section but the notice bar is marked exactly once in index.html, and nothing else is', () => {
@@ -56,7 +56,11 @@ test('every field in the list is marked on the page, as plain or formatted text,
   for (const s of SECTIONS.filter(x => x.key !== 'notice')) {
     const page = BUILTIN[s.key] || {}, want = s.fields || {};
     assert.deepEqual(Object.keys(page).sort(), Object.keys(want).sort(), s.key + ': fields');
-    for (const [k, f] of Object.entries(want)) assert.equal(page[k].rich, !!f.rich, `${s.key}.${k}: data-rich`);
+    for (const [k, f] of Object.entries(want)) {
+      assert.equal(page[k].rich, !!f.rich, `${s.key}.${k}: data-rich`);
+      assert.equal(page[k].list, !!f.list, `${s.key}.${k}: data-list`);
+      if (f.list) assert.equal(html.slice(page[k].el.start, page[k].el.end).trim(), '', `${s.key}.${k}: a list starts empty on the page`);
+    }
   }
 });
 
@@ -65,7 +69,8 @@ test('the page\'s own wording passes the checks an Editor\'s wording goes throug
     const d = Object.fromEntries(Object.entries(BUILTIN[s.key]).map(([k, v]) => [k, v.value]));
     const out = sectionDraft(s.key, d);
     for (const [k, v] of Object.entries(BUILTIN[s.key])) {
-      if (v.rich) assert.equal(textOf(out[k]), textOf(v.value), `${s.key}.${k}`);
+      if (v.list) assert.deepEqual(out[k], [], `${s.key}.${k}`);
+      else if (v.rich) assert.equal(textOf(out[k]), textOf(v.value), `${s.key}.${k}`);
       else assert.equal(out[k], v.value, `${s.key}.${k}`);
     }
   }
@@ -117,4 +122,18 @@ test('the notice bar: text, and a link to a web address or a page of the site', 
   refuses(() => sectionDraft('notice', { text: 'Hi', link: 'javascript:alert(1)' }), /Link to/);
   refuses(() => sectionDraft('notice', { text: 'Hi', link_label: 'Go' }), /required when the link has text/);
   refuses(() => sectionDraft('notice', { text: '' }), /Text: required/);
+});
+
+test('the FAQ\'s own questions: a list of questions with formatted answers, before "Is this an official site?"', () => {
+  const more = v => sectionDraft('faq-page', { more: v }).more;
+  assert.deepEqual(more(undefined), []);
+  assert.deepEqual(more([{ q: ' Can I print a paper? ', a: 'Yes.\n\nAny of them.', x: 1 }]), [{ q: 'Can I print a paper?', a: '<p>Yes.</p><p>Any of them.</p>' }]);
+  assert.deepEqual(more([{ q: 'Q', a: '<p>See <a href="#papers">Papers</a></p><script>x</script>' }]), [{ q: 'Q', a: '<p>See <a href="#papers">Papers</a></p>' }]);
+  refuses(() => more([{ q: 'Q', a: '' }]), /number 1: Answer is required/);
+  refuses(() => more([{ q: '', a: 'A' }]), /number 1: Question is required/);
+  refuses(() => more([{ q: 'x'.repeat(201), a: 'A' }]), /Question: at most 200/);
+  refuses(() => more('nope'), /must be a list/);
+  refuses(() => more(Array.from({ length: 31 }, () => ({ q: 'Q', a: 'A' }))), /at most 30/);
+  const at = html.indexOf('data-sfield="more"'), official = html.indexOf('Is this an official site?');
+  assert.ok(at > 0 && at < official, 'the list sits before the last question');
 });

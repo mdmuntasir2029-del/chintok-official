@@ -196,7 +196,8 @@ export async function checkLinks(urls, { timeoutMs = 6000 } = {}) {
  *  from index.html, so it is never copied here. tests/cms/sections.test.mjs checks the two agree.
  *  A field left empty keeps the built-in wording.
  *  Field kinds: a line of plain text ({max}); formatted text ({max, rich}: paragraphs, bold, italic, lists,
- *  links, cleaned by api/_lib/html.js); a link ({link}).
+ *  links, cleaned by api/_lib/html.js); a link ({link}); a list of added items ({list, max, item: its fields},
+ *  marked data-list: empty on the page, filled with what staff add, such as the FAQ's own questions).
  *  `fixed`: a page's own heading and text, which can be reworded but never hidden.
  *  Never here: the independence notice (About page and footer) and the FAQ's "Is this an official site?":
  *  they can be neither hidden nor reworded. Wording built from the archive's figures stays built in. */
@@ -245,8 +246,8 @@ export const SECTIONS = [
     fields: { heading: line('Heading', 80), intro: line('Text under the heading', 400) } },
 
   { key: 'news-page', page: 'News', label: 'Heading and introduction', where: 'The top of the News page.', fixed: true, fields: HEAD },
-  { key: 'faq-page', page: 'FAQ', label: 'Questions and answers', where: 'The FAQ page. The archive\'s counts under the first answer, and the last question, "Is this an official site?", stay as they are.', fixed: true,
-    fields: { ...HEAD, ...faqFields } },
+  { key: 'faq-page', page: 'FAQ', label: 'Questions and answers', where: 'The FAQ page. Your own questions show after the built-in ones, before the last question, "Is this an official site?", which stays as it is, as do the archive\'s counts under the first answer.', fixed: true,
+    fields: { ...HEAD, ...faqFields, more: { label: 'Your own questions', list: true, max: 30, item: { q: line('Question', 200), a: rich('Answer') } } } },
 
   { key: 'settings-page', page: 'Settings and help', label: 'Heading, notes and help', where: 'The Settings and help page, apart from the two blocks below.', fixed: true,
     fields: { ...HEAD, appearance_heading: line('Appearance: heading', 80), appearance_note: line('Appearance: note', 200),
@@ -257,6 +258,16 @@ export const SECTIONS = [
   { key: 'settings-offline', page: 'Settings and help', label: 'Use it offline', where: 'The list of papers saved on the device.',
     fields: { heading: line('Heading', 80), intro: line('Text under the heading', 400) } },
 ];
+
+/** One line or one formatted text, checked. A formatted field saved as plain text (one paragraph per empty
+ *  line) is turned into paragraphs first. */
+function fieldValue(f, value, label) {
+  if (!f.rich) return plainText(value, label, { max: f.max, required: f.required });
+  let v = typeof value === 'string' ? value : value == null ? '' : null;
+  if (v === null) throw new HttpError(400, `${label}: must be text.`);
+  if (v && !/[<>]/.test(v)) v = v.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(p => '<p>' + p.replace(/&/g, '&amp;') + '</p>').join('');
+  return cleanPostHtml(v, { max: f.max, label, plain: true });
+}
 
 /** A section's draft: only its own fields. Empty means the built-in wording. Formatted fields are cleaned;
  *  a formatted field saved as plain text (one paragraph per empty line) is turned into paragraphs first. */
@@ -269,11 +280,19 @@ export function sectionDraft(key, d = {}) {
     if (f.link) {
       const v = plainText(d[name], f.label, { max: 2000 });
       out[name] = !v ? '' : /^#[a-z0-9-]{1,120}$/.test(v) ? v : url(v, f.label, { allowPath: true });
+    } else if (f.list) {
+      const items = d[name] == null || d[name] === '' ? [] : d[name];
+      if (!Array.isArray(items)) throw new HttpError(400, `${f.label}: must be a list.`);
+      if (items.length > f.max) throw new HttpError(400, `${f.label}: at most ${f.max}.`);
+      out[name] = items.map((it, i) => {
+        it = it && typeof it === 'object' ? it : {};
+        const o = {};
+        for (const [k, sub] of Object.entries(f.item)) o[k] = fieldValue(sub, it[k], `${f.label}, number ${i + 1}: ${sub.label}`);
+        for (const [k, sub] of Object.entries(f.item)) if (!o[k]) throw new HttpError(400, `${f.label}, number ${i + 1}: ${sub.label} is required.`);
+        return o;
+      });
     } else if (f.rich) {
-      let v = typeof d[name] === 'string' ? d[name] : d[name] == null ? '' : null;
-      if (v === null) throw new HttpError(400, `${f.label}: must be text.`);
-      if (v && !/[<>]/.test(v)) v = v.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(p => '<p>' + p.replace(/&/g, '&amp;') + '</p>').join('');
-      out[name] = cleanPostHtml(v, { max: f.max, label: f.label, plain: true });
+      out[name] = fieldValue(f, d[name], f.label);
     } else out[name] = plainText(d[name], f.label, { max: f.max, required: f.required });
   }
   if (out.link_label && !out.link) throw new HttpError(400, 'Link to: required when the link has text.');
