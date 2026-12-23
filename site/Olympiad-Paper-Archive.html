@@ -98,7 +98,7 @@ main { position: relative; min-height: 100vh; min-height: 100svh; }   /* the vie
    Sticky bars paint the same paper with background-attachment: fixed, so the lines run on behind them too. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--paper); pointer-events: none; }
 /* content and the brand name always start clear of the margin line, however narrow the screen */
-main .wrap, .nav .wrap { padding-left: max(var(--content-x), calc(var(--mx) + 40px - max(0px, (100vw - 1180px) / 2)), env(safe-area-inset-left)); }
+main .wrap, .nav .wrap, .noticebar .wrap { padding-left: max(var(--content-x), calc(var(--mx) + 40px - max(0px, (100vw - 1180px) / 2)), env(safe-area-inset-left)); }
 @media (max-width: 760px) { :root { --margin-x: 22px; --content-x: 40px; --mx: 48px; } }
 
 /* ---------- type scale */
@@ -951,6 +951,19 @@ body[data-view="account"] main { min-height: 0; }
   .postbody { font-size: 17px; }
 }
 
+/* ------------------------------------------------------------ page sections from the admin panel (cms.js) */
+.cms-off { display: none !important; }
+.cms-off-preview > * { opacity: .45; }
+.cms-off-preview { outline: 2px dashed var(--red, #c8323c); outline-offset: 4px; position: relative; }
+.cms-off-preview::before { content: "Hidden from visitors"; position: absolute; top: 6px; right: 6px; z-index: 2; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--red); color: #fff; }
+.noticebar { background: var(--accent-soft); color: var(--ink); border-bottom: 1px solid var(--line); }
+.noticebar .wrap { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+.noticebar p { margin: 0; flex: 1; font-size: 15px; line-height: 1.45; }
+.noticebar a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; white-space: nowrap; }
+.noticex { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font-size: 22px; line-height: 1; cursor: pointer; }
+.noticex:hover { background: var(--card); color: var(--ink); }
+.noticex:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAC4ElEQVR42u1WSUxTURQ97722v/1Q26BNRA0WB4LDwiqmG+IUp+jWIerCSMFEXSgmCo6JRo2KM04JonGnJureYcEKRTGaKIRAAmqVGPuxsfR3+v9dF62tEyvprmd5c949971z73uPERHyCY48oyBQEPh/WAAkb9w02tuzIevaNdaVK0ZNgYiiNbUyFCIiIjK6u6M1tfqeBholcADM5aJwOK0nKivV1hbStMS166PmAS8tlQPvf42qrS28rGx0PKChIT5rRvL+AzjszGqjVBKGCZuNezxZktHWBsXO3C5EhiEEhcPc6+VTygGYb9+SpkEIAKykBACkJG0IIKYWiflVltiehnQWs/OV+foNGzuWl45HyqBUks+oZE4nRSLGsw76+pW+fUszmcdjWbwoI/CuS/b3M8UOu2K+7MxU7fdTJILiIjG/ipGUeu1Wy5LFtk0bY/W7bYGAmD3r753G9jYCIE1LH+DfhPjBw3JwEEIwpxOA42zTTw8YE1XzZG8fAPoeSZy/8I9OC4VI05BI8HIvgOTde38Q9EAd7Irj3BmmKI6zTXxymR6oy5ksfD6QBMDGONNs8/WbX9ezceOU+l2WZUtl/4Bt4wbj0WOz40Vuczvr+aSJ9oMH6MsXqKr88NG2fp2YOTNx5erPSTbNTKV6zNF80bZlc6L5crYEAKkHDwHIYJC5XFAdloULZDCYG8zVq2Twk/HkKYqLIUT8yFHSYyhSEU9kJpnZ7ZQy0lPHVNVSXZ28dVvMm5tNIXy++LHj4BxSIqqbna+UHdtyjbh8mfDNiTXuB8AnTIDbnbxzV/b1pa3iAKA6kH44pYyfatIDdXz6NGV7LgUv9zpOnoCU3Ovl06bS8DCvqPjtDD0etbXF4vfLz5+Z243ocK4RiMjo6tIb9xOR2durN+wzurtHmvv46TPRmlrjeceIhEvNf0RARGZPT+zAIcoPMtc1xeP5fA/UIliteRJghX9RQaAggB8GbhHC/9CNEAAAAABJRU5ErkJggg==">
@@ -1019,7 +1032,7 @@ body[data-view="account"] main { min-height: 0; }
     </div>
   </div>
   <div class="wrap">
-    <figure class="matrix-card">
+    <figure class="matrix-card" data-section="home-matrix">
       <div class="matrix-head">
         <figcaption>
           <h2 class="h3">What the archive holds, year by year</h2>
@@ -1033,24 +1046,24 @@ body[data-view="account"] main { min-height: 0; }
   </div>
   </div>
 
-  <div class="band" id="home-practice"></div>
+  <div class="band" id="home-practice" data-section="home-practice"></div>
 
-  <div class="band">
+  <div class="band" data-section="home-olys">
     <div class="wrap grid2" id="home-olys"></div>
   </div>
 
-  <div class="band alt">
+  <div class="band alt" data-section="home-start">
     <div class="wrap">
       <h2 class="title lede-gap">Where to start</h2>
       <ul class="startlist" id="startlist"></ul>
     </div>
   </div>
 
-  <div class="band">
+  <div class="band" data-section="home-about">
     <div class="wrap grid2 start">
-      <h2 class="title">Made by a student, free for everyone.</h2>
+      <h2 class="title" data-sfield="heading">Made by a student, free for everyone.</h2>
       <div class="prose">
-        <p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p>
+        <div data-sfield="body"><p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p></div>
         <p><a href="#faq">Questions about the papers? Read the FAQ</a></p>
       </div>
     </div>
@@ -1198,7 +1211,7 @@ body[data-view="account"] main { min-height: 0; }
     <div class="note warn measure mb-l"><strong>Independent and unofficial.</strong> This archive is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad, the Bangladesh Physics Olympiad or their organising committees. For official notices, rules and registration, use matholympiad.org.bd and bdpho.org.</div>
     <p class="measure"><a href="#faq">Where the papers come from and how problems are tagged: see the FAQ</a></p>
   </div>
-  <div class="band">
+  <div class="band" data-section="about-missing">
     <div class="wrap">
       <h2 class="h2">What is missing</h2>
       <p class="small muted sub">If you have any of these papers, the organisers or this archive would be glad to hear of it.</p>
@@ -1207,12 +1220,12 @@ body[data-view="account"] main { min-height: 0; }
   </div>
   <div class="band alt">
     <div class="wrap grid2 start split">
-      <div class="prose">
-        <h2 class="h2 hgap">Using the papers</h2>
-        <p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
-        <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p>
+      <div class="prose" data-section="about-using">
+        <h2 class="h2 hgap" data-sfield="heading">Using the papers</h2>
+        <div data-sfield="body"><p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
+        <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p></div>
       </div>
-      <div class="prose">
+      <div class="prose" data-section="about-contact">
         <h2 class="h2 hgap">Contact</h2>
         <p>Corrections and missing papers are welcome.</p>
         <p>Email: <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a><br>
@@ -1220,7 +1233,7 @@ body[data-view="account"] main { min-height: 0; }
       </div>
     </div>
   </div>
-  <div class="band" id="send-paper">
+  <div class="band" id="send-paper" data-section="about-send">
     <div class="wrap">
       <h2 class="h2">Send us a paper</h2>
       <p class="small muted sub measure">Have a paper the archive is missing, or one it does not list at all? Send the file here; no account needed. Every paper is checked by hand before it is added.</p>
@@ -1326,7 +1339,7 @@ body[data-view="account"] main { min-height: 0; }
       <div class="seg" role="group" aria-label="Theme" id="set-theme"><span class="thumb" aria-hidden="true"></span><button type="button" class="pressable" data-v="light" aria-pressed="true">Light</button><button type="button" class="pressable" data-v="dark" aria-pressed="false">Dark</button></div>
     </div>
 
-    <div class="setblock">
+    <div class="setblock" data-section="settings-message">
       <h2 class="h3">Send us a message</h2>
       <p class="small muted sub">Writing opens your email app with the message ready to send. Nothing is sent until you send it there.</p>
       <form class="msgform" id="msgform" novalidate>
@@ -1343,7 +1356,7 @@ body[data-view="account"] main { min-height: 0; }
       </form>
     </div>
 
-    <div class="setblock" id="set-offline">
+    <div class="setblock" id="set-offline" data-section="settings-offline">
       <h2 class="h3">Use it offline</h2>
       <p class="small muted sub">For patchy connections: install the archive, and keep the papers you need on this device.</p>
       <div id="offline"></div>

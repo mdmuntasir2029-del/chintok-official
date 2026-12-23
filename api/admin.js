@@ -280,6 +280,14 @@ const routes = {
     send(res, 200, { entries: data });
   },
 
+  // page sections: the fixed list (validate.js SECTIONS) with each one's entry, if it has one yet
+  'GET sections': async (req, res) => {
+    const s = await requireSession(req, res);
+    const { data, error } = await s.db.from('entries').select('id, kind, key, draft, published, scheduled, scheduled_at, status, visible, show_from, show_until, updated_at, published_at').eq('kind', 'section');
+    if (error) throw dbError(error);
+    send(res, 200, { catalogue: V.SECTIONS, entries: data, now: new Date().toISOString() });
+  },
+
   'GET entry': async (req, res) => {
     const s = await requireSession(req, res);
     const id = String(req.query.id || '');
@@ -311,6 +319,9 @@ const routes = {
         if (!chk.ok) throw new HttpError(422, `The link does not work: ${chk.note}. Fix the address, or save with "Save anyway".`, { linkCheck: chk });
       }
       key = typeof key === 'string' && /^[a-z0-9-]{1,60}$/.test(key) ? key : 'm-' + Math.random().toString(36).slice(2, 10);
+    } else if (kind === 'section') {
+      if (!canPublish(s)) throw new HttpError(403, 'Only Editors and Super Admins can change page sections.');
+      draft = V.sectionDraft(key, b.draft);
     } else if (kind === 'post') {
       draft = postDraft(b.draft);
       key = postSlug(key);

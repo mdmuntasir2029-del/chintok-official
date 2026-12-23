@@ -77,7 +77,7 @@ main { position: relative; min-height: 100vh; min-height: 100svh; }   /* the vie
    Sticky bars paint the same paper with background-attachment: fixed, so the lines run on behind them too. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--paper); pointer-events: none; }
 /* content and the brand name always start clear of the margin line, however narrow the screen */
-main .wrap, .nav .wrap { padding-left: max(var(--content-x), calc(var(--mx) + 40px - max(0px, (100vw - 1180px) / 2)), env(safe-area-inset-left)); }
+main .wrap, .nav .wrap, .noticebar .wrap { padding-left: max(var(--content-x), calc(var(--mx) + 40px - max(0px, (100vw - 1180px) / 2)), env(safe-area-inset-left)); }
 @media (max-width: 760px) { :root { --margin-x: 22px; --content-x: 40px; --mx: 48px; } }
 
 /* ---------- type scale */
@@ -929,3 +929,16 @@ body[data-view="account"] main { min-height: 0; }
   .newsitem b { font-size: 18px; }
   .postbody { font-size: 17px; }
 }
+
+/* ------------------------------------------------------------ page sections from the admin panel (cms.js) */
+.cms-off { display: none !important; }
+.cms-off-preview > * { opacity: .45; }
+.cms-off-preview { outline: 2px dashed var(--red, #c8323c); outline-offset: 4px; position: relative; }
+.cms-off-preview::before { content: "Hidden from visitors"; position: absolute; top: 6px; right: 6px; z-index: 2; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--red); color: #fff; }
+.noticebar { background: var(--accent-soft); color: var(--ink); border-bottom: 1px solid var(--line); }
+.noticebar .wrap { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+.noticebar p { margin: 0; flex: 1; font-size: 15px; line-height: 1.45; }
+.noticebar a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; white-space: nowrap; }
+.noticex { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font-size: 22px; line-height: 1; cursor: pointer; }
+.noticex:hover { background: var(--card); color: var(--ink); }
+.noticex:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
