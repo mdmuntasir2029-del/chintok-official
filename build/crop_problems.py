@@ -1482,9 +1482,12 @@ json.dump(tally.why, open(_cf_p, 'w'), indent=0, sort_keys=True)
 # the re-cut queue, like the review queue: this run's re-cuts replace the old ones of every problem it looked at
 _rq_p = os.path.join(os.path.dirname(RECUT_OUT), 'recuts.json')
 _rq = json.load(open(_rq_p, encoding='utf-8')) if os.path.exists(_rq_p) else {}
+# crop_rejected.py's layout cuts (src) are made again by that script, not here: they stay unless this run cut the problem
+_lay = {k: v for k, v in _rq.items() if v.get('src') == 'crop_rejected.py'}
 for pid, *_ in jobs: _rq.pop(pid, None)
 if '--all-rejected' in sys.argv:
     for pid in rejected: _rq.pop(pid, None)   # this run looked again at every rejected problem, the ones it now leaves out too
+for k, v in _lay.items(): _rq.setdefault(k, v)
 # kept while the problem is still rejected: a re-cut made by --all-rejected stays queued after a normal run
 _rq.update(recuts); _rq = {k: v for k, v in _rq.items() if k in rejected}
 json.dump(_rq, open(_rq_p, 'w', encoding='utf-8'), indent=0, sort_keys=True, ensure_ascii=False)
