@@ -340,6 +340,7 @@ Every batch of pictures gets a blind re-tagging, to catch wrong archive tags.
 
 ```
 python tag_check.py packet 04     # make the packet; it appears in review_tool.py as "Tag check 04: tag blind"
+python tag_check.py retag 01 05   # packet 01's problems again, new codes and order, for a person to tag blind
 ```
 
 - **Where the tagging happens:** in `review_tool.py` (owner, 2026-12-15), for every packet.
@@ -475,7 +476,7 @@ The archive's rebuild runs from `_maintenance/scripts` (Python 3 with markdown, 
 
 ## 15. Open items
 
-- **Tag check:** in the review tool: decide packet 01's disagreements, and tag packets 02, 03 and 04 blind.
+- **Tag check:** in the review tool: tag packets 02, 03, 04 and 05 blind. Packet 05 holds packet 01's problems again (261 still with a picture), for a person: packet 01 was tagged blind by a Claude session on 2026-12-04, before the rule that a person tags every packet. Packet 01's 121 disagreements compare Claude's tags with the archive's; once packet 05 is compared, its own disagreements are the ones to decide.
 - **API tagging script:** decide whether to use it.
 - **Crops:** 1,726 problems have no picture yet. 823 of them have a best-effort cut waiting for the owner; most of the rest are numbered only by their position in the file (446) or have no known page (294). The cutter's remaining refusals are mostly correct; what is left needs a rule per layout.
 - **Review queue:** everything waiting for a person is in `review_tool.py`. On 2026-12-23: 823 best-effort cuts for the owner (`--loose`; the 319 that could show an answer, sit in files printing answers, or are forum transcriptions need `--loose-risky` and the owner's confirmation), and the tag-check packets. The rejected problems can be looked at there too ("Rejected").
