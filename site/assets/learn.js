@@ -94,9 +94,8 @@ window.LEARN = (function () {
   const simId = key => { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   function cardActions(r) {
     if (!signedIn()) {
-      // the same shapes as a learner's controls, dimmed: one joined group for the marks, then Save and Similar
-      return '<div class="lacts locked-row"><div class="markseg is-locked" role="group" aria-label="My progress (sign up to use)">' + locked('Solved') + locked('Attempted') + locked('Stuck') + '</div>' +
-        locked('Save') + locked('Similar problems', 'simlk') + '</div>';
+      // one quiet line in place of the account's controls (2026-12-23: the dimmed copies of every control read as clutter)
+      return '<div class="lacts"><a class="lockline" href="#account-signup" data-locked="1">' + LOCK + '<span>Sign up free to mark this problem</span></a></div>';
     }
     const m = S.data.marks[r.key], s = m ? m.s : null, picked = S.data.pick.includes(r.key);
     return '<div class="lacts"><div class="markseg" role="group" aria-label="My progress on problem ' + esc(r.num) + '">' +
@@ -137,7 +136,7 @@ window.LEARN = (function () {
 
   /* ---------------------------------------------------------------- "Share this view", beside the Problems filters */
   function shareButton() {
-    if (!signedIn()) return '<span class="sharebox">' + locked('Share this view') + '</span>';
+    // works without an account: the link is the view itself (since 2026-12-23); signed in, it is kept under My progress too
     return '<span class="sharebox"><button type="button" class="btn ghost sm pressable" data-shareview="1">Share this view</button><span class="small muted lt-msg" role="status" aria-live="polite"></span></span>';
   }
   // a fair sample: problems with a picture first (they print), unsolved before solved, otherwise at random
@@ -151,7 +150,7 @@ window.LEARN = (function () {
       // a filtered view is already a link; it is saved to the account too, so it shows under My progress
       const hash = location.hash.slice(1) || 'problems', url = location.origin + location.pathname + '#' + hash;
       copy(url, sv.parentNode.querySelector('.lt-msg'), 'Link copied. Anyone who opens it sees these filters; no account needed.');
-      api('POST', 'share', { kind: 'view', view: hash, title: OM.currentSummary() }).catch(() => {});
+      if (signedIn()) api('POST', 'share', { kind: 'view', view: hash, title: OM.currentSummary() }).catch(() => {});
     }
   });
   function copy(text, msgEl, okText) {
