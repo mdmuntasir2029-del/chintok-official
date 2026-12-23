@@ -1,7 +1,12 @@
 """Review problem pictures by eye, each beside its full page with the cut marked in red. Local only.
 
-Two queues:
-  pictures    every picture on the site (build/crops.json): OK or Wrong (cut off, wrong problem, shows an answer,
+It opens on a dashboard (owner, 2026-12-23): where every problem in the archive stands, counted afresh from the
+files on each load (standing(): on the site, the cutter failed and why, rejected by hand, page not known, numbered
+only by position, not attempted, answers in the file, unreadable, forum transcriptions, and what waits for whom),
+the two olympiads' coverage, and a tile per queue with its count; a tile opens its queue.
+
+The queues:
+  pictures   every picture on the site (build/crops.json): OK or Wrong (cut off, wrong problem, shows an answer,
               hard to read, other)
   candidates  crops the cutter made but did not publish because a judgement-style check stopped them
               (build/review/candidates.json, written by crop_problems.py): Accept or Reject
@@ -194,6 +199,46 @@ def tc_queues():
 
 def site_crops(): return json.load(open(os.path.join(HERE, 'crops.json')))
 
+# ---- the dashboard: where every problem in the archive stands, counted afresh from the files on each load
+STAND = [   # key, label, what it means
+    ('picture', 'On the site', 'a picture cut from the paper is published'),
+    ('failed', 'The cutter tried and failed', 'crop_problems.py refused every cut it found (reasons below)'),
+    ('rejected', 'Rejected by hand', 'a person rejected its picture (build/crops_rejected.txt); each run cuts it again'),
+    ('nopage', 'Page not known', 'the archive does not record its page and no page finder placed it'),
+    ('position', 'Numbered only by position', 'the archive numbers it "pos1", "pos2" … and gives no page'),
+    ('notyet', 'Not attempted', 'numbered and placed, but not cut yet'),
+    ('answers', 'In a file that prints the answers', 'a solutions or sample file: cut only for the owner'),
+    ('unreadable', 'Marked unreadable in the archive', 'no text to find it by'),
+    ('forum', 'Forum transcription', 'the text shows raw forum markup'),
+]
+def standing():
+    rows = {}
+    for o in ('BdMO', 'BdPhO'):
+        for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')): rows[r['problem_id']] = r
+    crops = site_crops()
+    jl = lambda p: json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+    fails = jl(os.path.join(HERE, 'crop_fails.json')); pages = jl(os.path.join(HERE, 'pages.json'))
+    rej = set(load('rejected')); recut = set(load('recuts')); loose = set(load('loose'))
+    count = {k: 0 for k, _, _ in STAND}; waiting = {k: {'recut': 0, 'loose': 0} for k in count}
+    reasons, olymp = {}, {}
+    for pid, r in rows.items():
+        o = olymp.setdefault(pid.split('_')[0], [0, 0]); o[1] += 1
+        if pid in crops: k = 'picture'; o[0] += 1
+        elif pid in rej: k = 'rejected'
+        elif 'ForumPost' in r['round'] or 'SECONDARY_bdmoforum' in r['source_file']: k = 'forum'
+        elif r['text_status'] == 'unreadable': k = 'unreadable'
+        elif r['round'].startswith('Sample') or re.search(r'solution|answer', r['source_file'], re.I): k = 'answers'
+        elif pid in fails: k = 'failed'; reasons[fails[pid][0]] = reasons.get(fails[pid][0], 0) + 1
+        elif 'pos' in pid.lower(): k = 'position'
+        elif pid in pages: k = 'notyet'
+        else: k = 'nopage'
+        count[k] += 1
+        if pid in recut: waiting[k]['recut'] += 1
+        elif pid in loose: waiting[k]['loose'] += 1
+    return {'total': len(rows), 'groups': [{'key': k, 'label': l, 'what': w, 'n': count[k], 'recut': waiting[k]['recut'], 'loose': waiting[k]['loose']} for k, l, w in STAND],
+            'reasons': sorted(reasons.items(), key=lambda x: -x[1]), 'olympiads': olymp,
+            'counted': time.strftime('%Y-%m-%d %H:%M')}
+
 lock = threading.Lock()
 docs = {}
 def page_png(pdf, p, boxes):
@@ -238,6 +283,7 @@ class H(BaseHTTPRequestHandler):
             out['visitor'] = VR.todo(site_crops())
             out['sent'] = SP.todo()
             return self.send(200, json.dumps(out))
+        if path == '/api/standing': return self.send(200, json.dumps(standing(), ensure_ascii=False))
         if path == '/api/tag/items':
             b = q.get('b', [''])[0]
             if b not in tc_batches(): return self.send(404, '{}')
@@ -418,10 +464,28 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 .tg{padding:5px 0;border-bottom:1px solid var(--bg)}.tg .chip:first-child{font-weight:700}
 .tt{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}.tt th,.tt td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .maj{background:#fdeceb;color:var(--bad);font-size:12px;padding:2px 8px;border-radius:6px;font-weight:600}
+#main.dashm{display:block}
+.dash{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.dash .card{grid-column:span 12}.dash .half{grid-column:span 6}@media(max-width:900px){.dash .half{grid-column:span 12}}
+.dash h2{font-size:15px;margin:0 0 2px}.dash .sub{font-size:13px;color:var(--mute);margin:0 0 12px}
+.hero{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.hero b{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
+.hero span{color:var(--mute)}.meter{height:10px;background:#e6e8ee;border-radius:5px;overflow:hidden;margin:10px 0 4px}.meter i{display:block;height:100%;background:var(--acc);border-radius:0 4px 4px 0}
+.st{display:grid;grid-template-columns:minmax(170px,260px) 1fr 74px 58px;gap:2px 12px;align-items:center;font-size:14px}
+.st>div{padding:7px 0;border-bottom:1px solid var(--bg)}.st .lab small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.st>div.bar{height:12px;padding:0;border:0;background:#eef0f4;border-radius:4px;overflow:hidden}.st .bar i{display:block;height:100%;min-width:2px;background:var(--acc);border-radius:0 4px 4px 0}
+.st .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.st .pct{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.st .wait{grid-column:1/-1;font-size:12px;color:var(--mute);padding:0 0 7px;margin-top:-4px;border-bottom:1px solid var(--bg)}
+.st .tot{font-weight:700;border-bottom:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tile{display:block;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;color:var(--ink)}
+.tile:hover{border-color:var(--acc)}.tile:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tile b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.tile .who{font-size:12px;color:var(--mute)}.tile.done{opacity:.6}
+.dash details summary{cursor:pointer;color:var(--acc)}.dash ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:28px}@media(max-width:900px){.dash ol{columns:1}}
 </style>
 <header>
  <label>Reviewer <input id="who" size="10" placeholder="your name" autocomplete="off"></label>
- <label>Queue <select id="mode"><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="visitor">Visitor reports</option><option value="sent">Sent papers</option><option value="rejected">Rejected (to look at only)</option></select></label>
+ <button id="bdash" class="chip">Dashboard</button>
+ <label>Queue <select id="mode"><option value="dash">Dashboard</option><option value="pictures">Site pictures</option><option value="candidates">Held-back crops</option><option value="scans">Scanned rows (check the number)</option><option value="held">Held for the owner (accepted, then found faulty)</option><option value="recuts">Re-cuts of rejected problems</option><option value="loose">For the owner: best-effort cuts</option><option value="visitor">Visitor reports</option><option value="sent">Sent papers</option><option value="rejected">Rejected (to look at only)</option></select></label>
  <label id="lshow">Show <select id="show"><option value="todo">Not yet reviewed</option><option value="all">All</option><option value="wrong">Marked wrong / rejected</option></select></label>
  <label id="lorder">Order <select id="order"><option value="paper">By paper</option><option value="risk">Riskiest first</option><option value="group">By group</option></select></label>
  <div id="prog"><div id="bar"><i></i></div><div id="count"></div></div>
@@ -432,9 +496,11 @@ const $=s=>document.querySelector(s);let ALL=[],LIST=[],i=0,KINDS=[];
 const st=JSON.parse(localStorage.getItem('rv')||'{}');
 for(const k of ['who','mode','show','order']) if(st[k]) $('#'+k).value=st[k];
 function save(){const o={};for(const k of ['who','mode','show','order']) o[k]=$('#'+k).value;localStorage.setItem('rv',JSON.stringify(o))}
-const isTag=()=>$('#mode').value.startsWith('tag'),isVis=()=>$('#mode').value==='visitor',isSent=()=>$('#mode').value==='sent';
+const isTag=()=>$('#mode').value.startsWith('tag'),isVis=()=>$('#mode').value==='visitor',isSent=()=>$('#mode').value==='sent',isDash=()=>$('#mode').value==='dash';
 async function load(){
-  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()||isVis()||isSent()?'none':'';
+  for(const id of ['lshow','lorder']) $('#'+id).style.display=isTag()||isVis()||isSent()||isDash()?'none':'';
+  $('#prog').style.visibility=isDash()?'hidden':'';$('#main').classList.toggle('dashm',isDash());
+  if(isDash()) return dashLoad();
   if(isTag()) return tagLoad();
   if(isVis()) return visLoad();
   if(isSent()) return sentLoad();
@@ -503,6 +569,38 @@ async function decide(decision,kind=''){
   if(!r.ok){const j=await r.json().catch(()=>({}));alert(j.error||'Could not save ('+r.status+')');return}
   it.dec={decision,kind,note,by:who.replace(/[^A-Za-z0-9_-]/g,''),stale:false};
   i=nextIdx(i+1);counts();show1();
+}
+// ---- the dashboard: where all the archive's problems stand, and what waits in each queue
+let Q={};
+const QINFO={pictures:['Site pictures','reviewer: OK or wrong'],candidates:['Held-back crops','reviewer'],scans:['Scanned rows','reviewer: check the number'],
+  held:['Held for the owner','owner'],recuts:['Re-cuts of rejected problems','reviewer'],loose:['Best-effort cuts','owner (--loose)'],
+  visitor:['Visitor reports','owner'],sent:['Sent papers','owner'],rejected:['Rejected problems','to look at only']};
+const nf=n=>Number(n).toLocaleString('en-US'),pc=(n,t)=>(t?100*n/t:0).toFixed(1)+'%';
+function openQ(m){if(![...$('#mode').options].some(o=>o.value===m)) return;$('#mode').value=m;save();load();window.scrollTo(0,0)}
+async function dashLoad(){
+  $('#main').innerHTML='<div class="empty">Counting…</div>';
+  let s;try{s=await (await fetch('/api/standing')).json()}catch(e){$('#main').innerHTML='<div class="empty">Could not count: is the tool still running?</div>';return}
+  const T=s.total,G=s.groups,pic=G.find(g=>g.key==='picture').n;
+  const rows=G.map(g=>{const w=[g.recut?`${nf(g.recut)} re-cut${g.recut>1?'s':''} waiting for the reviewer`:'',g.loose?`${nf(g.loose)} best-effort cut${g.loose>1?'s':''} waiting for the owner`:''].filter(Boolean).join(' · ');
+    return `<div class="lab">${esc(g.label)}<small>${esc(g.what)}</small></div><div class="bar" title="${esc(g.label)}: ${nf(g.n)} of ${nf(T)} (${pc(g.n,T)})"><i style="width:${100*g.n/T}%"></i></div><div class="num">${nf(g.n)}</div><div class="pct">${pc(g.n,T)}</div>${w?`<div class="wait">${w}</div>`:''}`}).join('');
+  const ol=Object.entries(s.olympiads).map(([o,[n,t]])=>`<div class="half card"><h2>${esc(o)}</h2><p class="sub">${nf(t)} problems in the archive</p>
+    <div class="hero"><b>${nf(n)}</b><span>with a picture · ${pc(n,t)}</span></div><div class="meter" title="${esc(o)}: ${nf(n)} of ${nf(t)}"><i style="width:${100*n/t}%"></i></div><div class="sub">${nf(t-n)} still without one</div></div>`).join('');
+  const qs=Object.keys(QINFO).filter(k=>k in Q||k==='rejected').map(k=>{const n=k==='rejected'?G.find(g=>g.key==='rejected').n:Q[k];
+    return `<button class="tile${n?'':' done'}" data-q="${k}"><span class="who">${esc(QINFO[k][1])}</span><b>${nf(n)}</b>${esc(QINFO[k][0])}${k==='rejected'?'':n?' to do':' · nothing to do'}</button>`});
+  for(const [k,n] of Object.entries(Q)){if(!k.startsWith('tag')) continue;const [t,b]=k.split('-');
+    qs.push(`<button class="tile${n?'':' done'}" data-q="${k}"><span class="who">tagger</span><b>${nf(n)}</b>Tag check ${esc(b)}: ${t==='tag'?'tag blind':'decide'}</button>`)}
+  qs.sort((a,b)=>a.includes('tile done')-b.includes('tile done'));
+  $('#main').innerHTML=`<div class="dash">
+   <div class="card"><h2>Problem pictures</h2><p class="sub">Every problem in the archive, counted afresh from the files at ${esc(s.counted)}</p>
+    <div class="hero"><b>${nf(pic)}</b><span>of ${nf(T)} problems have a picture on the site · ${pc(pic,T)}</span></div>
+    <div class="meter" title="${nf(pic)} of ${nf(T)} (${pc(pic,T)})"><i style="width:${100*pic/T}%"></i></div><div class="sub">${nf(T-pic)} still without one</div></div>
+   <div class="card"><h2>Where the ${nf(T)} problems stand</h2><p class="sub">Each problem is counted once, in the first group that fits it, from top to bottom.</p>
+    <div class="st">${rows}<div class="lab tot">All problems</div><div class="tot"></div><div class="num tot">${nf(T)}</div><div class="pct tot">100%</div></div>
+    <details><summary>Why the cutter failed (${nf(G.find(g=>g.key==='failed').n)})</summary><ol>${s.reasons.map(([r,n])=>`<li>${esc(r)}: <b>${nf(n)}</b></li>`).join('')}</ol></details></div>
+   ${ol}
+   <div class="card"><h2>Review queues</h2><p class="sub">What waits for a person. Click one to open it; “Dashboard” at the top brings you back.</p><div class="tiles">${qs.join('')}</div></div>
+  </div>`;
+  document.querySelectorAll('.tile[data-q]').forEach(b=>b.onclick=()=>openQ(b.dataset.q));
 }
 // ---- tag check packets
 let TL=[],ti=0,TAX={},SEL={},TMODE='',B='';
@@ -697,7 +795,7 @@ function tagKey(e){
   else if(TMODE==='tagrev'&&TL[ti]){if(k==='1') revDecide('keep'); else if(k==='2') revDecide('new'); else if(k==='3') openOther()}
 }
 document.addEventListener('keydown',e=>{
-  if(e.target.id==='who') return;
+  if(e.target.id==='who'||isDash()) return;
   if(isTag()) return tagKey(e);
   if(isVis()) return visKey(e);
   if(isSent()) return sentKey(e);
@@ -715,16 +813,16 @@ document.addEventListener('keydown',e=>{
 for(const k of ['mode']) $('#'+k).onchange=()=>{save();load()};
 for(const k of ['show','order']) $('#'+k).onchange=()=>{save();build(true)};
 $('#who').onchange=save;
+$('#bdash').onclick=()=>openQ('dash');
 // queues with nothing left to review are resolved: leave them out of the list (site pictures and the
 // look-only "Rejected" list always stay)
 async function queues(){
-  try{const q=await (await fetch('/api/queues')).json();
-    for(const o of [...$('#mode').options]){if(o.value==='pictures'||o.value==='rejected') continue;
+  try{const q=await (await fetch('/api/queues')).json();Q=q;
+    for(const o of [...$('#mode').options]){if(o.value==='pictures'||o.value==='rejected'||o.value==='dash') continue;
       if(!q[o.value]) o.remove(); else o.textContent+=` (${q[o.value]} to do)`}
     for(const [k,n] of Object.entries(q)){if(!k.startsWith('tag')||!n) continue;const [t,b]=k.split('-');
       $('#mode').add(new Option(`Tag check ${b}: ${t==='tag'?'tag blind':'decide'} (${n} to do)`,k))}
-    if(st.mode&&[...$('#mode').options].some(o=>o.value===st.mode)) $('#mode').value=st.mode;
-    if(![...$('#mode').options].some(o=>o.value===$('#mode').value)) $('#mode').value='pictures';
+    $('#mode').value='dash';      // the tool opens on its dashboard (owner, 2026-12-23)
   }catch(e){}
   load();
 }
