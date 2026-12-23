@@ -59,6 +59,20 @@ const TAGGED = ROWS.filter(r => r.st !== 'u');
 // all three get their order among those rows added
 { const seen = {}; for (const r of ROWS) { const k = r.p.f + '#' + r.cat + '#' + r.num; seen[k] = (seen[k] || 0) + 1; r.key = seen[k] > 1 ? k + '#' + seen[k] : k; } }
 const BY_KEY = {}; for (const r of ROWS) BY_KEY[r.key] = r;
+/* corrections from the admin panel (window.CMS.content): laid over the data, never written into it. Only what changes
+   no figure is applied: a problem's page, a faulty picture taken down, a note; a paper's note and source link.
+   Topic corrections go to the archive first, so the topic figures always stay the archive's own. */
+function applyFixes() {
+  const c = (window.CMS && window.CMS.content) || {}, pf = c.paper_fixes || {}, qf = c.problem_fixes || {};
+  const byFile = {}; for (const p of P) byFile[p.f] = p;
+  for (const f in pf) { const p = byFile[f], d = pf[f] || {}; if (!p) continue;
+    if (d.note) p.fixNote = d.note;
+    if (d.source && /^https?:\/\//.test(d.source)) { if (!p.origUrl) p.origUrl = p.url; p.url = d.source; } }
+  for (const k in qf) { const r = BY_KEY[k], d = qf[k] || {}; if (!r) continue;
+    if (Number.isInteger(d.page) && d.page > 0) r.page = d.page;
+    if (d.hide_picture) { r.pic = null; r.picDown = true; }
+    if (d.note) r.fixNote = d.note; }
+}
 // Solved, attempted and stuck marks need an account (learn.js keeps them); without learn.js, nothing is marked
 const L = window.LEARN || null;
 const markOf = key => (L ? L.markOf(key) : null);
@@ -621,7 +635,8 @@ function paperRow(p) {
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
   return '<li class="prow"><div><div class="t"><a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></a></div>' +
-    (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') + '</div>' +
+    (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
+    (p.fixNote ? '<div class="m fixnote"><strong>Correction:</strong> ' + esc(p.fixNote) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
       (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + 
@@ -1001,7 +1016,7 @@ document.addEventListener('submit', e => {
 });
 /* the problem as printed, cut from the original paper; tall ones fold, and expand in place */
 function pictureOf(r) {
-  if (!r.pic) return '<div class="nopic"><strong>No picture of this problem yet.</strong> ' +
+  if (!r.pic) return '<div class="nopic"><strong>' + (r.picDown ? 'The picture of this problem was taken down to be fixed.' : 'No picture of this problem yet.') + '</strong> ' +
     (r.page ? 'It is on page ' + r.page + ' of the paper.' : 'Open the paper to read it.') + '</div>';
   const [f, w, h] = r.pic, tall = h / w > 0.62;
   const alt = (r.printed ? 'Problem ' : 'Position ') + r.num + ', ' + paperHead(r.p) + ' ' + paperLine(r.p) + ', ' + catLabel(r.cat) + ', as printed in the original paper';
@@ -1039,6 +1054,7 @@ function probCard(r) {
       '<span class="sr">: all problems in this paper</span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1.5 1.5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>' : head) + '</div>' +
     (sameCat ? '' : '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span>') + '</div>' +
     pictureOf(r) +
+    (r.fixNote ? '<p class="fixnote"><strong>Correction:</strong> ' + esc(r.fixNote) + '</p>' : '') +
     '<div class="tags">' + tags + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
@@ -1529,6 +1545,7 @@ route();
   cmsSettled = true;
   if (!got || !window.CMS || !window.CMS.apply) { if (current === 'news') route(); return; }
   newsFoot();
+  applyFixes();
   window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
   route();
 }).catch(() => {});

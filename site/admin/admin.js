@@ -82,7 +82,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['sections', 'Page sections', 'editor'], ['posts', 'News', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['sections', 'Page sections', 'editor'], ['posts', 'News', 'all'], ['fixes', 'Corrections', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -103,7 +103,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, sections: function () { viewSections(); }, posts: function () { viewPosts(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, sections: function () { viewSections(); }, posts: function () { viewPosts(); }, fixes: function () { viewFixes(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -879,6 +879,151 @@
     });
     if (e) { bindWorkflow(f, function () { viewSections(s.key); }); ed.appendChild(revisionsPanel(e.id, function () { viewSections(s.key); })); }
     $('#sf-' + Object.keys(s.fields)[0]).focus();
+  }
+
+  /* ------------------------------------------------------------ corrections to papers and problems */
+  // The archive's data file, loaded once when this screen opens, names the papers and problems to choose from.
+  // Problem keys are made exactly as the site makes them (app.js): file#category#number, #n for repeats.
+  var ARC = null;
+  function loadArchive() {
+    if (ARC) return Promise.resolve(ARC);
+    return new Promise(function (ok, bad) {
+      var sc = document.createElement('script'); sc.src = '/data/archive.js';
+      sc.onload = function () {
+        var A = window.ARCHIVE; if (!A) return bad(new Error('The archive data did not load.'));
+        var seen = {}, rows = A.problems.map(function (r, i) {
+          var p = A.papers[r[0]], k = p.f + '#' + r[1] + '#' + r[2]; seen[k] = (seen[k] || 0) + 1;
+          return { i: i, pi: r[0], p: p, cat: r[1], num: r[2], printed: r[3], prim: r[4], sec: r[5], page: r[9], pic: r[11] || null, key: seen[k] > 1 ? k + '#' + seen[k] : k };
+        });
+        var byKey = {}, byFile = {};
+        rows.forEach(function (r) { byKey[r.key] = r; });
+        A.papers.forEach(function (p, i) { p._i = i; byFile[p.f] = p; });
+        ARC = { A: A, rows: rows, byKey: byKey, byFile: byFile }; ok(ARC);
+      };
+      sc.onerror = function () { bad(new Error('The archive data did not load. Reload the page and try again.')); };
+      document.head.appendChild(sc);
+    });
+  }
+  var paperName = function (p) {
+    var A = ARC.A;
+    return [p.o, p.y, A.roundLabel[p.r] || p.r, p.det].filter(Boolean).join(' ') + ', ' + (A.catLabel[p.c] || p.c);
+  };
+  var problemName = function (r) { return paperName(r.p) + ' / ' + (ARC.A.catLabel[r.cat] || r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num; };
+  var fixLabel = function (e) {
+    if (e.kind === 'paper_fix') { var p = ARC.byFile[e.key]; return p ? paperName(p) + ' (paper)' : e.key + ' (no longer in the data)'; }
+    var r = ARC.byKey[e.key]; return r ? problemName(r) : e.key + ' (no longer in the data)';
+  };
+  var topicName = function (o, t) {
+    var A = ARC.A, top = t.split('/')[0], sub = t.split('/')[1], T = (A.topics[o] || []).filter(function (x) { return x[0] === top; })[0];
+    var S = sub && (A.subtopics[top] || []).filter(function (x) { return x[0] === sub; })[0];
+    return (T ? T[1] : top) + (sub ? ': ' + (S ? S[1] : sub) : '');
+  };
+
+  function viewFixes(open) {
+    view.innerHTML = '<h1>Corrections</h1><p class="muted">Loading the archive data...</p>';
+    Promise.all([loadArchive(), api('GET', 'entries?kind=problem_fix'), api('GET', 'entries?kind=paper_fix')]).then(function (res) {
+      var fixes = res[1].entries.concat(res[2].entries).sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; });
+      view.innerHTML = '<h1>Corrections</h1><p class="lede">Fix a problem or a paper without touching the archive. A problem\'s page, a faulty picture taken down, and notes show on the site once published. Topic corrections are kept for the archive: download them as a CSV and correct the archive, so the site\'s topic figures always stay the archive\'s own.</p>' +
+        '<div class="split2"><div>' +
+        '<div class="panel"><h2>Find a paper</h2><div class="fld"><label for="fq">Year, region, round, category or file name</label><input id="fq" type="text" autocomplete="off" placeholder="e.g. 2019 national secondary"></div><ul class="list fixfind" id="fres"></ul></div>' +
+        '<div class="panel"><h2>Corrections so far</h2>' + (fixes.length ? '<ul class="list">' + fixes.map(function (e) {
+          var d = e.draft || {}, what = [];
+          if (d.page) what.push('page ' + d.page); if (d.hide_picture) what.push('picture down'); if (d.topics && d.topics.length) what.push('topics'); if (d.note) what.push('note'); if (d.source) what.push('source link');
+          return '<li><span class="grow"><b>' + esc(fixLabel(e)) + '</b> <span class="meta">' + esc(what.join(', ')) + '</span><br>' + badge(e) + '</span><button class="btn ghost sm" type="button" data-fix="' + e.id + '">Edit</button></li>';
+        }).join('') + '</ul>' : '<p class="muted">None yet.</p>') +
+        '<div class="actions" style="margin-top:12px"><button class="btn ghost sm" type="button" id="fcsv"' + (fixes.length ? '' : ' disabled') + '>Download corrections (CSV)</button></div></div>' +
+        '</div><div id="editor"></div></div>';
+      var q = $('#fq'), out = $('#fres');
+      var search = function () {
+        var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        if (!words.length) { out.innerHTML = ''; return; }
+        var hits = ARC.A.papers.filter(function (p) { var hay = (paperName(p) + ' ' + p.f).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
+        out.innerHTML = hits.slice(0, 30).map(function (p) { return '<li><span class="grow">' + esc(paperName(p)) + '<br><span class="meta">' + esc(p.name) + '</span></span><button class="btn ghost sm" type="button" data-paper="' + p._i + '">Open</button></li>'; }).join('') +
+          (hits.length > 30 ? '<li class="muted small">' + (hits.length - 30) + ' more: add a word to narrow it down.</li>' : hits.length ? '' : '<li class="muted small">No paper matches.</li>');
+      };
+      q.addEventListener('input', search);
+      out.addEventListener('click', function (e) { var b = e.target.closest('[data-paper]'); if (b) paperPanel(ARC.A.papers[+b.dataset.paper], fixes); });
+      $$('[data-fix]', view).forEach(function (b) { b.addEventListener('click', function () { fixEditor(fixes.filter(function (e) { return e.id === b.dataset.fix; })[0], fixes); }); });
+      $('#fcsv').addEventListener('click', function () { downloadFixes(fixes); });
+      if (open) { var e0 = fixes.filter(function (e) { return e.id === open; })[0]; if (e0) fixEditor(e0, fixes); }
+      q.focus();
+    }).catch(fail);
+  }
+  // one paper: correct the paper itself, or choose one of its problems
+  function paperPanel(p, fixes) {
+    var ed = $('#editor'), rows = ARC.rows.filter(function (r) { return r.pi === p._i; });
+    var has = {}; fixes.forEach(function (e) { has[e.kind + ' ' + e.key] = e; });
+    ed.innerHTML = '<div class="panel"><h2>' + esc(paperName(p)) + '</h2><p class="muted small">' + esc(p.f) + '</p>' +
+      '<div class="actions"><button class="btn sm" type="button" id="fpaper">' + (has['paper_fix ' + p.f] ? 'Edit this paper\'s correction' : 'Correct this paper') + '</button>' +
+      '<a class="btn ghost sm" href="/papers/' + p.f.split('/').map(encodeURIComponent).join('/') + '" target="_blank" rel="noopener">Open the paper</a></div>' +
+      (rows.length ? '<h2 style="margin-top:18px">Its problems</h2><ul class="list fixprobs">' + rows.map(function (r) {
+        var e = has['problem_fix ' + r.key];
+        return '<li><span class="grow"><b>' + esc(ARC.A.catLabel[r.cat] || r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num + '</b> <span class="meta">' + (r.page ? 'page ' + r.page : 'page not known') + (r.pic ? '' : ', no picture') + '</span>' + (e ? ' ' + badge(e) : '') + '</span>' +
+          '<button class="btn ghost sm" type="button" data-row="' + r.i + '">' + (e ? 'Edit' : 'Correct') + '</button></li>';
+      }).join('') + '</ul>' : '<p class="muted">No problems of this paper are in the data.</p>') + '</div>';
+    $('#fpaper').addEventListener('click', function () { fixEditor(has['paper_fix ' + p.f] || { kind: 'paper_fix', key: p.f, isNew: true }, fixes); });
+    $$('[data-row]', ed).forEach(function (b) { b.addEventListener('click', function () { var r = ARC.rows[+b.dataset.row]; fixEditor(has['problem_fix ' + r.key] || { kind: 'problem_fix', key: r.key, isNew: true }, fixes); }); });
+    ed.scrollIntoView({ block: 'start' });
+  }
+  function fixEditor(e, fixes) {
+    var ed = $('#editor'), isPaper = e.kind === 'paper_fix', d = e.draft || {}, saved = !e.isNew;
+    var r = !isPaper && ARC.byKey[e.key], p = isPaper ? ARC.byFile[e.key] : r && r.p;
+    var html = '<form class="form panel" id="ff"><h2>' + esc(saved ? fixLabel(e) : isPaper ? paperName(p) : problemName(r)) + '</h2>' + (saved ? workflowBar(e) : '');
+    if (isPaper) {
+      html += '<p class="muted small">Now: first published at <a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.url) + '</a></p>' +
+        field('fx-note', 'Note shown with the paper (optional)', d.note || '', { max: 300, textarea: true, rows: 2, hint: 'For example: "Problem 7 is cut off at the source; the full paper is not known."' }) +
+        field('fx-source', 'Corrected link to where it was first published (optional)', d.source || '', { type: 'url' });
+    } else {
+      var o = r ? r.p.o : 'BdMO', now = r ? r.prim.concat(r.sec) : [], picked = d.topics || [];
+      html += (r && r.pic ? '<figure class="fixpic"><img src="/crops/' + encodeURIComponent(r.pic[0]) + '" alt="The problem as cut now"></figure>' : '<p class="muted small">This problem has no picture.</p>') +
+        '<p class="muted small">Now: ' + (r && r.page ? 'page ' + r.page : 'page not known') + '; topics ' + esc(now.map(function (t) { return topicName(o, t); }).join(', ') || 'none') + '.</p>' +
+        '<div class="row2">' + field('fx-page', 'Correct page (optional)', d.page || '', { type: 'number' }) +
+        '<div class="fld"><span class="lab">Picture</span><label class="checkrow"><input type="checkbox" id="fx-hide"' + (d.hide_picture ? ' checked' : '') + (r && r.pic ? '' : ' disabled') + '> Take the picture down (it is wrong)</label></div></div>' +
+        '<details class="fld fixtopics"' + (picked.length ? ' open' : '') + '><summary class="lab">Correct topics, for the archive (optional)</summary><p class="hint">Up to 4. Not shown on the site: they go into the CSV for the archive, so the topic figures stay the archive\'s own.</p>' +
+        (ARC.A.topics[o] || []).map(function (T) {
+          var box = function (t, label, cls) { return '<label class="checkrow ' + cls + '"><input type="checkbox" name="fxt" value="' + esc(t) + '"' + (picked.indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(label) + '</label>'; };
+          return '<div class="fxgroup">' + box(T[0], T[1], 'fxtop') + (ARC.A.subtopics[T[0]] || []).map(function (S) { return box(T[0] + '/' + S[0], S[1], 'fxsub'); }).join('') + '</div>';
+        }).join('') + '</details>' +
+        field('fx-note', 'Note shown under the problem (optional)', d.note || '', { max: 300, textarea: true, rows: 2, hint: 'For example: "The answer choices continue on page 3 of the paper."' });
+    }
+    html += field('fx-reason', 'Why (for the archive; not shown on the site)', d.reason || '', { max: 500, textarea: true, rows: 2 }) +
+      '<div class="actions"><button class="btn" type="submit">Save draft</button>' + (saved ? '<button class="btn ghost danger" type="button" id="fdel">Delete</button>' : '') +
+      '<span class="spacer"></span><button class="btn ghost" type="button" id="fclose">Close</button></div></form>';
+    ed.innerHTML = html;
+    var f = $('#ff'); liveCounts(f); setDirty(false); trackDirty(f);
+    $$('input[name="fxt"]', f).forEach(function (c) { c.addEventListener('change', function () { if ($$('input[name="fxt"]:checked', f).length > 4) { c.checked = false; toast('At most 4 topics.', true); } }); });
+    $('#fclose').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    var del = $('#fdel');
+    if (del) del.addEventListener('click', function () {
+      if (!confirm('Delete this correction? The site goes back to the archive\'s data.')) return;
+      busy(del, true);
+      api('POST', 'entry/action', { id: e.id, action: 'delete' }).then(function () { setDirty(false); toast('Correction deleted.'); viewFixes(); }).catch(function (er) { busy(del, false); fail(er); });
+    });
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var draft = isPaper ? { note: val('fx-note'), source: val('fx-source').trim(), reason: val('fx-reason') }
+        : { page: val('fx-page'), hide_picture: $('#fx-hide').checked, topics: $$('input[name="fxt"]:checked', f).map(function (c) { return c.value; }), note: val('fx-note'), reason: val('fx-reason') };
+      var b = $('button[type="submit"]', f); busy(b, true);
+      api('POST', 'entry/save', { id: saved ? e.id : undefined, kind: e.kind, key: e.key, sort_index: 0, draft: draft })
+        .then(function (x) { setDirty(false); toast(canPublish() ? 'Saved as a draft. Publish it to put it on the site.' : 'Saved. Send it for review when it is ready.'); viewFixes(x.entry.id); })
+        .catch(function (er) { busy(b, false); fail(er); });
+    });
+    if (saved) { bindWorkflow(f, function () { viewFixes(e.id); }); ed.appendChild(revisionsPanel(e.id, function () { viewFixes(e.id); })); }
+    ed.scrollIntoView({ block: 'start' });
+  }
+  // every correction, live or not, one row each, for the archive's builder
+  function downloadFixes(fixes) {
+    var cell = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var head = ['kind', 'paper_file', 'category', 'number', 'state', 'page', 'take_picture_down', 'topics', 'note', 'source_link', 'why', 'saved'];
+    var lines = [head.join(',')].concat(fixes.map(function (e) {
+      var d = e.draft || {}, m = e.kind === 'problem_fix' ? /^(.*\.pdf)#([A-Za-z]+)#(\d+)(?:#\d+)?$/.exec(e.key) : null;
+      return [e.kind === 'paper_fix' ? 'paper' : 'problem', m ? m[1] : e.key, m ? m[2] : '', m ? m[3] : '', statusOf(e)[1], d.page || '', d.hide_picture ? 'yes' : '',
+        (d.topics || []).join(' + '), d.note || '', d.source || '', d.reason || '', e.updated_at].map(cell).join(',');
+    }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv' }));
+    a.download = 'corrections_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
   }
 
   /* ------------------------------------------------------------ news posts and the text editor */

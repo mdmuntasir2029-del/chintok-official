@@ -6,6 +6,18 @@ import { send, HttpError } from './_lib/http.js';
 import { anonClient, dbError } from './_lib/supa.js';
 import { requireSession } from './_lib/session.js';
 
+// corrections carry notes for the archive (why, and the right topic tags) that the page never shows: only what it
+// shows is sent (staff in preview get it all)
+const PUBLIC_FIX = { paper_fixes: ['note', 'source'], problem_fixes: ['page', 'hide_picture', 'note'] };
+export function publicContent(data) {
+  if (!data) return data;
+  const out = { ...data };
+  for (const [k, keep] of Object.entries(PUBLIC_FIX)) {
+    out[k] = Object.fromEntries(Object.entries(data[k] || {}).map(([key, d]) => [key, Object.fromEntries(keep.filter(f => d && d[f] !== undefined).map(f => [f, d[f]]))]));
+  }
+  return out;
+}
+
 export default async function handler(req, res) {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'GET only.');
@@ -22,7 +34,7 @@ export default async function handler(req, res) {
     }
     const { data, error } = await anonClient().rpc('site_content', { p_preview: false });
     if (error) throw dbError(error);
-    send(res, 200, data, { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=60' });
+    send(res, 200, publicContent(data), { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=60' });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     if (status === 500) console.error(e);
