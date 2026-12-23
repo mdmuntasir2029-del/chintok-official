@@ -74,6 +74,39 @@
     });
   }
 
+  // page sections (Milestone 2): blocks marked data-section="<key>" in index.html can be hidden, shown only
+  // between two dates (the database decides: hidden_sections), and a few have their wording changed. A class,
+  // not the hidden attribute, so the site's own scripts showing a block again cannot undo it. In a staff
+  // preview, hidden blocks stay on the page, dimmed and labelled.
+  function paras(text) {
+    return String(text).split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('');
+  }
+  function sections() {
+    var c = CMS.content || {}, secs = c.sections || {}, off = c.hidden_sections || [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-section]'), function (el) {
+      var k = el.getAttribute('data-section'), hide = off.indexOf(k) >= 0, d = secs[k];
+      el.classList.toggle('cms-off', hide && !CMS.preview);
+      el.classList.toggle('cms-off-preview', hide && CMS.preview);
+      if (!d) return;
+      var h = el.querySelector('[data-sfield="heading"]'), b = el.querySelector('[data-sfield="body"]');
+      if (h && d.heading) h.textContent = d.heading;
+      if (b && d.body) b.innerHTML = paras(d.body);
+    });
+    var n = secs.notice, old = document.getElementById('cms-notice');
+    if (old) old.remove();
+    if (!n || !n.text || (n.hidden && !CMS.preview)) return;
+    var sig = n.text + '|' + (n.link || '');
+    try { if (localStorage.getItem('notice-closed') === sig && !CMS.preview) return; } catch (e) { /* storage off */ }
+    var bar = document.createElement('div');
+    bar.id = 'cms-notice'; bar.className = 'noticebar' + (n.hidden ? ' cms-off-preview' : ''); bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Notice');
+    var ext = /^https?:/i.test(n.link || '');
+    bar.innerHTML = '<div class="wrap"><p>' + esc(n.text) + (n.link ? ' <a href="' + esc(n.link) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(n.link_label || 'Read more') + '</a>' : '') + '</p>' +
+      '<button type="button" class="noticex" aria-label="Close this notice">&times;</button></div>';
+    bar.querySelector('.noticex').addEventListener('click', function () { try { localStorage.setItem('notice-closed', sig); } catch (e) { /* storage off */ } bar.remove(); });
+    var main = document.getElementById('main');
+    if (main) main.parentNode.insertBefore(bar, main);
+  }
+
   function apply(opts) {
     var hideRoutes = (opts && opts.hideRoutes) || [];
     var st = CMS.settings;
@@ -108,6 +141,8 @@
       extra.innerHTML = html;
       if (groups.length) Array.prototype.forEach.call(cols.children, function (el) { if (el !== keep && el !== extra) el.hidden = true; });
     }
+
+    sections();
 
     // custom header/footer code set by a Super Admin (analytics and the like). Scripts added through
     // innerHTML never run, so each <script> is recreated; other tags are moved over as they are.

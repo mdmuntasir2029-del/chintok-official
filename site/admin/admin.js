@@ -82,7 +82,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['posts', 'News', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['sections', 'Page sections', 'editor'], ['posts', 'News', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -103,7 +103,7 @@
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, posts: function () { viewPosts(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, sections: function () { viewSections(); }, posts: function () { viewPosts(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -784,6 +784,101 @@
       bindUpload(dlg, load);
       dlg.showModal(); load();
     });
+  }
+
+  /* ------------------------------------------------------------ page sections: show, hide, dates and wording */
+  // a time as the value of a datetime-local input, in the browser's own time zone
+  var localInput = function (iso) { if (!iso) return ''; var d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  function sectionState(s, e, now) {
+    if (s.off && !(e && e.published)) return ['draft', 'Off'];
+    if (!e || (e.visible && !e.show_from && !e.show_until)) return ['published', 'Shown'];
+    if (!e.visible) return ['draft', 'Hidden'];
+    var from = e.show_from && new Date(e.show_from), until = e.show_until && new Date(e.show_until), t = new Date(now);
+    var span = (from ? 'from ' + when(e.show_from) : '') + (from && until ? ' ' : '') + (until ? 'until ' + when(e.show_until) : '');
+    if (from && t < from) return ['scheduled', 'Hidden now, shown ' + span];
+    if (until && t >= until) return ['draft', 'Hidden: the dates are over (' + span + ')'];
+    return ['published', 'Shown now, ' + span];
+  }
+  function viewSections(openKey) {
+    if (!canPublish()) return viewDashboard();
+    view.innerHTML = '<h1>Page sections</h1><p class="muted">Loading...</p>';
+    api('GET', 'sections').then(function (r) {
+      var byKey = {}; r.entries.forEach(function (e) { byKey[e.key] = e; });
+      var pages = []; r.catalogue.forEach(function (s) { if (pages.indexOf(s.page) < 0) pages.push(s.page); });
+      var row = function (s) {
+        var e = byKey[s.key], st = sectionState(s, e, r.now), mode = !e || (e.visible && !e.show_from && !e.show_until) ? 'shown' : !e.visible ? 'hidden' : 'dates';
+        var words = s.fields ? (e && e.published ? (e.status === 'published' ? 'Your wording is live.' : 'Your wording is live; newer changes are not published yet.') : s.off ? 'Not written yet.' : 'Built-in wording.') : '';
+        var canToggle = !s.off || (e && e.published);
+        return '<li class="secrow" data-key="' + s.key + '"><div class="grow"><b>' + esc(s.label) + '</b> <span class="status ' + st[0] + '">' + esc(st[1]) + '</span>' +
+          '<div class="muted small">' + esc(s.where) + (words ? ' ' + esc(words) : '') + '</div>' +
+          (canToggle ? '<div class="secvis"><label class="sr" for="vis-' + s.key + '">Show ' + esc(s.label) + '</label><select id="vis-' + s.key + '" data-vis>' +
+            [['shown', 'Shown'], ['hidden', 'Hidden'], ['dates', 'Shown only between dates']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+            '<span class="secdates"' + (mode === 'dates' ? '' : ' hidden') + '><label>From <input type="datetime-local" data-from value="' + localInput(e && e.show_from) + '"></label><label>Until <input type="datetime-local" data-until value="' + localInput(e && e.show_until) + '"></label></span>' +
+            '<button class="btn sm" type="button" data-apply hidden>Apply</button></div>' : '') +
+          '</div>' + (s.fields ? '<button class="btn ghost sm" type="button" data-words>' + (s.off ? (e ? 'Edit the notice' : 'Write the notice') : 'Change wording') + '</button>' : '') + '</li>';
+      };
+      view.innerHTML = '<h1>Page sections</h1><p class="lede">Blocks of the public pages you can hide, show only between two dates, or (a few) reword. Showing and hiding takes effect within a few seconds; new wording goes live when you publish it. The independence notice cannot be hidden. <a href="/?preview=1" target="_blank" rel="noopener">Preview with drafts</a> shows hidden blocks dimmed.</p>' +
+        '<div class="split2"><div>' + pages.map(function (p) {
+          return '<div class="panel"><h2>' + esc(p) + '</h2><ul class="list seclist">' + r.catalogue.filter(function (s) { return s.page === p; }).map(row).join('') + '</ul></div>';
+        }).join('') + '</div><div id="editor"></div></div>';
+      $$('.secrow', view).forEach(function (li) {
+        var s = r.catalogue.filter(function (x) { return x.key === li.dataset.key; })[0], e = byKey[s.key];
+        var sel = $('[data-vis]', li), apply = $('[data-apply]', li);
+        if (sel) {
+          var changed = function () { $('.secdates', li).hidden = sel.value !== 'dates'; apply.hidden = false; };
+          sel.addEventListener('change', changed);
+          $$('input', li).forEach(function (i) { i.addEventListener('change', changed); });
+          apply.addEventListener('click', function () {
+            var body = { action: 'visibility', visible: sel.value !== 'hidden', show_from: null, show_until: null };
+            if (sel.value === 'dates') {
+              var f = $('[data-from]', li).value, u = $('[data-until]', li).value;
+              if (!f && !u) return toast('Choose a start date, an end date, or both.', true);
+              body.show_from = f ? new Date(f).toISOString() : null; body.show_until = u ? new Date(u).toISOString() : null;
+            }
+            busy(apply, true);
+            // a section gets its entry the first time it is changed; its wording stays the built-in one until published
+            var made = e ? Promise.resolve(e) : api('POST', 'entry/save', { kind: 'section', key: s.key, sort_index: 0, draft: s.text || {} }).then(function (x) { return x.entry; });
+            made.then(function (en) { body.id = en.id; return api('POST', 'entry/action', body); })
+              .then(function () { toast(sel.value === 'hidden' ? 'Hidden. Gone from the site within a few seconds.' : sel.value === 'dates' ? 'Dates saved.' : 'Shown on the site.'); viewSections(); })
+              .catch(function (er) { busy(apply, false); fail(er); });
+          });
+        }
+        var w = $('[data-words]', li); if (w) w.addEventListener('click', function () { sectionEditor(s, e); });
+      });
+      if (openKey) { var s0 = r.catalogue.filter(function (x) { return x.key === openKey; })[0]; if (s0) sectionEditor(s0, byKey[openKey]); }
+    }).catch(fail);
+  }
+  function sectionEditor(s, e) {
+    var d = (e && e.draft && Object.keys(e.draft).length ? e.draft : s.text) || {};
+    var ed = $('#editor');
+    ed.innerHTML = '<form class="form panel" id="sf"><h2>' + esc(s.label) + '</h2>' + (e ? workflowBar(e) : '') +
+      '<p class="muted small">' + esc(s.where) + '</p>' +
+      Object.keys(s.fields).map(function (k) {
+        var f = s.fields[k];
+        return field('sf-' + k, f.label, d[k] || '', { max: f.link ? 2000 : f.max, textarea: !!f.multiline, rows: f.multiline ? 6 : 0,
+          hint: f.link ? 'A web address (https://...), or a page of this site such as #news or #news-results-2026.' : f.multiline ? 'Leave an empty line between paragraphs.' : '' });
+      }).join('') +
+      '<div class="actions"><button class="btn" type="submit">Save draft</button>' +
+      (e && e.published ? '<button class="btn ghost" type="button" id="sreset">' + (s.off ? 'Turn the notice off' : 'Back to the built-in wording') + '</button>' : '') +
+      '<span class="spacer"></span><button class="btn ghost" type="button" id="scancel">Close</button></div></form>';
+    var f = $('#sf'); liveCounts(f); setDirty(false); trackDirty(f);
+    $('#scancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    var rs = $('#sreset');
+    if (rs) rs.addEventListener('click', function () {
+      if (!confirm(s.off ? 'Take the notice off the site? Its text stays here.' : 'Show the built-in wording again? Your wording stays here as a draft.')) return;
+      busy(rs, true);
+      api('POST', 'entry/action', { id: e.id, action: 'unpublish' }).then(function () { setDirty(false); toast('Done. The site changes within a few seconds.'); viewSections(s.key); }).catch(function (er) { busy(rs, false); fail(er); });
+    });
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var draft = {}; Object.keys(s.fields).forEach(function (k) { draft[k] = val('sf-' + k); });
+      var b = $('button[type="submit"]', f); busy(b, true);
+      api('POST', 'entry/save', { id: e && e.id, kind: 'section', key: s.key, sort_index: 0, draft: draft })
+        .then(function () { setDirty(false); toast('Saved as a draft. Publish it to put it on the site.'); viewSections(s.key); })
+        .catch(function (er) { busy(b, false); fail(er); });
+    });
+    if (e) { bindWorkflow(f, function () { viewSections(s.key); }); ed.appendChild(revisionsPanel(e.id, function () { viewSections(s.key); })); }
+    $('#sf-' + Object.keys(s.fields)[0]).focus();
   }
 
   /* ------------------------------------------------------------ news posts and the text editor */

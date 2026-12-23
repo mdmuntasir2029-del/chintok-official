@@ -8,6 +8,7 @@ import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { postDraft, postSlug } from '../../api/_lib/html.js';
+import { SECTIONS, sectionDraft } from '../../api/_lib/validate.js';
 
 const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
 const PORT = +(process.argv[2] || 4791);
@@ -106,12 +107,27 @@ const submissions = [];
 // news posts (Milestone 2): saved through the real cleaner (api/_lib/html.js), kept in memory
 const posts = [];
 Object.defineProperty(content, 'posts', { enumerable: true, get: () => posts.filter(p => p.published).map(p => ({ ...p.published, slug: p.key, sort: 0, published_at: p.published_at })) });
+// page sections, shown and hidden as site_content() does (/?preview=1 gets drafts and keeps hidden ones, marked)
+const sections = [];
+const shown = e => e.visible && (!e.show_from || new Date(e.show_from) <= new Date()) && (!e.show_until || new Date(e.show_until) > new Date());
+const sectionContent = prev => ({ sections: Object.fromEntries(sections.filter(e => (prev ? e.draft : e.published) && (prev || shown(e))).map(e => [e.key, { ...(prev ? e.draft : e.published), hidden: !shown(e) }])),
+  hidden_sections: sections.filter(e => !shown(e)).map(e => e.key) });
+Object.defineProperty(content, 'sections', { enumerable: true, get: () => sectionContent(false).sections });
+Object.defineProperty(content, 'hidden_sections', { enumerable: true, get: () => sectionContent(false).hidden_sections });
 const err = (status, message) => Object.assign(new Error(message), { status });
 const wrapEntries = api['GET entries'], wrapEntry = api['GET entry'], wrapSave = api['POST entry/save'], wrapAction = api['POST entry/action'];
 Object.assign(api, {
   'GET entries': q => q.get('kind') === 'post' ? { entries: posts } : wrapEntries(q),
-  'GET entry': q => { const p = posts.find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
+  'GET sections': () => ({ catalogue: SECTIONS, entries: sections, now: new Date().toISOString() }),
+  'GET entry': q => { const p = posts.concat(sections).find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
   'POST entry/save': (q, b) => {
+    if (b.kind === 'section') {
+      let draft; try { draft = sectionDraft(b.key, b.draft); } catch (e) { throw err(e.status || 400, e.message); }
+      let e = sections.find(x => x.key === b.key);
+      if (!e) { e = { id: 's-' + b.key, kind: 'section', key: b.key, published: null, visible: true, show_from: null, show_until: null, sort_index: 0, author_id: 'u1' }; sections.push(e); }
+      Object.assign(e, { draft, status: 'draft', updated_at: new Date().toISOString() });
+      return { entry: e };
+    }
     if (b.kind !== 'post') return wrapSave(q, b);
     let draft, key;
     try { draft = postDraft(b.draft); key = postSlug(b.key); } catch (e) { throw err(e.status || 400, e.message); }
@@ -122,7 +138,8 @@ Object.assign(api, {
     return { entry: p };
   },
   'POST entry/action': (q, b) => {
-    const p = posts.find(x => x.id === b.id); if (!p) return wrapAction(q, b);
+    const p = posts.concat(sections).find(x => x.id === b.id); if (!p) return wrapAction(q, b);
+    if (b.action === 'visibility') { Object.assign(p, { visible: !!b.visible, show_from: b.show_from || null, show_until: b.show_until || null }); return { entry: p }; }
     if (b.action === 'publish') Object.assign(p, { published: p.draft, status: 'published', published_at: p.published_at || new Date().toISOString() });
     else if (b.action === 'unpublish') Object.assign(p, { published: null, status: 'draft' });
     else if (b.action === 'submit') p.status = 'in_review';
@@ -143,7 +160,7 @@ Object.assign(api, {
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const json = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-  if (u.pathname === '/api/content') return json(200, content);
+  if (u.pathname === '/api/content') return json(200, u.searchParams.get('preview') === '1' ? { ...content, preview: true, ...sectionContent(true) } : content);
   // a visitor's picture report: /?report=off answers as the live site does while no database is connected
   if (u.pathname === '/api/report') return req.headers.referer && /report=off/.test(req.headers.referer) ? json(503, { error: 'Reporting is not switched on yet.' }) : json(200, { ok: true });
   const off = req.headers.referer && /accounts=off/.test(req.headers.referer);

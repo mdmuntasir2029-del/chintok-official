@@ -187,3 +187,45 @@ export async function checkLinks(urls, { timeoutMs = 6000 } = {}) {
     }
   }));
 }
+
+/** The page sections an Editor can show, hide or show only between two dates (Milestone 2). The keys are fixed:
+ *  each matches a data-section="<key>" block in site/index.html, applied by site/assets/cms.js. A few have
+ *  wording that can be changed (`fields`); `text` is the built-in wording, shown in the admin panel as the
+ *  starting point (tests/cms/sections.test.mjs checks it still matches index.html). The independence notice
+ *  is deliberately not on this list: it can never be hidden. */
+export const SECTIONS = [
+  { key: 'notice', page: 'Every page', label: 'Notice bar', where: 'A short line at the top of every page, under the header, with an optional link. Visitors can close it. Off until you write it and publish it.',
+    fields: { text: { label: 'Text', max: 200, required: true }, link_label: { label: 'Link text (optional)', max: 40 }, link: { label: 'Link to (optional)', link: true } }, off: true },
+  { key: 'home-matrix', page: 'Home', label: 'What the archive holds, year by year', where: 'The grid of squares under the search box.' },
+  { key: 'home-practice', page: 'Home', label: 'Practice', where: 'The problem of the day and practice links, shown to signed-in learners.' },
+  { key: 'home-olys', page: 'Home', label: 'BdMO and BdPhO panels', where: 'One panel per olympiad with its topic split.' },
+  { key: 'home-start', page: 'Home', label: 'Where to start', where: 'The list of ready-made starting points.' },
+  { key: 'home-about', page: 'Home', label: 'Made by a student', where: 'The last block of the home page.',
+    fields: { heading: { label: 'Heading', max: 80, required: true }, body: { label: 'Text', max: 800, required: true, multiline: true } },
+    text: { heading: 'Made by a student, free for everyone.', body: 'This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.' } },
+  { key: 'about-missing', page: 'About', label: 'What is missing', where: 'The list of papers the archive does not have.' },
+  { key: 'about-using', page: 'About', label: 'Using the papers', where: 'Beside Contact.',
+    fields: { heading: { label: 'Heading', max: 80, required: true }, body: { label: 'Text', max: 800, required: true, multiline: true } },
+    text: { heading: 'Using the papers', body: 'The papers remain the work of their setters and organisers. The official sites stay the first place to find them.\n\nTopic shares describe past tagged papers, not future exams. The original paper is always the authority.' } },
+  { key: 'about-contact', page: 'About', label: 'Contact', where: 'The email address and Instagram link.' },
+  { key: 'about-send', page: 'About', label: 'Send us a paper', where: 'The form for sending a missing paper.' },
+  { key: 'settings-message', page: 'Settings and help', label: 'Send us a message', where: 'The message form.' },
+  { key: 'settings-offline', page: 'Settings and help', label: 'Use it offline', where: 'The list of papers saved on the device.' },
+];
+
+/** A section's draft: only its own fields, or {} for a section that can only be shown or hidden. */
+export function sectionDraft(key, d = {}) {
+  const s = SECTIONS.find(x => x.key === key);
+  if (!s) throw new HttpError(400, 'Unknown page section.');
+  d = d && typeof d === 'object' ? d : {};
+  const out = {};
+  for (const [name, f] of Object.entries(s.fields || {})) {
+    if (f.link) {
+      const v = plainText(d[name], f.label, { max: 2000 });
+      out[name] = !v ? '' : /^#[a-z0-9-]{1,120}$/.test(v) ? v : url(v, f.label, { allowPath: true });
+    } else out[name] = plainText(d[name], f.label, { max: f.max, required: f.required, multiline: f.multiline });
+  }
+  if (out.link_label && !out.link) throw new HttpError(400, 'Link to: required when the link has text.');
+  if (out.link && !out.link_label) out.link_label = 'Read more';
+  return out;
+}

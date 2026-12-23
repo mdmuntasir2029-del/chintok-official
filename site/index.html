@@ -87,7 +87,7 @@
     </div>
   </div>
   <div class="wrap">
-    <figure class="matrix-card">
+    <figure class="matrix-card" data-section="home-matrix">
       <div class="matrix-head">
         <figcaption>
           <h2 class="h3">What the archive holds, year by year</h2>
@@ -101,24 +101,24 @@
   </div>
   </div>
 
-  <div class="band" id="home-practice"></div>
+  <div class="band" id="home-practice" data-section="home-practice"></div>
 
-  <div class="band">
+  <div class="band" data-section="home-olys">
     <div class="wrap grid2" id="home-olys"></div>
   </div>
 
-  <div class="band alt">
+  <div class="band alt" data-section="home-start">
     <div class="wrap">
       <h2 class="title lede-gap">Where to start</h2>
       <ul class="startlist" id="startlist"></ul>
     </div>
   </div>
 
-  <div class="band">
+  <div class="band" data-section="home-about">
     <div class="wrap grid2 start">
-      <h2 class="title">Made by a student, free for everyone.</h2>
+      <h2 class="title" data-sfield="heading">Made by a student, free for everyone.</h2>
       <div class="prose">
-        <p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p>
+        <div data-sfield="body"><p>This archive was collected and tagged by a student preparing for BdMO and BdPhO. It is free to use, and it is being offered at no cost to the BdMO organising committee.</p></div>
         <p><a href="#faq">Questions about the papers? Read the FAQ</a></p>
       </div>
     </div>
@@ -266,7 +266,7 @@
     <div class="note warn measure mb-l"><strong>Independent and unofficial.</strong> This archive is not run by, endorsed by or affiliated with the Bangladesh Mathematical Olympiad, the Bangladesh Physics Olympiad or their organising committees. For official notices, rules and registration, use matholympiad.org.bd and bdpho.org.</div>
     <p class="measure"><a href="#faq">Where the papers come from and how problems are tagged: see the FAQ</a></p>
   </div>
-  <div class="band">
+  <div class="band" data-section="about-missing">
     <div class="wrap">
       <h2 class="h2">What is missing</h2>
       <p class="small muted sub">If you have any of these papers, the organisers or this archive would be glad to hear of it.</p>
@@ -275,12 +275,12 @@
   </div>
   <div class="band alt">
     <div class="wrap grid2 start split">
-      <div class="prose">
-        <h2 class="h2 hgap">Using the papers</h2>
-        <p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
-        <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p>
+      <div class="prose" data-section="about-using">
+        <h2 class="h2 hgap" data-sfield="heading">Using the papers</h2>
+        <div data-sfield="body"><p>The papers remain the work of their setters and organisers. The official sites stay the first place to find them.</p>
+        <p>Topic shares describe past tagged papers, not future exams. The original paper is always the authority.</p></div>
       </div>
-      <div class="prose">
+      <div class="prose" data-section="about-contact">
         <h2 class="h2 hgap">Contact</h2>
         <p>Corrections and missing papers are welcome.</p>
         <p>Email: <a href="mailto:mdmuntasir.2029@gmail.com">mdmuntasir.2029@gmail.com</a><br>
@@ -288,7 +288,7 @@
       </div>
     </div>
   </div>
-  <div class="band" id="send-paper">
+  <div class="band" id="send-paper" data-section="about-send">
     <div class="wrap">
       <h2 class="h2">Send us a paper</h2>
       <p class="small muted sub measure">Have a paper the archive is missing, or one it does not list at all? Send the file here; no account needed. Every paper is checked by hand before it is added.</p>
@@ -394,7 +394,7 @@
       <div class="seg" role="group" aria-label="Theme" id="set-theme"><span class="thumb" aria-hidden="true"></span><button type="button" class="pressable" data-v="light" aria-pressed="true">Light</button><button type="button" class="pressable" data-v="dark" aria-pressed="false">Dark</button></div>
     </div>
 
-    <div class="setblock">
+    <div class="setblock" data-section="settings-message">
       <h2 class="h3">Send us a message</h2>
       <p class="small muted sub">Writing opens your email app with the message ready to send. Nothing is sent until you send it there.</p>
       <form class="msgform" id="msgform" novalidate>
@@ -411,7 +411,7 @@
       </form>
     </div>
 
-    <div class="setblock" id="set-offline">
+    <div class="setblock" id="set-offline" data-section="settings-offline">
       <h2 class="h3">Use it offline</h2>
       <p class="small muted sub">For patchy connections: install the archive, and keep the papers you need on this device.</p>
       <div id="offline"></div>
