@@ -202,7 +202,7 @@
       "night-page": {
         "role": "neutral",
         "displayName": "Night Page",
-        "canonical": "#0d1426",
+        "canonical": "#000000",
         "tonalRamp": [
           "#0b0d12",
           "#0c0f18",
