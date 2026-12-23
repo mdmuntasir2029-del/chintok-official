@@ -372,6 +372,8 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
   .prow .acts { justify-content: flex-start; gap: 4px 16px; }
   .prow .openbtn { display: none; }
   .plink { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  /* the name is the only way to open a paper on phones: its tap area reaches 44px without moving the row */
+  .plink { display: inline-block; padding-block: 8px; margin-block: -8px; }
   .pfmore { display: block; }
 }
 .more { display: flex; justify-content: center; padding: 26px 0 10px; }
@@ -405,6 +407,30 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .pic.tall.open::after { height: 52px; background: #ffffff; }
 .picmore { position: absolute; z-index: 1; left: 50%; bottom: 10px; transform: translateX(-50%); min-height: 36px; padding: 0 16px; border: 1.5px solid #1b2f6b; border-radius: 4px; background: #ffffff; color: #1b2f6b; font-size: 14px; font-weight: 700; cursor: pointer; }
 .picmore:active { transform: translateX(-50%) translateY(1px); }
+/* Enlarge (round 3, 2026-12-23): opens the picture viewer; it sits on the white of the printed page in both themes */
+.pic > a { cursor: zoom-in; }
+.piczoom { position: absolute; z-index: 1; right: 6px; bottom: 6px; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1.5px solid #1b2f6b; border-radius: 4px; background: #ffffff; color: #1b2f6b; cursor: zoom-in; }
+.piczoom:hover { background: #e6ecf8; }
+.piczoom:active { transform: translateY(1px); }
+.piczoom:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+@media (pointer: coarse) { .piczoom { width: 44px; height: 44px; } }
+/* the picture viewer: the printed page at its own size, scrolling both ways; on phones it takes the whole screen */
+.picview { width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 1.5px solid var(--navy); border-radius: var(--radius); background: var(--bg); color: var(--ink); overflow: hidden; }
+.picview[open] { display: flex; flex-direction: column; }
+.picview::backdrop { background: var(--scrim); }
+.pv-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--hair); }
+.pv-h { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.pv-fit[aria-pressed="true"] { background: var(--accent-soft); }
+.pv-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #ffffff; }
+.pv-body:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.pv-body img { display: block; max-width: none; height: auto; }
+.picview.fit .pv-body img { max-width: 100%; margin: 0 auto; }
+@media (max-width: 600px) {
+  .picview { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .pv-bar { padding-left: 14px; }
+  .pv-h { font-size: 14px; }
+}
+@media print { .piczoom { display: none; } }
 .pcard .flags { font-size: 13px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .info { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -8px -8px -8px 2px; vertical-align: middle; border: 0; border-radius: 50%; background: var(--bg); color: var(--ink2); cursor: help; padding: 0; }
 .info:hover, .info[aria-expanded="true"] { color: var(--navy); }
