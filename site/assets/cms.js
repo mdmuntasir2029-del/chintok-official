@@ -93,6 +93,14 @@
       Array.prototype.forEach.call(el.querySelectorAll('[data-sfield]'), function (f) {
         if (f.closest('[data-section]') !== el) return;
         var v = d[f.getAttribute('data-sfield')];
+        // a list of added items (the FAQ's own questions): each a question that opens to its answer
+        if (f.hasAttribute('data-list')) {
+          if (!Array.isArray(v)) return;
+          f.innerHTML = v.filter(function (it) { return it && it.q && it.a; }).map(function (it) {
+            return '<details><summary>' + esc(it.q) + '</summary><div>' + (typeof cleanPost === 'function' ? cleanPost(it.a) : esc(it.a.replace(/<[^>]*>/g, ' '))) + '</div></details>';
+          }).join('');
+          return;
+        }
         if (typeof v !== 'string' || !v.trim()) return;
         if (!f.hasAttribute('data-rich')) f.textContent = v;
         else f.innerHTML = /[<>]/.test(v) ? (typeof cleanPost === 'function' ? cleanPost(v) : esc(v.replace(/<[^>]*>/g, ' '))) : paras(v);

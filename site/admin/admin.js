@@ -874,13 +874,15 @@
   }
   function sectionEditor(s, e, B) {
     var base = (B && B[s.key]) || {}, d = (e && e.draft) || {}, keys = Object.keys(s.fields);
-    var value = function (k) { return d[k] || base[k] || ''; };
+    var value = function (k) { return typeof d[k] === 'string' && d[k] ? d[k] : typeof base[k] === 'string' ? base[k] : ''; };
     var ed = $('#editor'), hash = PAGE_HASH[s.page];
     ed.innerHTML = '<form class="form panel" id="sf"><h2>' + esc(s.label) + (s.page !== 'Every page' ? ' <span class="muted small">' + esc(s.page) + '</span>' : '') + '</h2>' + (e ? workflowBar(e) : '') +
       '<p class="muted small">' + esc(s.where) + (s.off ? '' : ' Change only what you need: a field emptied, or left as the page\'s own words, keeps the built-in wording.') +
       (hash !== undefined ? ' <a href="/?preview=1' + (hash ? '#' + hash : '') + '" target="_blank" rel="noopener">Preview this page with drafts</a>' : '') + '</p>' +
       keys.map(function (k) {
         var f = s.fields[k];
+        if (f.list) return '<div class="fld qlistfld"><span class="lab">' + esc(f.label) + '</span><span class="hint">Shown after the built-in questions, in this order. Up to ' + f.max + '.</span>' +
+          '<div class="qlist" id="sf-' + k + '"></div><button class="btn ghost sm" type="button" data-addq="' + k + '">Add a question</button></div>';
         if (f.rich) return editorHtml(value(k), { id: 'sf-' + k, label: f.label, plain: true });
         return field('sf-' + k, f.label, value(k), { max: f.link ? 2000 : f.max,
           hint: f.link ? 'A web address (https://...), or a page of this site such as #news or #news-results-2026.' : '' });
@@ -888,8 +890,31 @@
       '<div class="actions"><button class="btn" type="submit">Save draft</button>' +
       (e && e.published ? '<button class="btn ghost" type="button" id="sreset">' + (s.off ? 'Turn the notice off' : 'Back to the built-in wording') + '</button>' : '') +
       '<span class="spacer"></span><button class="btn ghost" type="button" id="scancel">Close</button></div></form>';
-    var f = $('#sf'), rich = {};
+    var f = $('#sf'), rich = {}, lists = {}, qn = 0;
     keys.forEach(function (k) { if (s.fields[k].rich) rich[k] = bindEditor(f, 'sf-' + k); });
+    // a list field (the FAQ's own questions): one box per item, each with its question and a formatted answer
+    var addItem = function (k, it) {
+      var fl = s.fields[k], box = $('#sf-' + k), n = ++qn, div = document.createElement('div');
+      if (box.children.length >= fl.max) { toast('At most ' + fl.max + '.', true); return null; }
+      div.className = 'qitem';
+      div.innerHTML = field('sq-' + n, fl.item.q.label, (it && it.q) || '', { max: fl.item.q.max }) +
+        editorHtml((it && it.a) || '', { id: 'sa-' + n, label: fl.item.a.label, plain: true }) +
+        '<div class="qacts"><button class="btn ghost sm" type="button" data-qup>Move up</button><button class="btn ghost sm" type="button" data-qdown>Move down</button><span class="spacer"></span><button class="btn ghost sm" type="button" data-qdel>Take this question out</button></div>';
+      box.appendChild(div);
+      var getA = bindEditor(div, 'sa-' + n);
+      div._get = function () { return { q: val('sq-' + n).trim(), a: getA() }; };
+      liveCounts(div);
+      $('[data-qup]', div).addEventListener('click', function () { if (div.previousElementSibling) { box.insertBefore(div, div.previousElementSibling); setDirty(true); } });
+      $('[data-qdown]', div).addEventListener('click', function () { if (div.nextElementSibling) { box.insertBefore(div.nextElementSibling, div); setDirty(true); } });
+      $('[data-qdel]', div).addEventListener('click', function () { if (!confirm('Take this question out? It goes when you save and publish.')) return; box.removeChild(div); setDirty(true); });
+      return div;
+    };
+    keys.forEach(function (k) {
+      if (!s.fields[k].list) return;
+      lists[k] = true;
+      (Array.isArray(d[k]) ? d[k] : []).forEach(function (it) { addItem(k, it); });
+      $('[data-addq="' + k + '"]', f).addEventListener('click', function () { var div = addItem(k, null); if (div) { setDirty(true); $('input', div).focus(); } });
+    });
     liveCounts(f); setDirty(false); trackDirty(f);
     $('#scancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
     var rs = $('#sreset');
@@ -902,6 +927,7 @@
       ev.preventDefault();
       var draft = {};
       keys.forEach(function (k) {
+        if (lists[k]) { draft[k] = $$('.qitem', $('#sf-' + k)).map(function (div) { return div._get(); }).filter(function (it) { return it.q || it.a; }); return; }
         var v = rich[k] ? rich[k]() : val('sf-' + k);
         // the page's own words are not saved: the field keeps following the built-in wording
         draft[k] = !s.off && base[k] !== undefined && sameWords(v, base[k]) ? '' : v;
