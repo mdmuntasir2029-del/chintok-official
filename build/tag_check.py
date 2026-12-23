@@ -9,6 +9,7 @@ disagreement. Nothing is ever written to D:/Olympiad: the result is a correction
   and the disagreements appear as "Tag check <batch>: decide"; the decisions are written to
   tag_checks/<batch>/tag_corrections_<batch>.csv, to apply to the archive by hand.
   python tag_check.py compare <batch>   the compare by hand: writes review.json and summary.json
+  python tag_check.py retag <src> <batch>   the problems of packet <src> again, new codes, for a person to tag blind
 
 Which problems: every problem whose picture was NEW in this batch and whose current tag is medium or low
 confidence, plus a random 10% (at least 30) of the new high-confidence ones as a control. The control shows
@@ -86,6 +87,27 @@ def packet(batch):
     print(f'batch {batch}: {len(new)} new pictures, {len(doubtful)} doubtful + {len(control)} control = {len(key)} to tag blind')
     print('sheets:', os.path.join(out, 'sheets'), '| fill:', os.path.join(out, 'answers.csv'))
 
+def retag(src, batch):
+    """A new packet with the same problems as packet <src>, for a person to tag blind again (owner, 2026-12-23:
+    packet 01 was tagged blind by a Claude session on 2026-12-04, before the rule that a person tags every packet).
+    Fresh codes in a new order, so nothing carries over from the earlier round; the doubtful/control groups are kept.
+    Problems whose picture has been taken down since are left out. It covers no pictures of its own (no covered.json),
+    so later packets are picked as before. The tool shows it as "Tag check <batch>: tag blind"."""
+    out = os.path.join(WEB, 'tag_checks', batch)
+    if os.path.exists(os.path.join(out, 'key.csv')): sys.exit(f'packet {batch} exists already')
+    crops = json.load(open(os.path.join(HERE, 'crops.json')))
+    old = [k for k in csv.DictReader(open(os.path.join(WEB, 'tag_checks', src, 'key.csv'), encoding='utf-8')) if k['problem_id'] in crops]
+    random.seed(f'tagcheck-retag-{src}-{batch}'); random.shuffle(old)
+    key = [{'code': f'T{i + 1:04d}', 'problem_id': k['problem_id'], 'group': k['group']} for i, k in enumerate(old)]
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, 'key.csv'), 'w', newline='', encoding='utf-8') as f:    # NOT shown to the tagger
+        w = csv.DictWriter(f, ['code', 'problem_id', 'group']); w.writeheader(); w.writerows(key)
+    with open(os.path.join(out, 'answers.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f); w.writerow(['code', 'olympiad', 'primary', 'secondary', 'note'])
+        for k in key: w.writerow([k['code'], k['problem_id'].split('_')[0], '', '', ''])
+    open(os.path.join(out, 'retag_of.txt'), 'w').write(src + '\n')
+    print(f'packet {batch}: the {len(key)} problems of packet {src} still with a picture, to tag blind again')
+
 def compare(batch):
     """Compares the blind answers with the archive's tags; writes summary.json and review.json (the disagreements,
     decided in review_tool.py's "Tag check <batch>: decide" queue). Raises ValueError when answers.csv needs fixing."""
@@ -130,6 +152,7 @@ if __name__ == '__main__':
         with open(f, 'w', newline='', encoding='utf-8') as fh:
             w = csv.DictWriter(fh, ['code', 'olympiad', 'primary', 'secondary', 'note']); w.writeheader(); w.writerows(rows)
         print(n, 'answers saved;', sum(1 for r in rows if r['primary']), 'of', len(rows), 'done'); sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == 'retag': retag(sys.argv[2], sys.argv[3]); sys.exit(0)
     if len(sys.argv) != 3 or sys.argv[1] not in ('packet', 'compare'): print(__doc__); sys.exit(1)
     if sys.argv[1] == 'packet': packet(sys.argv[2])
     else:
