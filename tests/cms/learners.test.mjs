@@ -62,15 +62,33 @@ test('staff cannot read learners\u2019 progress', async () => {
   assert.equal(r.rows.length, 0);
 });
 
-test('a shared set is readable by id to anyone, listable by nobody else', async () => {
+test('a shared set opens by id or code for a signed-in learner only, and is listable by nobody else (0010)', async () => {
   await as(db, learner(L1), () => q(`insert into shared_sets (id, owner, title, kind, items) values ('abcd2345', $1, 'Geometry week', 'set', array['BdMO/a.pdf#Secondary#1'])`, [L1]));
-  const anon = await as(db, null, () => q(`select get_shared_set('abcd2345') as s`));
-  assert.equal(anon.rows[0].s.title, 'Geometry week');
-  assert.equal(anon.rows[0].s.owner, undefined, 'the owner is not given out');
+  const got = await as(db, learner(L2), () => q(`select get_shared_set('abcd2345') as s`));
+  assert.equal(got.rows[0].s.title, 'Geometry week');
+  assert.equal(got.rows[0].s.owner, undefined, 'the owner is not given out');
+  const code = got.rows[0].s.code;
+  assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/, 'a set gets a code by itself');
+  const byCode = await as(db, learner(L2), () => q('select get_shared_set_by_code($1) as s', [code.toLowerCase()]));
+  assert.equal(byCode.rows[0].s.id, 'abcd2345', 'a code opens the set, in any case');
+  await assert.rejects(as(db, null, () => q(`select get_shared_set('abcd2345') as s`)), /permission denied/, 'no account, no set');
+  await assert.rejects(as(db, null, () => q('select get_shared_set_by_code($1) as s', [code])), /permission denied/);
   await assert.rejects(as(db, null, () => q('select * from shared_sets')), /permission denied/);
   const other = await as(db, learner(L2), () => q('select * from shared_sets'));
   assert.equal(other.rows.length, 0);
   await assert.rejects(as(db, learner(L2), () => q(`insert into shared_sets (id, owner, kind, view) values ('zzzz2345', $1, 'view', 'problems-bdmo')`, [L1])), /row-level|42501/);
+});
+
+test('only the owner can give a set a new link and code; the old ones stop working (0010)', async () => {
+  await as(db, learner(L1), () => q(`insert into shared_sets (id, owner, title, kind, items, code) values ('renew234', $1, 'Algebra', 'set', array['BdMO/a.pdf#Secondary#2'], 'ABC234')`, [L1]));
+  const stranger = await as(db, learner(L2), () => q(`update shared_sets set id = 'stolen23', code = 'XYZ789' where id = 'renew234'`));
+  assert.equal(stranger.affectedRows, 0, 'another learner cannot touch it');
+  await as(db, learner(L1), () => q(`update shared_sets set id = 'fresh234', code = 'NEW234' where id = 'renew234'`));
+  const old = await as(db, learner(L2), () => q(`select get_shared_set('renew234') as a, get_shared_set_by_code('ABC234') as b, get_shared_set_by_code('NEW234') as c`));
+  assert.equal(old.rows[0].a, null); assert.equal(old.rows[0].b, null);
+  assert.equal(old.rows[0].c.id, 'fresh234');
+  await assert.rejects(as(db, learner(L1), () => q(`update shared_sets set code = 'BAD0O1' where id = 'fresh234'`)), /check|shared_sets_code_ok/, 'a code uses only the 32 clear characters');
+  await assert.rejects(as(db, learner(L1), () => q(`update shared_sets set title = 'x' where id = 'fresh234'`)), /permission denied/, 'only the id and code change');
 });
 
 test('anyone can submit a paper, within the limits; staff review only the status', async () => {

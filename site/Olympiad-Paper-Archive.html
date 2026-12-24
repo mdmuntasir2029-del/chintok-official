@@ -825,6 +825,17 @@ p, li { text-wrap: pretty; }
 .potddlg::backdrop { background: var(--scrim); }
 .askdlg { width: min(460px, calc(100vw - 24px)); padding: 22px 24px 20px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); box-shadow: 0 18px 50px rgba(17, 26, 58, .28); }
 .askdlg::backdrop { background: var(--scrim); }
+/* sharing a set: its link and its code, each with Copy */
+.sharedlg .sharerow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.sharedlg .sharerow .lbl { flex: 0 0 44px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.sharedlg .sharerow .input { flex: 1 1 auto; min-width: 0; margin: 0; min-height: 40px; font-size: 14px; }
+.sharedlg .setcode { flex: 1 1 auto; font-family: ui-monospace, Consolas, monospace; font-size: 24px; font-weight: 700; letter-spacing: .12em; color: var(--ink); }
+.sharedlg .sharemsg { min-height: 1.4em; margin: 10px 0 0; }
+/* "Have a set code?": on Custom worksheet and My progress */
+.codebox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
+.codebox .input { width: 9.5em; min-height: 40px; font-family: ui-monospace, Consolas, monospace; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; }
+.codebox .cbmsg { flex-basis: 100%; }
+.codebox .cbmsg:empty { display: none; }
 .askdlg .h3 { margin: 0 0 8px; }
 .askdlg .asktext { margin: 0 0 4px; color: var(--ink2); }
 .askdlg .input { width: 100%; min-height: 44px; margin-top: 8px; }

@@ -87,6 +87,8 @@ const api = {
 // learner accounts (api/account.js), in memory: every emailed code is 12345678 (8 digits, as on chintok-official). /?accounts=off answers as the live
 // site does while no database is connected.
 const learners = {}, shares = {};
+const shareId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '7');
+const shareCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 let me = null;   // the one signed-in learner of this preview
 const readJson = req => new Promise(r => { let b = ''; req.on('data', c => { b += c; }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); });
 const account = {
@@ -100,7 +102,9 @@ const account = {
   'POST data': async b => { if (!me) return [401, { error: 'Please sign in.' }]; learners[me].data = b.data; learners[me].at = new Date().toISOString(); return [200, { updated_at: learners[me].at }]; },
   'POST profile': async b => { if (!me) return [401, { error: 'Please sign in.' }]; Object.assign(learners[me].user, { name: b.name, country: b.country, city: b.city }); return [200, { user: learners[me].user }]; },
   'POST delete': async () => { delete learners[me]; me = null; return [200, { ok: true }]; },
-  'POST share': async b => { if (!me) return [401, { error: 'Please sign in.' }]; const id = Math.random().toString(36).slice(2, 10).padEnd(8, '7'); shares[id] = { id, title: b.title || '', kind: b.kind, items: b.items || null, view: b.view || null, created_at: new Date().toISOString(), owner: me }; return [200, { id }]; },
+  'POST share': async b => { if (!me) return [401, { error: 'Please sign in.' }]; const id = shareId(), code = shareCode(); shares[id] = { id, code, title: b.title || '', kind: b.kind, items: b.items || null, view: b.view || null, created_at: new Date().toISOString(), owner: me }; return [200, { id, code }]; },
+  'POST share/refresh': async b => { const x = shares[b.id]; if (!me) return [401, { error: 'Please sign in.' }]; if (!x || x.owner !== me) return [404, { error: 'This set is not shared any more, or it is not yours.' }];
+    delete shares[b.id]; x.id = shareId(); x.code = shareCode(); shares[x.id] = x; return [200, { id: x.id, code: x.code }]; },
   'GET shares': async () => [200, { shares: Object.values(shares).filter(x => x.owner === me) }],
   'POST share/delete': async b => { delete shares[b.id]; return [200, { ok: true }]; },
 };
@@ -182,7 +186,12 @@ createServer(async (req, res) => {
   if (u.pathname.startsWith('/api/account/')) {
     if (off) return json(503, { error: 'Accounts are not switched on yet.' });
     const r = u.pathname.slice('/api/account/'.length);
-    if (r === 'share' && req.method === 'GET') { const x = shares[u.searchParams.get('id')]; return x ? json(200, { share: { ...x, owner: undefined } }) : json(404, { error: 'This link does not lead to a set any more. It may have been deleted.' }); }
+    if (r === 'share' && req.method === 'GET') {
+      // a shared set opens only for a signed-in learner (migration 0010), by its id or its code
+      if (!me) return json(401, { error: 'Please sign in.' });
+      const code = (u.searchParams.get('code') || '').toUpperCase(), x = code ? Object.values(shares).find(y => y.code === code) : shares[u.searchParams.get('id')];
+      return x ? json(200, { share: { ...x, owner: undefined } }) : json(404, { error: code ? 'No set has this code. It may have been changed for a new one, or the set deleted.' : 'This link does not lead to a set any more. It may have been changed for a new one, or the set deleted.' });
+    }
     const fn = account[req.method + ' ' + r];
     if (!fn) return json(404, { error: 'No such route.' });
     const [code, body] = await fn(req.method === 'POST' ? await readJson(req) : {});

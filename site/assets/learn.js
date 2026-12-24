@@ -49,7 +49,7 @@ window.LEARN = (function () {
 
   /* ---------------------------------------------------------------- state */
   const S = { user: null, data: blank(), checked: false, offline: false, saving: null, savedAt: null, msg: '' };
-  function blank() { return { v: 1, marks: {}, days: [], pick: [], sets: [], sheet: null, test: null, tests: [], pref: {} }; }
+  function blank() { return { v: 1, marks: {}, days: [], pick: [], sets: [], sheet: null, test: null, tests: [], pref: {}, shares: {} }; }
   const signedIn = () => !!S.user;
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -352,9 +352,15 @@ window.LEARN = (function () {
     if (s) {
       const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
       if (!keys.length) return;
-      s.disabled = true; msg.textContent = 'Making a link...';
-      api('POST', 'share', { kind: 'set', items: keys, title: v.dataset.title }).then(r => { s.disabled = false; copy(location.origin + location.pathname + '#set-' + r.id, msg, 'Link copied. Anyone who opens it sees these problems; no account needed.'); })
-        .catch(er => { s.disabled = false; msg.textContent = er.message; });
+      const sig = setSig(keys), had = S.data.shares[sig];
+      if (had && had.code) { shareDlg(sig, v.dataset.title); return; }
+      s.disabled = true; msg.textContent = 'Making a link and a code...';
+      api('POST', 'share', { kind: 'set', items: keys, title: v.dataset.title }).then(r => {
+        s.disabled = false; msg.textContent = '';
+        S.data.shares[sig] = { id: r.id, code: r.code || '', t: Date.now() };
+        const ks = Object.keys(S.data.shares); if (ks.length > 100) ks.sort((a, b) => S.data.shares[a].t - S.data.shares[b].t).slice(0, ks.length - 100).forEach(k => delete S.data.shares[k]);
+        save(); shareDlg(sig, v.dataset.title);
+      }).catch(er => { s.disabled = false; msg.textContent = er.message; });
       return;
     }
     const k = e.target.closest('[data-keepset]');
@@ -403,15 +409,72 @@ window.LEARN = (function () {
     const c = e.target.closest('[data-printfilt]');
     if (c) { S.data.pref = Object.assign({}, S.data.pref, { printFilters: c.checked }); save(); }
   });
+  /* sharing a set (owner, 2026-12-24): by a link or by a 6-character code typed on the site, and either one opens only
+     for someone signed in. "New link and code" replaces both; the old ones stop working (api/account.js, migration 0010) */
+  const setSig = keys => { let h = 5381; for (const ch of keys.slice().sort().join('|')) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return keys.length + '-' + h.toString(36); };
+  const setLink = id => location.origin + location.pathname + '#set-' + id;
+  const showCode = c => c.slice(0, 3) + ' ' + c.slice(3);
+  function shareDlg(sig, title) {
+    let d = $('#share-dlg'); if (d) d.remove();
+    d = document.createElement('dialog'); d.id = 'share-dlg'; d.className = 'askdlg sharedlg'; d.setAttribute('aria-labelledby', 'share-h');
+    const draw = () => {
+      const sh = S.data.shares[sig];
+      d.innerHTML = '<h2 class="h3" id="share-h">Share this set</h2><p class="asktext">' + esc(title) + '</p>' +
+        '<p class="small muted">Only people with a free account can open it: they open the link, or type the code under My progress or on Custom worksheet.</p>' +
+        '<label class="sharerow"><span class="lbl">Link</span><input class="input" readonly value="' + esc(setLink(sh.id)) + '"><button type="button" class="btn ghost sm pressable" data-copy="' + esc(setLink(sh.id)) + '">Copy</button></label>' +
+        (sh.code ? '<div class="sharerow"><span class="lbl">Code</span><output class="setcode">' + esc(showCode(sh.code)) + '</output><button type="button" class="btn ghost sm pressable" data-copy="' + esc(sh.code) + '">Copy</button></div>'
+          : '<p class="small muted">Set codes are not switched on yet: share the link for now.</p>') +
+        '<p class="small muted sharemsg" role="status" aria-live="polite"></p>' +
+        '<div class="askacts"><button type="button" class="btn ghost pressable" data-renew="1">New link and code</button><button type="button" class="btn pressable" data-done="1">Done</button></div>';
+    };
+    draw(); document.body.appendChild(d);
+    d.addEventListener('click', e => {
+      if (e.target === d || e.target.closest('[data-done]')) { d.close(); return; }
+      const c = e.target.closest('[data-copy]');
+      if (c) { copy(c.dataset.copy, d.querySelector('.sharemsg'), 'Copied.'); return; }
+      const rn = e.target.closest('[data-renew]');
+      if (rn) sure('Make a new link and code?', 'Make new ones', 'The old link and code stop working at once. Anyone who has not opened the set yet needs the new ones.').then(y => {
+        if (!y) return;
+        rn.disabled = true; d.querySelector('.sharemsg').textContent = 'Making new ones...';
+        api('POST', 'share/refresh', { id: S.data.shares[sig].id }).then(r => {
+          S.data.shares[sig] = { id: r.id, code: r.code || '', t: Date.now() }; save(); draw();
+          d.querySelector('.sharemsg').textContent = 'New link and code made. The old ones no longer work.';
+        }).catch(er => {
+          if (er.status === 404) { delete S.data.shares[sig]; save(); d.close(); return; }
+          rn.disabled = false; d.querySelector('.sharemsg').textContent = er.message;
+        });
+      });
+    });
+    d.addEventListener('close', () => d.remove());
+    d.showModal();
+  }
+  // "Have a set code?": opens #set-<code>
+  const codeBox = () => '<form class="codebox" data-codebox="1"><label for="cb-in" class="small">Have a set code?</label><input id="cb-in" class="input" name="code" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ABC 234"><button type="submit" class="btn ghost sm pressable">Open</button><span class="small muted cbmsg" role="status" aria-live="polite"></span></form>';
+  document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-codebox]'); if (!f) return;
+    e.preventDefault();
+    const c = f.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-HJ-NP-Z2-9]{6}$/.test(c)) { f.querySelector('.cbmsg').textContent = 'A set code has 6 letters and numbers, like ABC 234.'; f.code.focus(); return; }
+    location.hash = 'set-' + c;
+  });
   function sharedSet(tokens) {
-    const id = tokens[0], v = view('set');
+    const tok = tokens[0] || '', v = view('set'), isCode = /^[A-Za-z0-9]{6}$/.test(tok) && !/^[a-z0-9]{8,}$/.test(tok);
+    if (!signedIn()) {
+      // a shared set opens only for someone signed in (2026-12-24); after signing in they come straight back here
+      store.set(BACK, location.hash);
+      v.innerHTML = '<div class="wrap viewhead"><h1 class="title">A shared set</h1><p class="lede">Someone shared a set of problems with you. Shared sets open with a free account: sign in or create one, and it opens.</p>' +
+        '<p class="gateacts"><a class="btn pressable" href="#account-signup">Create a free account</a><a class="btn ghost pressable" href="#account-signin">Sign in</a></p></div>';
+      return;
+    }
     v.innerHTML = '<div class="wrap viewhead"><h1 class="title">A shared set</h1><p class="lede">Loading...</p></div>';
-    fetch('/api/account/share?id=' + encodeURIComponent(id)).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
-      if (!ok) throw new Error(j.error || 'This link does not work.');
+    api('GET', 'share?' + (isCode ? 'code=' + encodeURIComponent(tok.toUpperCase()) : 'id=' + encodeURIComponent(tok))).then(j => {
       const s = j.share;
       if (s.kind === 'view') { location.replace('#' + s.view); return; }
-      setView('set', fixTitle(s.title) || 'A shared set', s.items, { readOnly: true, lede: 'Shared by link' });
-    }).catch(er => { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">This link does not work</h1><p class="lede">' + esc(er.message) + ' <a href="#problems">Browse problems by topic</a>.</p></div>'; });
+      setView('set', fixTitle(s.title) || 'A shared set', s.items, { readOnly: true, lede: isCode ? 'Opened by its code' : 'Shared with you' });
+    }).catch(er => {
+      if (er.status === 401 || er.status === 403) { signedOut(); return; }
+      v.innerHTML = '<div class="wrap viewhead"><h1 class="title">' + (isCode ? 'This code does not work' : 'This link does not work') + '</h1><p class="lede">' + esc(er.message) + '</p>' + codeBox() + '<p><a href="#problems">Browse problems by topic</a>.</p></div>';
+    });
   }
 
   /* printing: a clean sheet of the problems' pictures, numbered, with where each comes from.
@@ -523,7 +586,7 @@ window.LEARN = (function () {
     const v = view('worksheet');
     if (!signedIn()) { needAccount('worksheet', 'Custom worksheet'); return; }
     if (!WS.st) WS.st = S.data.sheet && S.data.sheet.st ? Object.assign(OM.newFilters(), S.data.sheet.st) : OM.newFilters();
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Custom worksheet</h1><p class="lede">A sheet of problems picked at random, ones with a picture and ones you have not solved first. Change what you get to choose the olympiad, category, topics or years.</p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">Custom worksheet</h1><p class="lede">A sheet of problems picked at random, ones with a picture and ones you have not solved first. Change what you get to choose the olympiad, category, topics or years.</p>' + codeBox() + '</div>' +
       '<div class="wrap"><div class="buildbar"><p class="small" id="worksheet-count"></p><div class="bb-acts" id="ws-acts"></div></div>' +
       '<details class="moref buildmore"><summary>Change what you get</summary><div class="filters" id="ws-filters"></div></details></div><div id="ws-out"></div>';
     builder('worksheet', 'ws-filters', WS.st, null, n => {
@@ -633,7 +696,7 @@ window.LEARN = (function () {
       '<div class="wrap mesec"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
         '<p class="small muted melegend"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
-      '<div class="wrap mesec"><h2 class="h2">Saved problems and collections</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
+      '<div class="wrap mesec"><h2 class="h2">Saved problems and collections</h2>' + codeBox() + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
         (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(setTitle(s)) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
       pastTests() +
       '<div class="wrap mesec"><details class="meacct"><summary class="h2">Account</summary><form class="acctform" id="me-profile" novalidate>' +
