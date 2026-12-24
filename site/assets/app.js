@@ -1544,7 +1544,7 @@ function renderOffline() {
       : '<p class="small muted">None yet. On the <a href="#papers">Papers</a> page, press "Save offline" beside a paper, or save every paper in a list at once.</p>') +
     '<p class="small muted" id="offline-status" role="status" aria-live="polite"></p>';
   const ib = $('#install-btn'); if (ib) ib.addEventListener('click', () => { installPrompt.prompt(); installPrompt.userChoice.finally(() => { installPrompt = null; renderOffline(); }); });
-  const ua = $('#unsave-all'); if (ua) ua.addEventListener('click', () => { if (confirm('Remove all ' + plural(saved.length, 'saved paper') + ' from this device?')) unsavePapers(saved).then(() => { renderOffline(); syncSaveButtons(); }); });
+  const ua = $('#unsave-all'); if (ua) ua.addEventListener('click', () => { LEARN.ask({ title: 'Remove all saved papers?', text: 'All ' + plural(saved.length, 'saved paper') + ' come off this device. You can save them again.', ok: 'Remove all', danger: true }).then(y => { if (y) unsavePapers(saved).then(() => { renderOffline(); syncSaveButtons(); }); }); });
 }
 
 /* ============================================================ Settings: report a mistake in any problem */

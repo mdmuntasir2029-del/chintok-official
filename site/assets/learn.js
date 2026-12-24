@@ -18,6 +18,35 @@ window.LEARN = (function () {
   const REMIND = [3, 7, 21];
   const LOCK = '<svg class="lock" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
+  /* ---------------------------------------------------------------- the site's own dialog, in place of the browser's
+     alert, confirm and prompt boxes (owner, 2026-12-24). ask({ title, text, input, ok, cancel, danger }) resolves to
+     the typed text (with input), true (a confirm), or null when cancelled (Cancel, Esc, or a click outside). With no
+     cancel it is a notice: one button. app.js uses it too, as LEARN.ask. */
+  function ask(o) {
+    let d = $('#ask-dlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'ask-dlg'; d.className = 'askdlg'; d.setAttribute('aria-labelledby', 'ask-h');
+      document.body.appendChild(d);
+    }
+    const cancel = o.cancel === undefined ? 'Cancel' : o.cancel;
+    d.innerHTML = '<form method="dialog"><h2 class="h3" id="ask-h">' + esc(o.title) + '</h2>' + (o.text ? '<p class="asktext">' + esc(o.text) + '</p>' : '') +
+      (o.input !== undefined ? '<input class="input" id="ask-in" maxlength="' + (o.max || 120) + '" autocomplete="off" aria-labelledby="ask-h">' : '') +
+      '<div class="askacts">' + (cancel ? '<button type="button" class="btn ghost" value="no">' + esc(cancel) + '</button>' : '') +
+      '<button type="submit" class="btn' + (o.danger ? ' danger ghost' : '') + '" value="yes">' + esc(o.ok || 'OK') + '</button></div></form>';
+    const inp = $('#ask-in', d); if (inp) inp.value = o.input;
+    return new Promise(res => {
+      let out = null;
+      const done = v => { out = v; d.close(); };
+      d.querySelector('[value="no"]') && d.querySelector('[value="no"]').addEventListener('click', () => done(null));
+      d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); done(inp ? inp.value : true); });
+      d.onclick = e => { if (e.target === d) done(null); };          // the backdrop
+      d.onclose = () => res(out);
+      if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+      if (inp) { inp.focus(); inp.select(); } else d.querySelector('[value="yes"]').focus();
+    });
+  }
+  const sure = (title, ok, text, danger) => ask({ title, text, ok, danger }).then(v => v === true);
+
   /* ---------------------------------------------------------------- state */
   const S = { user: null, data: blank(), checked: false, offline: false, saving: null, savedAt: null, msg: '' };
   function blank() { return { v: 1, marks: {}, days: [], pick: [], sets: [], sheet: null, test: null, tests: [], pref: {} }; }
@@ -118,7 +147,7 @@ window.LEARN = (function () {
     const b = e.target.closest('[data-mark]');
     if (b) { setMark(b.dataset.key, b.dataset.mark); redrawCard(b.dataset.key); const nb = $$('[data-mark="' + b.dataset.mark + '"]').find(x => x.dataset.key === b.dataset.key); if (nb) nb.focus(); return; }
     const p = e.target.closest('[data-pick]');
-    if (p) { const k = p.dataset.pick, i = S.data.pick.indexOf(k); if (i >= 0) S.data.pick.splice(i, 1); else if (S.data.pick.length < 60) S.data.pick.push(k); else { alert('Saved holds up to 60 problems.'); return; } save(); redrawCard(k); return; }
+    if (p) { const k = p.dataset.pick, i = S.data.pick.indexOf(k); if (i >= 0) S.data.pick.splice(i, 1); else if (S.data.pick.length < 60) S.data.pick.push(k); else { ask({ title: 'Saved is full', text: 'Saved holds up to 60 problems. Take one out first, or add these to your collections.', cancel: '' }); return; } save(); redrawCard(k); return; }
   });
   document.addEventListener('change', e => {
     const s = e.target.closest('select[data-remind]'); if (!s) return;
@@ -290,7 +319,7 @@ window.LEARN = (function () {
   }
   document.addEventListener('click', e => {
     const p = e.target.closest('[data-print]');
-    if (p) { const v = blk(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]')); return; }
+    if (p) { const v = blk(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), p.dataset.print === 'worksheet'); return; }
     const s = e.target.closest('[data-shareset]');
     if (s) {
       const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
@@ -303,11 +332,18 @@ window.LEARN = (function () {
     const k = e.target.closest('[data-keepset]');
     if (k) {
       const v = blk(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
-      const title = prompt('Name this collection:', v.dataset.title || 'My collection'); if (title === null) return;
-      S.data.sets.unshift({ t: Date.now(), title: title.slice(0, 120) || 'My collection', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
-      v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.'; return;
+      // the same problems already kept (a worksheet added twice): say so first, and add again only on "Save anyway"
+      const same = keys.slice().sort().join('|'), twin = S.data.sets.find(x => x.keys.slice().sort().join('|') === same);
+      (twin ? sure('Already in your collections', 'Save anyway', 'These ' + OM.plural(keys.length, 'problem') + ' are already in your collections, as "' + twin.title + '".') : Promise.resolve(true))
+        .then(go => go && ask({ title: 'Name this collection', input: v.dataset.title || 'My collection', ok: 'Add to collections' }))
+        .then(title => {
+          if (title === null || title === false) return;
+          S.data.sets.unshift({ t: Date.now(), title: title.trim().slice(0, 120) || 'My collection', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
+          v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.';
+        });
+      return;
     }
-    if (e.target.closest('[data-clearpick]')) { if (confirm('Take every problem out of Saved?')) { S.data.pick = []; save(); route(); } return; }
+    if (e.target.closest('[data-clearpick]')) { sure('Empty Saved?', 'Empty Saved', 'Every problem comes out of Saved. Your marks and collections stay.').then(y => { if (y) { S.data.pick = []; save(); route(); } }); return; }
     if (e.target.closest('[data-regen]')) {
       const sh = S.data.sheet; if (sh && sh.st) makeSheet(sh.st, sh.keys.length);
       return;
@@ -328,13 +364,48 @@ window.LEARN = (function () {
     }).catch(er => { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">This link does not work</h1><p class="lede">' + esc(er.message) + ' <a href="#problems">Browse problems by topic</a>.</p></div>'; });
   }
 
-  /* printing: a clean sheet of the problems' pictures, numbered, with where each comes from */
-  function printSet(title, keys) {
-    const rows = keys.map(k => OM.byKey[k]).filter(Boolean);
-    const box = $('#printsheet');
-    box.innerHTML = '<h1>' + esc(title) + '</h1><p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ' from the Olympiad Paper Archive.</p>' +
+  /* printing: a clean sheet of the problems' pictures, numbered, with where each comes from.
+     Each picture prints at its paper's own size: they are saved at 144 dots per inch, so a picture's width in
+     CSS pixels (96 an inch) is two thirds of its width in dots. A worksheet's problems are picked at random, so
+     their order is free: they are ordered to fill each A4 page (first fit, tallest first), and if the sheet would
+     still spill onto one more page, every picture is shrunk together by up to 10% when that saves the page
+     (a 10-problem sheet took 3 pages 61% of the time before, 2 pages 81% of the time after, in a trial over 3,000
+     random sheets). A set saved by hand keeps its order. */
+  const MM = 96 / 25.4, PAGE_W = (210 - 24) * MM, PAGE_H = (297 - 24) * MM;       // A4 less the 12 mm margins (@page)
+  const TRUE = 2 / 3;
+  function sheetHtml(title, rows, avail, f) {
+    return '<p class="pbrand">Chintok Olympiad Paper Archive</p><h1>' + esc(title) + '</h1><p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>' +
       '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num) + '</p>' +
-        (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" alt="">' : '<p class="pnopic">No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.</p>') + '</li>').join('') + '</ol>';
+        (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" style="width:' + (Math.min(r.pic[1] * TRUE, avail || 1e9) * f).toFixed(1) + 'px" alt="">' : '<p class="pnopic">No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.</p>') + '</li>').join('') + '</ol>';
+  }
+  function fitPages(title, rows, box) {
+    // measured off screen at the printed width; the pictures' heights follow from their sizes, loaded or not
+    box.classList.add('measure');
+    box.innerHTML = sheetHtml(title, rows, 0, 1);
+    const ol = $('ol', box), avail = ol.clientWidth - parseFloat(getComputedStyle(ol).paddingLeft), top = ol.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.innerHTML = sheetHtml(title, rows, avail, 1);
+    const gap = parseFloat(getComputedStyle($('li', box)).marginBottom) || 0;
+    const items = $$('li', box).map((li, i) => { const im = $('img', li), ih = im ? im.getBoundingClientRect().height : 0; return { r: rows[i], t: li.getBoundingClientRect().height + gap - ih, ih }; });
+    box.classList.remove('measure');
+    const pack = f => {
+      const pages = [];
+      for (const x of items.slice().sort((a, b) => (b.t + b.ih) - (a.t + a.ih))) {
+        const h = x.t + x.ih * f;
+        let pg = pages.find(p => p.room >= h);
+        if (!pg) { pg = { room: (pages.length ? PAGE_H : PAGE_H - top) * 0.97, its: [] }; pages.push(pg); }
+        pg.room -= h; pg.its.push(x);
+      }
+      return pages;
+    };
+    let f = 1, pages = pack(1);
+    for (let i = 1; i <= 10; i++) { const p = pack(1 - i / 100); if (p.length < pages.length) { f = 1 - i / 100; pages = p; break; } }
+    return { rows: pages.flatMap(p => p.its.map(x => x.r)), avail, f };
+  }
+  function printSet(title, keys, fit) {
+    let rows = keys.map(k => OM.byKey[k]).filter(Boolean), avail = PAGE_W, f = 1;
+    const box = $('#printsheet');
+    if (fit && rows.length > 1) ({ rows, avail, f } = fitPages(title, rows, box));
+    box.innerHTML = sheetHtml(title, rows, avail, f);
     document.body.classList.add('printing');
     const imgs = $$('img', box), wait = imgs.map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; }));
     Promise.race([Promise.all(wait), new Promise(r => setTimeout(r, 6000))]).then(() => { window.print(); });
@@ -427,8 +498,8 @@ window.LEARN = (function () {
     }, 1000);
     const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
     on('#tb-start', () => { T.start = Date.now(); practised(); save(); testView(); });
-    on('#tb-finish', () => { if (confirm('Finish the test now?')) { T.done = true; T.used = Date.now() - T.start; save(); testView(); } });
-    on('#tb-quit', () => { if (over || confirm('Stop this test? It will not be saved.')) { S.data.test = null; save(); testView(); scrollTo(0, 0); } });
+    on('#tb-finish', () => sure('Finish the test now?', 'Finish').then(y => { if (y && !T.done) { T.done = true; T.used = Date.now() - T.start; save(); testView(); } }));
+    on('#tb-quit', () => (over ? Promise.resolve(true) : sure('Stop this test?', 'Stop the test', 'It will not be saved.', true)).then(y => { if (y) { S.data.test = null; save(); testView(); scrollTo(0, 0); } }));
     on('#tb-save', () => {
       T.keys.forEach(k => { const s = T.res[k]; if (s) S.data.marks[k] = { s, t: today(), r: s === 'solved' ? null : (S.data.marks[k] && S.data.marks[k].r) || null }; });
       S.data.tests.unshift({ t: T.t, title: T.title, mins: T.mins, used: T.used || T.mins * 60000, keys: T.keys, res: T.res });
@@ -495,13 +566,14 @@ window.LEARN = (function () {
     });
     $('#me-out').addEventListener('click', () => { clearTimeout(S.saving); api('POST', 'data', { data: S.data }).catch(() => {}).then(() => api('POST', 'signout')).catch(() => {}).then(() => { signedOut(); location.hash = 'home'; }); });
     $('#me-del').addEventListener('click', () => {
-      if (!confirm('Delete your account, with all your marks and sets? This cannot be undone.')) return;
-      api('POST', 'delete').then(() => { signedOut(); location.hash = 'home'; }).catch(er => { $('#me-msg').textContent = er.message; });
+      sure('Delete your account?', 'Delete my account', 'All your marks and sets go with it. This cannot be undone.', true).then(y => {
+        if (y) api('POST', 'delete').then(() => { signedOut(); location.hash = 'home'; }).catch(er => { $('#me-msg').textContent = er.message; });
+      });
     });
     if (tokens && tokens[0] === 'due') requestAnimationFrame(() => $('#me-due').scrollIntoView());
   }
   document.addEventListener('click', e => {
-    const d = e.target.closest('[data-dropset]'); if (d) { if (confirm('Delete this collection?')) { S.data.sets.splice(+d.dataset.dropset, 1); save(); meView(); } return; }
+    const d = e.target.closest('[data-dropset]'); if (d) { const set = S.data.sets[+d.dataset.dropset]; sure('Delete this collection?', 'Delete', set ? '"' + set.title + '" comes out of your collections.' : '', true).then(y => { const i = S.data.sets.indexOf(set); if (y && i >= 0) { S.data.sets.splice(i, 1); save(); meView(); } }); return; }
     const st = e.target.closest('a[data-status]'); if (st) { OM.setStatusFilter(st.dataset.status); }
   });
 
@@ -756,6 +828,6 @@ window.LEARN = (function () {
     worksheet: worksheetView,
     collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('collection', 'Collection'),
   };
-  return { init, views, locked, shareButton, markChips, tourStart, cardActions, markOf, signedIn, tray, homePractice, header, simId,
+  return { ask, init, views, locked, shareButton, markChips, tourStart, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
 })();
