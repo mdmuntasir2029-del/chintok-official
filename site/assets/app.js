@@ -893,7 +893,7 @@ function summaryOf(S) {
   // with one paper chosen, its own year, round, region and category are already in its name
   const pf = S.paper !== null ? paperFilters(S.paper) : {}, own = k => S.paper !== null && S[k] === pf[k];
   const sumBits = (S.paper !== null ? [paperHead(P[S.paper]) + ' ' + paperLine(P[S.paper]) + ', ' + catLabel(P[S.paper].c)] : [S.o]).concat(
-    S.c && !own('c') ? [catLabel(S.c)] : [], S.sub ? [SUB[S.sub].label] : S.tops.map(t => TOPIC[t].label),
+    S.c && !own('c') ? [catLabel(S.c)] : [], S.sub ? [tagLabel(S.sub)] : S.tops.map(t => TOPIC[t].label),
     S.tops.length > 1 && S.mode === 'exact' ? ['these topics only'] : [],
     own('y0') && own('y1') ? [] : S.y0 && S.y0 === S.y1 ? [S.y0] : (S.y0 || S.y1) ? [(S.y0 || 'first') + ' to ' + (S.y1 || 'latest')] : [],
     S.rg && !own('rg') ? [roundName(S.rg)] : [], S.region && !own('region') ? [S.region] : [], S.q ? ['"' + S.q + '"'] : [], S.main ? ['main topics only'] : [], S.pics ? ['with pictures'] : [], S.hideRep ? ['no repeats'] : [], S.status === 'none' ? ['not marked yet'] : S.status ? [S.status] : []);
