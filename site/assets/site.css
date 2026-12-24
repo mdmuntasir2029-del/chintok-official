@@ -929,7 +929,7 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
 .printsheet .pfilters { font-size: 10pt; margin: 2pt 0 4pt; display: flex; flex-wrap: wrap; gap: 2pt 14pt; }
 .printsheet .psrc { font-size: 9pt; color: #444; margin: 0 0 4pt; }
 .printsheet .psrc:has(+ .ptopic) { margin-bottom: 1pt; }
-.printsheet .ptopic { font-size: 9pt; color: #000; margin: 0 0 4pt; }
+.printsheet .ptopic { font-size: 9pt; color: #000; margin: 0 0 4pt; display: flex; flex-wrap: wrap; gap: 0 12pt; }
 .printsheet .pnopic { margin: 0; }
 .printsheet img { display: block; max-width: 100%; height: auto; }
 @media print {

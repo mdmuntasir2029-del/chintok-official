@@ -398,8 +398,16 @@ window.LEARN = (function () {
      random sheets). A set saved by hand keeps its order. */
   const MM = 96 / 25.4, PAGE_W = (210 - 24) * MM, PAGE_H = (297 - 24) * MM;       // A4 less the 12 mm margins (@page)
   const TRUE = 2 / 3;
-  const topicLine = r => r.prim.length || r.sec.length ? '<p class="ptopic"><b>' + (r.prim.length > 1 ? 'Topics' : 'Topic') + ':</b> ' + esc(r.prim.map(OM.tagLabel).join('; ')) +
-    (r.sec.length ? (r.prim.length ? '. ' : '') + 'Also uses ' + esc(r.sec.map(OM.tagLabel).join('; ')) : '') + '</p>' : '';
+  // a problem's topics above it: its main topics and their subtopics, each labelled, then any supporting ones.
+  // A problem tagged with a main topic alone (the archive gives no subtopic) prints no Subtopic field.
+  const uniq = a => [...new Set(a)];
+  const field = (k, vs) => vs.length ? '<span><b>' + k + (vs.length > 1 ? 's' : '') + ':</b> ' + esc(vs.join(', ')) + '</span>' : '';
+  const topicLine = r => {
+    if (!r.prim.length && !r.sec.length) return '';
+    const pp = r.prim.map(OM.tagParts);
+    return '<p class="ptopic">' + field('Topic', uniq(pp.map(x => x[0]))) + field('Subtopic', uniq(pp.map(x => x[1]).filter(Boolean))) +
+      (r.sec.length ? '<span><b>Also uses:</b> ' + esc(r.sec.map(OM.tagLabel).join('; ')) + '</span>' : '') + '</p>';
+  };
   function sheetHtml(title, rows, avail, f, filt) {
     return '<p class="pbrand">Chintok Olympiad Paper Archive</p><h1>' + esc(title) + '</h1>' +
       (filt && filt.length ? '<p class="pfilters">' + filt.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(String(v)) + '</span>').join(' ') + '</p>' : '') + '<p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>' +
