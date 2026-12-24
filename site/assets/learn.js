@@ -307,6 +307,8 @@ window.LEARN = (function () {
     v.dataset.blk = name;
     const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Add a copy to my collections</button>' : '') :
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
+      // a worksheet's printout can list its filters at the top; the reader chooses, and the choice is kept
+      (opts.swap ? '<label class="check printfilt"><input type="checkbox" data-printfilt="1"' + (S.data.pref.printFilters === false ? '' : ' checked') + '> Show the filters on the printout</label>' : '') +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
       (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty Saved</button>' : '') +
@@ -316,10 +318,13 @@ window.LEARN = (function () {
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
       '<div class="wrap" data-mkscope="1">' + (rows.length ? markBar(rows) + problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
     v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
+    // a worksheet made from filters: each problem can be swapped for another that matches them (one already done, say)
+    if (opts.swap) $$('.pcard', v).forEach(c => { const a = $('.acts', c), rb = a && $('.repbtn', a); if (a) (rb || a).insertAdjacentHTML(rb ? 'beforebegin' : 'beforeend', '<button type="button" class="btn sm ghost pressable swapbtn" data-swap="' + esc(c.dataset.key) + '">Swap this problem</button>'); });
   }
   document.addEventListener('click', e => {
     const p = e.target.closest('[data-print]');
-    if (p) { const v = blk(p.dataset.print); printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), p.dataset.print === 'worksheet'); return; }
+    if (p) { const v = blk(p.dataset.print); const ws = p.dataset.print === 'worksheet', sh = S.data.sheet;
+      printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), ws, ws && sh && sh.st && S.data.pref.printFilters !== false ? OM.filterList(Object.assign(OM.newFilters(), sh.st)) : null); return; }
     const s = e.target.closest('[data-shareset]');
     if (s) {
       const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
@@ -345,13 +350,33 @@ window.LEARN = (function () {
     }
     if (e.target.closest('[data-clearpick]')) { sure('Empty Saved?', 'Empty Saved', 'Every problem comes out of Saved. Your marks and collections stay.').then(y => { if (y) { S.data.pick = []; save(); route(); } }); return; }
     if (e.target.closest('[data-regen]')) {
-      const sh = S.data.sheet; if (sh && sh.st) makeSheet(sh.st, sh.keys.length);
+      const sh = S.data.sheet; if (sh && sh.st) makeSheet(sh.st, sh.keys.length, sh.out);
+      return;
+    }
+    const sw = e.target.closest('[data-swap]');
+    if (sw) {
+      // another problem from the same filters takes this one's place; the one swapped out stays off this sheet,
+      // and off its "New problems, same filters" too
+      const sh = S.data.sheet, old = sw.dataset.swap, at = sh ? sh.keys.indexOf(old) : -1;
+      if (at < 0 || !sh.st) return;
+      const say = t => { const m = blk('worksheet').querySelector('.setmsg'); if (m) m.textContent = t; };
+      const out = (sh.out || []).concat(old), skip = new Set(sh.keys.concat(out));
+      const next = sample(OM.filterRows(Object.assign(OM.newFilters(), sh.st)).filter(r => !skip.has(r.key)), 1)[0];
+      if (!next) { say('No other problem matches these filters, so this one stays. Widen the filters for more.'); return; }
+      sh.keys[at] = next.key; sh.out = out.slice(-500); save(); sheetResult();
+      const c = $('#ws-out .pcard[data-key="' + CSS.escape(next.key) + '"]');
+      if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      say('Swapped. The new problem is number ' + (at + 1) + ' on the sheet.');
       return;
     }
     if (e.target.closest('[data-savecopy]')) {
       const v = blk('set'); S.data.sets.unshift({ t: Date.now(), title: v.dataset.title, keys: JSON.parse(v.dataset.keys || '[]') }); save();
       v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.';
     }
+  });
+  document.addEventListener('change', e => {
+    const c = e.target.closest('[data-printfilt]');
+    if (c) { S.data.pref = Object.assign({}, S.data.pref, { printFilters: c.checked }); save(); }
   });
   function sharedSet(tokens) {
     const id = tokens[0], v = view('set');
@@ -373,17 +398,20 @@ window.LEARN = (function () {
      random sheets). A set saved by hand keeps its order. */
   const MM = 96 / 25.4, PAGE_W = (210 - 24) * MM, PAGE_H = (297 - 24) * MM;       // A4 less the 12 mm margins (@page)
   const TRUE = 2 / 3;
-  function sheetHtml(title, rows, avail, f) {
-    return '<p class="pbrand">Chintok Olympiad Paper Archive</p><h1>' + esc(title) + '</h1><p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>' +
-      '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num) + '</p>' +
+  const topicLine = r => r.prim.length || r.sec.length ? '<p class="ptopic"><b>' + (r.prim.length > 1 ? 'Topics' : 'Topic') + ':</b> ' + esc(r.prim.map(OM.tagLabel).join('; ')) +
+    (r.sec.length ? (r.prim.length ? '. ' : '') + 'Also uses ' + esc(r.sec.map(OM.tagLabel).join('; ')) : '') + '</p>' : '';
+  function sheetHtml(title, rows, avail, f, filt) {
+    return '<p class="pbrand">Chintok Olympiad Paper Archive</p><h1>' + esc(title) + '</h1>' +
+      (filt && filt.length ? '<p class="pfilters">' + filt.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(String(v)) + '</span>').join(' ') + '</p>' : '') + '<p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>' +
+      '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num) + '</p>' + topicLine(r) +
         (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" style="width:' + (Math.min(r.pic[1] * TRUE, avail || 1e9) * f).toFixed(1) + 'px" alt="">' : '<p class="pnopic">No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.</p>') + '</li>').join('') + '</ol>';
   }
-  function fitPages(title, rows, box) {
+  function fitPages(title, rows, box, filt) {
     // measured off screen at the printed width; the pictures' heights follow from their sizes, loaded or not
     box.classList.add('measure');
-    box.innerHTML = sheetHtml(title, rows, 0, 1);
+    box.innerHTML = sheetHtml(title, rows, 0, 1, filt);
     const ol = $('ol', box), avail = ol.clientWidth - parseFloat(getComputedStyle(ol).paddingLeft), top = ol.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.innerHTML = sheetHtml(title, rows, avail, 1);
+    box.innerHTML = sheetHtml(title, rows, avail, 1, filt);
     const gap = parseFloat(getComputedStyle($('li', box)).marginBottom) || 0;
     const items = $$('li', box).map((li, i) => { const im = $('img', li), ih = im ? im.getBoundingClientRect().height : 0; return { r: rows[i], t: li.getBoundingClientRect().height + gap - ih, ih }; });
     box.classList.remove('measure');
@@ -401,11 +429,11 @@ window.LEARN = (function () {
     for (let i = 1; i <= 10; i++) { const p = pack(1 - i / 100); if (p.length < pages.length) { f = 1 - i / 100; pages = p; break; } }
     return { rows: pages.flatMap(p => p.its.map(x => x.r)), avail, f };
   }
-  function printSet(title, keys, fit) {
+  function printSet(title, keys, fit, filt) {
     let rows = keys.map(k => OM.byKey[k]).filter(Boolean), avail = PAGE_W, f = 1;
     const box = $('#printsheet');
-    if (fit && rows.length > 1) ({ rows, avail, f } = fitPages(title, rows, box));
-    box.innerHTML = sheetHtml(title, rows, avail, f);
+    if (fit && rows.length > 1) ({ rows, avail, f } = fitPages(title, rows, box, filt));
+    box.innerHTML = sheetHtml(title, rows, avail, f, filt);
     document.body.classList.add('printing');
     const imgs = $$('img', box), wait = imgs.map(i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; }));
     Promise.race([Promise.all(wait), new Promise(r => setTimeout(r, 6000))]).then(() => { window.print(); });
@@ -425,15 +453,15 @@ window.LEARN = (function () {
     const fold = $('#' + box).closest('details');
     if (fold) fold.addEventListener('toggle', () => { if (fold.open) draw(); });
   }
-  function makeSheet(st, k) {
-    const pick = sample(OM.filterRows(st), k);
-    S.data.sheet = { t: Date.now(), title: 'Worksheet: ' + OM.summaryOf(st), keys: pick.map(r => r.key), st: JSON.parse(JSON.stringify(st)) };
+  function makeSheet(st, k, gone) {
+    const skip = new Set(gone || []), pick = sample(OM.filterRows(st).filter(r => !skip.has(r.key)), k);
+    S.data.sheet = { t: Date.now(), title: 'Worksheet: ' + OM.summaryOf(st), keys: pick.map(r => r.key), st: JSON.parse(JSON.stringify(st)), out: (gone || []).slice() };
     save(); sheetResult(); const out = $('#ws-out'); if (out) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function sheetResult() {
     const out = $('#ws-out'); if (!out) return;
     if (!S.data.sheet) { out.innerHTML = ''; return; }
-    setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { into: out, regen: !!S.data.sheet.st, lede: 'Chosen at random from the filters, problems with a picture and ones you have not solved first' });
+    setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { into: out, regen: !!S.data.sheet.st, swap: !!S.data.sheet.st, lede: 'Chosen at random from the filters, problems with a picture and ones you have not solved first' });
   }
   function worksheetView() {
     const v = view('worksheet');

@@ -898,6 +898,18 @@ function summaryOf(S) {
     S.rg && !own('rg') ? [roundName(S.rg)] : [], S.region && !own('region') ? [S.region] : [], S.q ? ['"' + S.q + '"'] : [], S.main ? ['main topics only'] : [], S.pics ? ['with pictures'] : [], S.hideRep ? ['no repeats'] : [], S.status === 'none' ? ['not marked yet'] : S.status ? [S.status] : []);
   return sumBits.join(', ');
 }
+/* the filters as labelled pairs, for the top of a printed worksheet: "Category: Secondary", "Topic: Geometry" */
+function filterList(S) {
+  const pf = S.paper !== null ? paperFilters(S.paper) : {}, own = k => S.paper !== null && S[k] === pf[k];
+  const tops = S.sub ? [SUB[S.sub].label] : S.tops.map(t => TOPIC[t].label);
+  return (S.paper !== null ? [['Paper', paperHead(P[S.paper]) + ' ' + paperLine(P[S.paper]) + ', ' + catLabel(P[S.paper].c)]] : [['Olympiad', S.o], ['Category', S.c ? catLabel(S.c) : 'All']]).concat(
+    S.paper !== null && S.c && !own('c') ? [['Category', catLabel(S.c)]] : [],
+    S.paper !== null ? [] : [['Round', S.rg ? roundName(S.rg) : 'All']],
+    [[S.sub ? 'Technique' : tops.length > 1 ? 'Topics' : 'Topic', tops.length ? tops.join(S.mode === 'exact' && tops.length > 1 ? ' and ' : ', ') + (S.tops.length > 1 && S.mode === 'exact' ? ' (these topics only)' : '') : 'All']],
+    own('y0') && own('y1') ? [] : S.y0 && S.y0 === S.y1 ? [['Year', S.y0]] : (S.y0 || S.y1) ? [['Years', (S.y0 || 'first') + ' to ' + (S.y1 || 'latest')]] : [],
+    S.region && !own('region') ? [['Region', S.region]] : [], S.q ? [['Search', '"' + S.q + '"']] : [], S.main ? [['Topics', 'main topics only']] : [],
+    S.pics ? [['Pictures', 'only problems with one']] : [], S.hideRep ? [['Repeats', 'left out']] : [], S.status ? [['My marks', S.status === 'none' ? 'not marked yet' : S.status]] : []);
+}
 /* after a problem is marked: the My marks chips' counts follow at once (the list itself is redrawn on the next change) */
 function markCounts() {
   const chips = $$('#prob-filters [data-mk]'); if (!chips.length) return;
@@ -1583,7 +1595,7 @@ if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pi
   currentList: () => lastList, currentSummary: () => summaryOf(QS), setStatusFilter: st => { QS.status = st; QS.moreOpen = true; }, markChanged: () => { doneNote(); markCounts(); },
   openProbMenu: on => { if (probMenuOpen) probMenuOpen(on); },
   newFilters: () => Object.assign({}, QS_CLEAR, { o: QS.o, tops: [], limit: 48 }),
-  filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf,
+  filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf, filterList,
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
 route();
 (window.CMS_READY || Promise.resolve(false)).then(got => {

@@ -861,6 +861,7 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
 .topicbars .track span { height: 100%; }
 .sw.seg-s, .sw.seg-a, .sw.seg-k { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-left: 8px; }
 .setacts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.setacts .check { margin: 0; }
 .simh { margin-top: 30px; }
 .btn.danger { color: var(--red); border-color: var(--red); }
 
@@ -925,7 +926,10 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
 .printsheet .pmeta { font-size: 10pt; margin: 0 0 14pt; }
 .printsheet ol { margin: 0; padding-left: 22pt; }
 .printsheet li { break-inside: avoid; margin-bottom: 18pt; }
+.printsheet .pfilters { font-size: 10pt; margin: 2pt 0 4pt; display: flex; flex-wrap: wrap; gap: 2pt 14pt; }
 .printsheet .psrc { font-size: 9pt; color: #444; margin: 0 0 4pt; }
+.printsheet .psrc:has(+ .ptopic) { margin-bottom: 1pt; }
+.printsheet .ptopic { font-size: 9pt; color: #000; margin: 0 0 4pt; }
 .printsheet .pnopic { margin: 0; }
 .printsheet img { display: block; max-width: 100%; height: auto; }
 @media print {
