@@ -273,7 +273,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 - A solid panel (14px corners, 1px hairline) that the ruling stops at, after an activity-heatmap reference the owner gave (2026-12-12). Cells 32px tall (34px on phones), 6px corners, 6px gaps, row labels right-aligned against the grid, five navy shades by problem count, plain grey squares for gaps, a red ring on hover and focus, a staggered 480ms reveal.
 
 ### Dialogs
-- The site's own dialog (`.askdlg`, `LEARN.ask`, 2026-12-24) replaces the browser's alert, confirm and prompt: 460px wide at most, the page's paper colour with a 1.5px line border and the popup shadow, a title (h3), a muted line of text or one input, and the buttons at the right: Cancel as a ghost button, the action as navy (a red ghost for deletes). The backdrop is the scrim; Esc or a click outside cancels.
+- The site's own dialog (`.askdlg`, `LEARN.ask` on the public site, `askDlg` in the admin panel, 2026-12-24) replaces the browser's alert, confirm and prompt everywhere: 460px wide at most, the page's paper colour with a 1.5px line border and the popup shadow, a title (h3), a muted line of text or one input, and the buttons at the right: Cancel as a ghost button, the action as navy (a red ghost for deletes). The backdrop is the scrim; Esc or a click outside cancels.
 
 ### Notes
 - Ruling Tint box with hairline border, 4px corners; the warning variant is Warn Paper with Warn Ink text and no border.
