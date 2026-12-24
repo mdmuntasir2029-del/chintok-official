@@ -62,6 +62,14 @@
   // text), type (of the input, such as datetime-local), readonly, max, ok, cancel ('' for one button), danger.
   // Resolves to the input's text, true (the action) or null (Cancel, Esc, or a click outside). Focus goes back
   // to what had it before.
+  /* a click on a dialog's backdrop closes it only when the press and the release are both outside its box: a text
+     selection dragged out of the box ends with a release on the backdrop, which the browser counts as a click there */
+  function backdrop(d) {
+    var out = function (e) { var r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+    var down = false;
+    d.addEventListener('pointerdown', function (e) { down = out(e); });
+    return function (e) { var ok = down && out(e); down = false; return ok; };
+  }
   function askDlg(o) {
     var d = $('#ask-dlg');
     if (!d) { d = document.createElement('dialog'); d.id = 'ask-dlg'; d.className = 'askdlg'; d.setAttribute('aria-labelledby', 'ask-h'); document.body.appendChild(d); }
@@ -80,7 +88,7 @@
       d._res = res; d._before = before;
       var no = $('[value="no"]', d); if (no) no.addEventListener('click', function () { done(null); });
       $('form', d).addEventListener('submit', function (e) { e.preventDefault(); done(inp && !o.readonly ? inp.value : true); });
-      d.onclick = function (e) { if (e.target === d) done(null); };          // the backdrop
+      var bd = backdrop(d); d.onclick = function (e) { if (bd(e)) done(null); };          // the backdrop (press and release both outside the box)
       d.onclose = function () { d._res = null; if (before && before.focus && document.contains(before)) before.focus(); res(out); };
       if (!wasOpen) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
       if (inp) { inp.focus(); if (inp.type === 'text') inp.select(); } else $('[value="yes"]', d).focus();
@@ -832,8 +840,9 @@
         }).catch(function (e) { $('#mcount', dlg).textContent = e.message; });
       };
       var close = function (m) { dlg.close(); dlg.remove(); resolve(m || null); };
+      var bd = backdrop(dlg);
       dlg.addEventListener('click', function (e) {
-        if (e.target.closest('[data-close]') || e.target === dlg) return close(null);
+        if (e.target.closest('[data-close]') || bd(e)) return close(null);
         var p = e.target.closest('[data-pick]'); if (p) close(list.filter(function (m) { return m.id === p.dataset.pick; })[0]);
       });
       dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
