@@ -823,6 +823,12 @@ p, li { text-wrap: pretty; }
 .potdlist .small { line-height: 1.4; }
 .potddlg { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 18px 24px 8px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); box-shadow: 0 18px 50px rgba(17, 26, 58, .28); overflow: auto; }
 .potddlg::backdrop { background: var(--scrim); }
+.askdlg { width: min(460px, calc(100vw - 24px)); padding: 22px 24px 20px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); box-shadow: 0 18px 50px rgba(17, 26, 58, .28); }
+.askdlg::backdrop { background: var(--scrim); }
+.askdlg .h3 { margin: 0 0 8px; }
+.askdlg .asktext { margin: 0 0 4px; color: var(--ink2); }
+.askdlg .input { width: 100%; min-height: 44px; margin-top: 8px; }
+.askdlg .askacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .potddlg .dlghead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .potddlg .dlghead .h3 { margin: 0; }
 .potddlg .dlgsub { margin: 4px 0 0; }
@@ -930,17 +936,23 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
 .subform .grow { flex: 1 1 260px; }
 .repmsg .done { color: var(--ink); font-weight: 600; }
 
-/* a printed set: only the sheet shows */
-.printsheet { display: none; }
+/* a printed set: only the sheet shows. Its looks hold on screen too, for measuring it off screen at the printed
+   width (learn.js fitPages): A4 less 12 mm margins */
+@page { margin: 12mm; }
+.printsheet { display: none; color: #000; font-family: var(--font); font-size: 12pt; line-height: 1.4; }
+.printsheet.measure { display: block; position: absolute; left: -10000px; top: 0; width: 186mm; visibility: hidden; }
+.printsheet .pbrand { font-size: 11pt; font-weight: 700; letter-spacing: .02em; margin: 0 0 6pt; padding-bottom: 4pt; border-bottom: 1px solid #000; color: #000; }
+.printsheet h1 { font-size: 20pt; line-height: 1.2; margin: 0 0 4pt; color: #000; }
+.printsheet .pmeta { font-size: 10pt; margin: 0 0 14pt; }
+.printsheet ol { margin: 0; padding-left: 22pt; }
+.printsheet li { break-inside: avoid; margin-bottom: 18pt; }
+.printsheet .psrc { font-size: 9pt; color: #444; margin: 0 0 4pt; }
+.printsheet .pnopic { margin: 0; }
+.printsheet img { display: block; max-width: 100%; height: auto; }
 @media print {
   body.printing > *:not(.printsheet) { display: none !important; }
-  body.printing .printsheet { display: block; color: #000; font-family: var(--font); }
-  .printsheet h1 { font-size: 20pt; margin: 0 0 4pt; }
-  .printsheet .pmeta { font-size: 10pt; margin: 0 0 14pt; }
-  .printsheet ol { margin: 0; padding-left: 22pt; }
-  .printsheet li { break-inside: avoid; margin-bottom: 18pt; }
-  .printsheet .psrc { font-size: 9pt; color: #444; margin: 0 0 4pt; }
-  .printsheet img { max-width: 100%; height: auto; }
+  body.printing .printsheet { display: block; }
+  body.printing::before { display: none; }      /* the ruled paper: a printed sheet is plain */
   .lacts, .listtools, .picktray, .acctbtn { display: none !important; }
 }
 @media print {
@@ -2975,7 +2987,7 @@ function renderOffline() {
       : '<p class="small muted">None yet. On the <a href="#papers">Papers</a> page, press "Save offline" beside a paper, or save every paper in a list at once.</p>') +
     '<p class="small muted" id="offline-status" role="status" aria-live="polite"></p>';
   const ib = $('#install-btn'); if (ib) ib.addEventListener('click', () => { installPrompt.prompt(); installPrompt.userChoice.finally(() => { installPrompt = null; renderOffline(); }); });
-  const ua = $('#unsave-all'); if (ua) ua.addEventListener('click', () => { if (confirm('Remove all ' + plural(saved.length, 'saved paper') + ' from this device?')) unsavePapers(saved).then(() => { renderOffline(); syncSaveButtons(); }); });
+  const ua = $('#unsave-all'); if (ua) ua.addEventListener('click', () => { LEARN.ask({ title: 'Remove all saved papers?', text: 'All ' + plural(saved.length, 'saved paper') + ' come off this device. You can save them again.', ok: 'Remove all', danger: true }).then(y => { if (y) unsavePapers(saved).then(() => { renderOffline(); syncSaveButtons(); }); }); });
 }
 
 /* ============================================================ Settings: report a mistake in any problem */
