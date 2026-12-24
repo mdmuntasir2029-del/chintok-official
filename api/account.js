@@ -50,6 +50,12 @@ function setCookies(req, res, s) {
   addCookies(res, [cookie(req, 'ol_at', s.access_token, DAY), cookie(req, 'ol_rt', s.refresh_token, 60 * DAY)]);
 }
 function clearCookies(req, res) { addCookies(res, ['ol_at', 'ol_rt'].map(n => cookie(req, n, '', 0))); }
+// a shared set's id (its link) and its code: six of 32 characters that cannot be mixed up (no 0, O, 1 or I)
+const newShareId = () => randomBytes(8).toString('base64').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 10).padEnd(8, '7');
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newShareCode = () => [...randomBytes(6)].map(x => CODE_CHARS[x & 31]).join('');
+const noCodeYet = e => e && (e.code === '42703' || e.code === 'PGRST204') && /code/.test(e.message || '');   // migration 0010 not run yet
+
 async function requireLearner(req, res) {
   const c = parseCookies(req);
   let at = c.ol_at, rt = c.ol_rt;
@@ -204,21 +210,42 @@ const routes = {
     clearCookies(req, res);
     send(res, 200, { ok: true });
   },
-  /* problem sets and filtered views shared by link: anyone can open one, only a learner can make one */
+  /* problem sets and filtered views shared by link or by code (migration 0010): only a learner can make one, and since
+     2026-12-24 only a signed-in learner can open one. "New link and code" gives a set a new id and code; the old ones
+     stop working. Until migration 0010 has run, sets are shared by link only (no code column yet). */
   'POST share': async (req, res) => {
     const s = await requireLearner(req, res);
     const b = await readBody(req, 32 * 1024);
     const kind = b.kind === 'view' ? 'view' : 'set';
-    const row = { id: randomBytes(8).toString('base64').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 10).padEnd(8, '7'), owner: s.id, title: clean(b.title, 120), kind };
+    const row = { id: newShareId(), owner: s.id, title: clean(b.title, 120), kind };
     if (kind === 'set') {
       if (!Array.isArray(b.items) || !b.items.length || b.items.length > 60 || !b.items.every(k => typeof k === 'string' && KEY.test(k))) throw new HttpError(400, 'A set holds 1 to 60 problems.');
       row.items = [...new Set(b.items)];
     } else {
       const v = clean(b.view, 200); if (!VIEW.test(v)) throw new HttpError(400, 'That view cannot be shared.'); row.view = v;
     }
-    const { error } = await s.db.from('shared_sets').insert(row);
-    if (error) throw dbError(error);
-    send(res, 200, { id: row.id });
+    for (let i = 0; ; i++) {
+      const { error } = await s.db.from('shared_sets').insert({ ...row, code: newShareCode() });
+      if (!error) break;
+      if (noCodeYet(error)) { const r = await s.db.from('shared_sets').insert(row); if (r.error) throw dbError(r.error); return send(res, 200, { id: row.id, code: null }); }
+      if (error.code !== '23505' || i >= 4) throw dbError(error);
+      row.id = newShareId();                                  // the rare clash of an id or code: draw again
+    }
+    const { data } = await s.db.from('shared_sets').select('code').eq('id', row.id).single();
+    send(res, 200, { id: row.id, code: data ? data.code : null });
+  },
+  'POST share/refresh': async (req, res) => {
+    const s = await requireLearner(req, res);
+    const b = await readBody(req, 1024);
+    const old = clean(b.id, 16);
+    if (!/^[a-z0-9]{8,16}$/.test(old)) throw new HttpError(404, 'No such set.');
+    for (let i = 0; ; i++) {
+      const id = newShareId();
+      let { data, error } = await s.db.from('shared_sets').update({ id, code: newShareCode() }).eq('id', old).select('id, code');
+      if (error && noCodeYet(error)) ({ data, error } = await s.db.from('shared_sets').update({ id }).eq('id', old).select('id'));
+      if (!error) { if (!data || !data.length) throw new HttpError(404, 'This set is not shared any more, or it is not yours.'); return send(res, 200, { id: data[0].id, code: data[0].code || null }); }
+      if (error.code !== '23505' || i >= 4) throw dbError(error);
+    }
   },
   'GET shares': async (req, res) => {
     const s = await requireLearner(req, res);
@@ -234,12 +261,20 @@ const routes = {
     send(res, 200, { ok: true });
   },
   'GET share': async (req, res) => {
-    const id = String(req.query.id || '');
-    if (!/^[a-z0-9]{8,16}$/.test(id)) throw new HttpError(404, 'No such set.');
-    const { data, error } = await anonClient().rpc('get_shared_set', { p_id: id });
-    if (error) throw dbError(error);
-    if (!data) throw new HttpError(404, 'This link does not lead to a set any more. It may have been deleted.');
-    send(res, 200, { share: data }, { 'Cache-Control': 'public, max-age=0, s-maxage=60' });
+    const s = await requireLearner(req, res);                // a set opens only for a signed-in learner (2026-12-24)
+    const id = String(req.query.id || ''), code = String(req.query.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let r;
+    if (code) {
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) throw new HttpError(404, 'That code does not look right. A set code has 6 letters and numbers.');
+      r = await s.db.rpc('get_shared_set_by_code', { p_code: code });
+      if (r.error && r.error.code === 'PGRST202') throw new HttpError(503, 'Set codes are not switched on yet. Please use the link.');
+    } else {
+      if (!/^[a-z0-9]{8,16}$/.test(id)) throw new HttpError(404, 'No such set.');
+      r = await s.db.rpc('get_shared_set', { p_id: id });
+    }
+    if (r.error) throw dbError(r.error);
+    if (!r.data) throw new HttpError(404, code ? 'No set has this code. It may have been changed for a new one, or the set deleted.' : 'This link does not lead to a set any more. It may have been changed for a new one, or the set deleted.');
+    send(res, 200, { share: r.data }, { 'Cache-Control': 'private, no-store' });
   },
 };
 
