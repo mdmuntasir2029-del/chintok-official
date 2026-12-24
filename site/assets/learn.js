@@ -298,6 +298,22 @@ window.LEARN = (function () {
       (!bySub.length && !sameSet.length && !sameMain.length ? '<p class="empty-state">No similar problems found in the archive yet.</p>' : '') + '</div>';
   }
 
+  /* titles of sets saved before 2026-12-24 named a subtopic alone ("Worksheet: BdMO, Secondary, Triangles"). A worksheet
+     keeps its filters, so its title is made again from them; a collection kept before then has only its title, so a
+     default worksheet title gets the main topic put back where the subtopic's name is unambiguous in that olympiad */
+  let subByName = null;
+  function fixTitle(t) {
+    const m = /^Worksheet: ([^,]+), (.*)$/.exec(t || ''); if (!m) return t;
+    if (!subByName) {
+      subByName = {};
+      for (const top in OM.A.subtopics) for (const [code, label] of OM.A.subtopics[top]) { const o = OM.TOPIC[top] && OM.TOPIC[top].o, k = o + '|' + label; (subByName[k] = subByName[k] || []).push(top + '/' + code); }
+    }
+    const mains = new Set(Object.values(OM.TOPIC).map(x => x.label));
+    return 'Worksheet: ' + m[1] + ', ' + m[2].split(', ').map(part => { const hit = subByName[m[1] + '|' + part]; return hit && hit.length === 1 && !mains.has(part) ? OM.tagLabel(hit[0]) : part; }).join(', ');
+  }
+  const sheetTitle = sh => sh.st ? 'Worksheet: ' + OM.summaryOf(Object.assign(OM.newFilters(), sh.st)) : fixTitle(sh.title);
+  const setTitle = x => x.st ? x.title : fixTitle(x.title);
+
   /* a set of problems: picked (#myset), generated (#worksheet), or opened from a shared link (#set-<id>) */
   const blk = name => $('[data-blk="' + name + '"]');
   function setView(name, title, keys, opts) {
@@ -308,7 +324,7 @@ window.LEARN = (function () {
     const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Add a copy to my collections</button>' : '') :
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
       // a worksheet's printout can list its filters at the top; the reader chooses, and the choice is kept
-      (opts.swap ? '<label class="check printfilt"><input type="checkbox" data-printfilt="1"' + (S.data.pref.printFilters === false ? '' : ' checked') + '> Show the filters on the printout</label>' : '') +
+      (opts.st ? '<label class="check printfilt"><input type="checkbox" data-printfilt="1"' + (S.data.pref.printFilters === false ? '' : ' checked') + '> Show the filters on the printout</label>' : '') +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
       (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty Saved</button>' : '') +
@@ -317,14 +333,14 @@ window.LEARN = (function () {
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
       '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
       '<div class="wrap" data-mkscope="1">' + (rows.length ? markBar(rows) + problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
-    v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title;
+    v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title; v._st = opts.st || null;
     // a worksheet made from filters: each problem can be swapped for another that matches them (one already done, say)
     if (opts.swap) $$('.pcard', v).forEach(c => { const a = $('.acts', c), rb = a && $('.repbtn', a); if (a) (rb || a).insertAdjacentHTML(rb ? 'beforebegin' : 'beforeend', '<button type="button" class="btn sm ghost pressable swapbtn" data-swap="' + esc(c.dataset.key) + '">Swap this problem</button>'); });
   }
   document.addEventListener('click', e => {
     const p = e.target.closest('[data-print]');
-    if (p) { const v = blk(p.dataset.print); const ws = p.dataset.print === 'worksheet', sh = S.data.sheet;
-      printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), ws, ws && sh && sh.st && S.data.pref.printFilters !== false ? OM.filterList(Object.assign(OM.newFilters(), sh.st)) : null); return; }
+    if (p) { const v = blk(p.dataset.print); const st = v._st;
+      printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), p.dataset.print === 'worksheet', st && S.data.pref.printFilters !== false ? OM.filterList(Object.assign(OM.newFilters(), st)) : null); return; }
     const s = e.target.closest('[data-shareset]');
     if (s) {
       const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
@@ -339,11 +355,13 @@ window.LEARN = (function () {
       const v = blk(k.dataset.keepset), keys = JSON.parse(v.dataset.keys || '[]');
       // the same problems already kept (a worksheet added twice): say so first, and add again only on "Save anyway"
       const same = keys.slice().sort().join('|'), twin = S.data.sets.find(x => x.keys.slice().sort().join('|') === same);
-      (twin ? sure('Already in your collections', 'Save anyway', 'These ' + OM.plural(keys.length, 'problem') + ' are already in your collections, as "' + twin.title + '".') : Promise.resolve(true))
+      (twin ? sure('Already in your collections', 'Save anyway', 'These ' + OM.plural(keys.length, 'problem') + ' are already in your collections, as "' + setTitle(twin) + '".') : Promise.resolve(true))
         .then(go => go && ask({ title: 'Name this collection', input: v.dataset.title || 'My collection', ok: 'Add to collections' }))
         .then(title => {
           if (title === null || title === false) return;
-          S.data.sets.unshift({ t: Date.now(), title: title.trim().slice(0, 120) || 'My collection', keys }); S.data.sets = S.data.sets.slice(0, 100); save();
+          const set = { t: Date.now(), title: title.trim().slice(0, 120) || 'My collection', keys };
+          if (v._st) set.st = JSON.parse(JSON.stringify(v._st));
+          S.data.sets.unshift(set); S.data.sets = S.data.sets.slice(0, 100); save();
           v.querySelector('.setmsg').textContent = 'Added to your collections, under My progress.';
         });
       return;
@@ -385,7 +403,7 @@ window.LEARN = (function () {
       if (!ok) throw new Error(j.error || 'This link does not work.');
       const s = j.share;
       if (s.kind === 'view') { location.replace('#' + s.view); return; }
-      setView('set', s.title || 'A shared set', s.items, { readOnly: true, lede: 'Shared by link' });
+      setView('set', fixTitle(s.title) || 'A shared set', s.items, { readOnly: true, lede: 'Shared by link' });
     }).catch(er => { v.innerHTML = '<div class="wrap viewhead"><h1 class="title">This link does not work</h1><p class="lede">' + esc(er.message) + ' <a href="#problems">Browse problems by topic</a>.</p></div>'; });
   }
 
@@ -469,7 +487,7 @@ window.LEARN = (function () {
   function sheetResult() {
     const out = $('#ws-out'); if (!out) return;
     if (!S.data.sheet) { out.innerHTML = ''; return; }
-    setView('worksheet', S.data.sheet.title, S.data.sheet.keys, { into: out, regen: !!S.data.sheet.st, swap: !!S.data.sheet.st, lede: 'Chosen at random from the filters, problems with a picture and ones you have not solved first' });
+    setView('worksheet', sheetTitle(S.data.sheet), S.data.sheet.keys, { into: out, regen: !!S.data.sheet.st, swap: !!S.data.sheet.st, st: S.data.sheet.st || null, lede: 'Chosen at random from the filters, problems with a picture and ones you have not solved first' });
   }
   function worksheetView() {
     const v = view('worksheet');
@@ -586,7 +604,7 @@ window.LEARN = (function () {
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
         '<p class="small muted melegend"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
       '<div class="wrap mesec"><h2 class="h2">Saved problems and collections</h2>' + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
-        (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(s.title) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
+        (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(setTitle(s)) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
       pastTests() +
       '<div class="wrap mesec"><details class="meacct"><summary class="h2">Account</summary><form class="acctform" id="me-profile" novalidate>' +
         '<label>Full name <input class="input" name="name" maxlength="80" value="' + esc(S.user.name) + '" required></label>' +
@@ -862,7 +880,7 @@ window.LEARN = (function () {
   const views = { account: accountView, me: meView, similar, set: sharedSet, test: testView,
     myset: () => signedIn() ? setView('myset', 'Saved', S.data.pick, { clear: true, lede: 'Problems you saved with "Save"' }) : needAccount('myset', 'Saved'),
     worksheet: worksheetView,
-    collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', S.data.sets[+tokens[0]].title, S.data.sets[+tokens[0]].keys, {}) : needAccount('collection', 'Collection'),
+    collection: tokens => signedIn() && S.data.sets[+tokens[0]] ? setView('collection', setTitle(S.data.sets[+tokens[0]]), S.data.sets[+tokens[0]].keys, { st: S.data.sets[+tokens[0]].st || null }) : needAccount('collection', 'Collection'),
   };
   return { ask, init, views, locked, shareButton, markChips, tourStart, cardActions, markOf, signedIn, tray, homePractice, header, simId,
     statusOptions: () => signedIn() ? [['', 'All problems'], ['none', 'Not marked yet'], ['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']] : null };
