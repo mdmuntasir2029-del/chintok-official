@@ -323,15 +323,16 @@ window.LEARN = (function () {
     v.dataset.blk = name;
     const acts = opts.readOnly ? (signedIn() ? '<button type="button" class="btn pressable" data-savecopy="1">Add a copy to my collections</button>' : '') :
       '<button type="button" class="btn pressable" data-print="' + name + '">Print</button>' +
+      '<button type="button" class="btn ghost pressable" data-pdf="' + name + '">Download PDF</button>' +
       // a worksheet's printout can list its filters at the top; the reader chooses, and the choice is kept
-      (opts.st ? '<label class="check printfilt"><input type="checkbox" data-printfilt="1"' + (S.data.pref.printFilters === false ? '' : ' checked') + '> Show the filters on the printout</label>' : '') +
+      (opts.st ? '<label class="check printfilt"><input type="checkbox" data-printfilt="1"' + (S.data.pref.printFilters === false ? '' : ' checked') + '> Show the filters on the printout and PDF</label>' : '') +
       '<button type="button" class="btn ghost pressable" data-shareset="' + name + '">Share with my class</button>' +
       (opts.regen ? '<button type="button" class="btn ghost pressable" data-regen="1">New problems, same filters</button>' : '') +
       (opts.clear ? '<button type="button" class="btn ghost pressable" data-clearpick="1">Empty Saved</button>' : '') +
       '<button type="button" class="btn ghost pressable" data-keepset="' + name + '">Add to my collections</button>';
     v.innerHTML = '<div class="wrap viewhead' + (opts.into ? ' sethead' : '') + '"><' + H + ' class="title">' + esc(title) + '</' + H + '>' +
       '<p class="lede">' + OM.plural(rows.length, 'problem') + (opts.lede ? '. ' + esc(opts.lede) : '.') + (gone ? ' ' + gone + ' no longer in the archive.' : '') + '</p>' +
-      '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
+      '<div class="setacts">' + acts + (opts.readOnly ? '<button type="button" class="btn ghost pressable" data-print="' + name + '">Print</button><button type="button" class="btn ghost pressable" data-pdf="' + name + '">Download PDF</button>' : '') + '</div><p class="small muted setmsg" role="status" aria-live="polite"></p></div>' +
       '<div class="wrap" data-mkscope="1">' + (rows.length ? markBar(rows) + problemCards(rows) : '<p class="empty-state">No problems here yet. On <a href="#problems">Problems</a>, press "Save" on a problem, or make a <a href="#worksheet">custom worksheet</a>.</p>') + '</div>';
     v.dataset.keys = JSON.stringify(rows.map(r => r.key)); v.dataset.title = title; v._st = opts.st || null;
     // a worksheet made from filters: each problem can be swapped for another that matches them (one already done, say)
@@ -341,6 +342,12 @@ window.LEARN = (function () {
     const p = e.target.closest('[data-print]');
     if (p) { const v = blk(p.dataset.print); const st = v._st;
       printSet(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), p.dataset.print === 'worksheet', st && S.data.pref.printFilters !== false ? OM.filterList(Object.assign(OM.newFilters(), st)) : null); return; }
+    const pd = e.target.closest('[data-pdf]');
+    if (pd) {
+      const v = blk(pd.dataset.pdf), st = v._st;
+      downloadPdf(v.dataset.title, JSON.parse(v.dataset.keys || '[]'), pd.dataset.pdf === 'worksheet', st && S.data.pref.printFilters !== false ? OM.filterList(Object.assign(OM.newFilters(), st)) : null, pd, v.querySelector('.setmsg'));
+      return;
+    }
     const s = e.target.closest('[data-shareset]');
     if (s) {
       const v = blk(s.dataset.shareset), keys = JSON.parse(v.dataset.keys || '[]'), msg = v.querySelector('.setmsg');
@@ -419,18 +426,22 @@ window.LEARN = (function () {
   // a problem's topics above it: its main topics and their subtopics, each labelled, then any supporting ones.
   // A problem tagged with a main topic alone (the archive gives no subtopic) prints no Subtopic field.
   const uniq = a => [...new Set(a)];
-  const field = (k, vs) => vs.length ? '<span><b>' + k + (vs.length > 1 ? 's' : '') + ':</b> ' + esc(vs.join(', ')) + '</span>' : '';
-  const topicLine = r => {
-    if (!r.prim.length && !r.sec.length) return '';
-    const pp = r.prim.map(OM.tagParts);
-    return '<p class="ptopic">' + field('Topic', uniq(pp.map(x => x[0]))) + field('Subtopic', uniq(pp.map(x => x[1]).filter(Boolean))) +
-      (r.sec.length ? '<span><b>Also uses:</b> ' + esc(r.sec.map(OM.tagLabel).join('; ')) + '</span>' : '') + '</p>';
+  const topicPairs = r => {
+    const pp = r.prim.map(OM.tagParts), tops = uniq(pp.map(x => x[0])), subs = uniq(pp.map(x => x[1]).filter(Boolean)), out = [];
+    if (tops.length) out.push([tops.length > 1 ? 'Topics' : 'Topic', tops.join(', ')]);
+    if (subs.length) out.push([subs.length > 1 ? 'Subtopics' : 'Subtopic', subs.join(', ')]);
+    if (r.sec.length) out.push(['Also uses', r.sec.map(OM.tagLabel).join('; ')]);
+    return out;
   };
+  const topicLine = r => { const t = topicPairs(r); return t.length ? '<p class="ptopic">' + t.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(v) + '</span>').join('') + '</p>' : ''; };
+  const srcLine = r => OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num;
+  const noPic = r => 'No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.';
+  const printedOn = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   function sheetHtml(title, rows, avail, f, filt) {
     return '<p class="pbrand">Chintok Olympiad Paper Archive</p><h1>' + esc(title) + '</h1>' +
-      (filt && filt.length ? '<p class="pfilters">' + filt.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(String(v)) + '</span>').join(' ') + '</p>' : '') + '<p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.</p>' +
-      '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num) + '</p>' + topicLine(r) +
-        (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" style="width:' + (Math.min(r.pic[1] * TRUE, avail || 1e9) * f).toFixed(1) + 'px" alt="">' : '<p class="pnopic">No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.</p>') + '</li>').join('') + '</ol>';
+      (filt && filt.length ? '<p class="pfilters">' + filt.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(String(v)) + '</span>').join(' ') + '</p>' : '') + '<p class="pmeta">' + OM.plural(rows.length, 'problem') + '. Printed ' + printedOn() + '.</p>' +
+      '<ol>' + rows.map(r => '<li><p class="psrc">' + esc(srcLine(r)) + '</p>' + topicLine(r) +
+        (r.pic ? '<img src="crops/' + encodeURIComponent(r.pic[0]) + '" width="' + r.pic[1] + '" height="' + r.pic[2] + '" style="width:' + (Math.min(r.pic[1] * TRUE, avail || 1e9) * f).toFixed(1) + 'px" alt="">' : '<p class="pnopic">' + esc(noPic(r)) + '</p>') + '</li>').join('') + '</ol>';
   }
   function fitPages(title, rows, box, filt) {
     // measured off screen at the printed width; the pictures' heights follow from their sizes, loaded or not
@@ -465,6 +476,25 @@ window.LEARN = (function () {
     Promise.race([Promise.all(wait), new Promise(r => setTimeout(r, 6000))]).then(() => { window.print(); });
   }
   addEventListener('afterprint', () => document.body.classList.remove('printing'));
+  let pdfLib = null;
+  const loadPdf = () => pdfLib || (pdfLib = new Promise((ok, no) => {
+    if (window.SHEETPDF) return ok(window.SHEETPDF);
+    const sc = document.createElement('script'); sc.src = 'assets/pdf.js'; sc.onload = () => ok(window.SHEETPDF); sc.onerror = () => { pdfLib = null; no(new Error('The PDF maker could not be loaded. Check the connection and try again.')); };
+    document.head.appendChild(sc);
+  }));
+  const fileName = t => (t.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'Worksheet') + '.pdf';
+  function downloadPdf(title, keys, fit, filt, btn, msg) {
+    const rows = keys.map(k => OM.byKey[k]).filter(Boolean); if (!rows.length) return;
+    btn.disabled = true; msg.textContent = 'Making the PDF...';
+    loadPdf().then(P => P.make({
+      brand: 'Chintok Olympiad Paper Archive', title, filters: filt || [], meta: OM.plural(rows.length, 'problem') + '. Made ' + printedOn() + '.', fit,
+      items: rows.map(r => ({ src: srcLine(r), topics: topicPairs(r), pic: r.pic ? { url: 'crops/' + encodeURIComponent(r.pic[0]), w: r.pic[1], h: r.pic[2] } : null, nopic: noPic(r) })),
+    }, (i, n) => { msg.textContent = 'Making the PDF: picture ' + i + ' of ' + n + '...'; })).then(blob => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(title);
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      btn.disabled = false; msg.textContent = 'PDF downloaded.';
+    }).catch(er => { btn.disabled = false; msg.textContent = er.message || 'The PDF could not be made. Please try again.'; });
+  }
 
   /* the Problems menu's own pages: a custom worksheet, and a timed test, each from the full set of Problems filters */
   const WS = { st: null, size: 10 }, TB = { st: null };
