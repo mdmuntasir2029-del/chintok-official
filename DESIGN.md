@@ -274,6 +274,7 @@ Square-ish: 4px on buttons, chips, inputs, notes, segmented control; 2px on grid
 
 ### Dialogs
 - The site's own dialog (`.askdlg`, `LEARN.ask` on the public site, `askDlg` in the admin panel, 2026-12-24) replaces the browser's alert, confirm and prompt everywhere: 460px wide at most, the page's paper colour with a 1.5px line border and the popup shadow, a title (h3), a muted line of text or one input, and the buttons at the right: Cancel as a ghost button, the action as navy (a red ghost for deletes). The backdrop is the scrim; Esc or a click outside cancels.
+- A click on the backdrop closes a dialog only when the press and the release are both outside its box (`backdrop()` in `learn.js` and `admin.js`), so dragging a text selection out of the box never closes it (owner, 2026-12-24).
 
 ### Notes
 - Ruling Tint box with hairline border, 4px corners; the warning variant is Warn Paper with Warn Ink text and no border.

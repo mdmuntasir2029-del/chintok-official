@@ -22,6 +22,14 @@ window.LEARN = (function () {
      alert, confirm and prompt boxes (owner, 2026-12-24). ask({ title, text, input, ok, cancel, danger }) resolves to
      the typed text (with input), true (a confirm), or null when cancelled (Cancel, Esc, or a click outside). With no
      cancel it is a notice: one button. app.js uses it too, as LEARN.ask. */
+  /* a click on a dialog's backdrop closes it, but only when the press and the release are both outside its box: a text
+     selection dragged out of the box ends with a release on the backdrop, which the browser counts as a click there */
+  function backdrop(d) {
+    const out = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+    let down = false;
+    d.addEventListener('pointerdown', e => { down = out(e); });
+    return e => { const ok = down && out(e); down = false; return ok; };
+  }
   function ask(o) {
     let d = $('#ask-dlg');
     if (!d) {
@@ -39,7 +47,7 @@ window.LEARN = (function () {
       const done = v => { out = v; d.close(); };
       d.querySelector('[value="no"]') && d.querySelector('[value="no"]').addEventListener('click', () => done(null));
       d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); done(inp ? inp.value : true); });
-      d.onclick = e => { if (e.target === d) done(null); };          // the backdrop
+      const bd = backdrop(d); d.onclick = e => { if (bd(e)) done(null); };          // the backdrop
       d.onclose = () => res(out);
       if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
       if (inp) { inp.focus(); inp.select(); } else d.querySelector('[value="yes"]').focus();
@@ -231,8 +239,9 @@ window.LEARN = (function () {
     if (!d) {
       d = document.createElement('dialog'); d.id = 'potd-dlg'; d.className = 'potddlg'; d.setAttribute('aria-labelledby', 'potd-h');
       document.body.appendChild(d);
+      const bd = backdrop(d);
       d.addEventListener('click', e => {
-        if (e.target === d || e.target.closest('.dlgclose') || e.target.closest('a[href^="#"]')) d.close();   // the backdrop, Close, or a link on
+        if (bd(e) || e.target.closest('.dlgclose') || e.target.closest('a[href^="#"]')) d.close();   // the backdrop, Close, or a link on
       });
     }
     d.innerHTML = '<div class="dlghead"><h2 class="h3" id="potd-h">Problem of the day, ' + esc(r.o + ' ' + OM.catLabel(cat)) + '</h2>' +
@@ -428,8 +437,9 @@ window.LEARN = (function () {
         '<div class="askacts"><button type="button" class="btn ghost pressable" data-renew="1">New link and code</button><button type="button" class="btn pressable" data-done="1">Done</button></div>';
     };
     draw(); document.body.appendChild(d);
+    const bd = backdrop(d);
     d.addEventListener('click', e => {
-      if (e.target === d || e.target.closest('[data-done]')) { d.close(); return; }
+      if (bd(e) || e.target.closest('[data-done]')) { d.close(); return; }
       const c = e.target.closest('[data-copy]');
       if (c) { copy(c.dataset.copy, d.querySelector('.sharemsg'), 'Copied.'); return; }
       const rn = e.target.closest('[data-renew]');
