@@ -57,6 +57,39 @@
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = 'toast'; }, bad ? 6000 : 3000);
   }
   function fail(e) { if (!e.handled) toast(e.message, true); }
+  // The panel's own dialog, in place of the browser's alert, confirm and prompt (owner, 2026-12-24), as on the
+  // public site (learn.js, ask) and styled by its .askdlg rules in site.css. o: title, text, input (its starting
+  // text), type (of the input, such as datetime-local), readonly, max, ok, cancel ('' for one button), danger.
+  // Resolves to the input's text, true (the action) or null (Cancel, Esc, or a click outside). Focus goes back
+  // to what had it before.
+  function askDlg(o) {
+    var d = $('#ask-dlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'ask-dlg'; d.className = 'askdlg'; d.setAttribute('aria-labelledby', 'ask-h'); document.body.appendChild(d); }
+    var cancel = o.cancel === undefined ? 'Cancel' : o.cancel, before = document.activeElement;
+    d.innerHTML = '<form method="dialog"><h2 class="h3" id="ask-h">' + esc(o.title) + '</h2>' + (o.text ? '<p class="asktext">' + esc(o.text) + '</p>' : '') +
+      (o.input !== undefined ? '<input class="input" id="ask-in" type="' + (o.type || 'text') + '"' + (o.readonly ? ' readonly' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + ' autocomplete="off" aria-labelledby="ask-h">' : '') +
+      '<div class="askacts">' + (cancel ? '<button type="button" class="btn ghost" value="no">' + esc(cancel) + '</button>' : '') +
+      '<button type="submit" class="btn' + (o.danger ? ' danger ghost' : '') + '" value="yes">' + esc(o.ok || 'OK') + '</button></div></form>';
+    var inp = $('#ask-in', d); if (inp) inp.value = o.input;
+    // one dialog at a time: a question still open is answered "Cancel" and this one takes its place
+    var wasOpen = d.open;
+    if (wasOpen && d._res) { before = d._before; d._res(null); }
+    return new Promise(function (res) {
+      var out = null;
+      var done = function (v) { out = v; d.close(); };
+      d._res = res; d._before = before;
+      var no = $('[value="no"]', d); if (no) no.addEventListener('click', function () { done(null); });
+      $('form', d).addEventListener('submit', function (e) { e.preventDefault(); done(inp && !o.readonly ? inp.value : true); });
+      d.onclick = function (e) { if (e.target === d) done(null); };          // the backdrop
+      d.onclose = function () { d._res = null; if (before && before.focus && document.contains(before)) before.focus(); res(out); };
+      if (!wasOpen) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+      if (inp) { inp.focus(); if (inp.type === 'text') inp.select(); } else $('[value="yes"]', d).focus();
+    });
+  }
+  // a yes/no question: resolves to true only for the action
+  var sure = function (title, ok, text, danger) { return askDlg({ title: title, text: text, ok: ok, danger: danger }).then(function (v) { return v === true; }); };
+  // closing an editor with unsaved changes
+  var closeOk = function () { return dirty ? sure('Close without saving?', 'Close without saving', 'Your changes since the last save are lost.', true) : Promise.resolve(true); };
 
   var when = function (iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
   var canPublish = function () { return ME && (ME.profile.role === 'editor' || ME.profile.role === 'super_admin'); };
@@ -78,7 +111,12 @@
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   var lastHash = location.hash;
   window.addEventListener('hashchange', function () {
-    if (dirty && !confirm('You have unsaved changes. Leave this page and lose them?')) { history.replaceState(null, '', lastHash); return; }
+    if (dirty) {
+      var to = location.hash;
+      history.replaceState(null, '', lastHash);
+      sure('Leave without saving?', 'Leave this page', 'You have unsaved changes. They are lost if you leave.', true).then(function (yes) { if (yes) { dirty = false; location.hash = to; } });
+      return;
+    }
     dirty = false; lastHash = location.hash; route();
   });
 
@@ -309,15 +347,19 @@
       btn.addEventListener('click', function () {
         if (dirty) return toast('Save your changes first.', true);
         var id = btn.closest('[data-id]').dataset.id, act = btn.dataset.act, body = { id: id, action: act };
+        var run = function () {
+          busy(btn, true);
+          api('POST', 'entry/action', body).then(function () { toast({ publish: 'Published. Live within a few seconds.', schedule: 'Scheduled.', unpublish: 'Taken off the live site.', submit: 'Sent for review.' }[act] || 'Done.'); after(); })
+            .catch(function (e) { busy(btn, false); fail(e); });
+        };
         if (act === 'schedule') {
-          var s = prompt('Publish at (your local time), for example ' + new Date(Date.now() + 864e5).toISOString().slice(0, 16).replace('T', ' '));
-          if (!s) return; var d = new Date(s.replace(' ', 'T')); if (isNaN(d)) return toast('That date was not understood.', true);
-          body.scheduled_at = d.toISOString();
+          return askDlg({ title: 'Publish when?', text: 'In your local time. It goes live by itself then.', input: localInput(new Date(Date.now() + 864e5).toISOString()), type: 'datetime-local', ok: 'Schedule' }).then(function (v) {
+            if (!v) return; var d = new Date(v); if (isNaN(d)) return toast('That date was not understood.', true);
+            body.scheduled_at = d.toISOString(); run();
+          });
         }
-        if (act === 'unpublish' && !confirm('Take this off the live site? Its content stays here as a draft.')) return;
-        busy(btn, true);
-        api('POST', 'entry/action', body).then(function () { toast({ publish: 'Published. Live within a few seconds.', schedule: 'Scheduled.', unpublish: 'Taken off the live site.', submit: 'Sent for review.' }[act] || 'Done.'); after(); })
-          .catch(function (e) { busy(btn, false); fail(e); });
+        if (act === 'unpublish') return sure('Take this off the live site?', 'Take it off', 'Its content stays here as a draft.', true).then(function (yes) { if (yes) run(); });
+        run();
       });
     });
   }
@@ -331,8 +373,9 @@
         }).join('') + '</ul>';
       $$('[data-rev]', box).forEach(function (b) {
         b.addEventListener('click', function () {
-          if (!confirm('Replace the current draft with this version?')) return;
-          api('POST', 'entry/action', { id: id, action: 'restore', revision_id: +b.dataset.rev }).then(function () { setDirty(false); toast('Version restored as the draft.'); after(); }).catch(fail);
+          sure('Restore this version?', 'Restore', 'It replaces the current draft. Nothing goes live until it is published.').then(function (yes) {
+            if (yes) api('POST', 'entry/action', { id: id, action: 'restore', revision_id: +b.dataset.rev }).then(function () { setDirty(false); toast('Version restored as the draft.'); after(); }).catch(fail);
+          });
         });
       });
     }).catch(fail);
@@ -482,7 +525,7 @@
     var f = $('#mf'); liveCounts(f); setDirty(false); trackDirty(f);
     var sync = function () { var ext = $('input[name="tt"]:checked', f).value === 'external'; $('#t-int').hidden = ext; $('#t-ext').hidden = !ext; };
     $$('input[name="tt"]', f).forEach(function (r) { r.addEventListener('change', sync); }); sync();
-    $('#cancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    $('#cancel').addEventListener('click', function () { closeOk().then(function (yes) { if (yes) { setDirty(false); ed.innerHTML = ''; } }); });
     var save = function (skip) {
       var ext = $('input[name="tt"]:checked', f).value === 'external';
       var route = val('route') + (val('rx').trim() ? '-' + val('rx').trim().replace(/^#?-?/, '') : '');
@@ -492,15 +535,16 @@
       api('POST', 'entry/save', body).then(function (r) { setDirty(false); toast(ext ? 'Saved. The link answered.' : 'Saved.'); viewMenus(r.entry.id); })
         .catch(function (e) {
           busy(b, false);
-          if (e.status === 422 && confirm(e.message + '\n\nSave anyway?')) return save(true);
+          if (e.status === 422) return sure('Save anyway?', 'Save anyway', e.message).then(function (yes) { if (yes) save(true); });
           fail(e);
         });
     };
     f.addEventListener('submit', function (e) { e.preventDefault(); save(false); });
     var del = $('#del');
     if (del) del.addEventListener('click', function () {
-      if (!confirm('Delete "' + d.label + '"' + (m.published ? ' from the live site too' : '') + '? Its sub-items are deleted with it.')) return;
-      api('POST', 'entry/action', { id: m.id, action: 'delete' }).then(function () { setDirty(false); toast('Deleted.'); viewMenus(); }).catch(fail);
+      sure('Delete "' + d.label + '"?', 'Delete', (m.published ? 'It comes off the live site too. ' : '') + 'Its sub-items are deleted with it.', true).then(function (yes) {
+        if (yes) api('POST', 'entry/action', { id: m.id, action: 'delete' }).then(function () { setDirty(false); toast('Deleted.'); viewMenus(); }).catch(fail);
+      });
     });
     if (m) { bindWorkflow(f, function () { viewMenus(m.id); }); ed.appendChild(revisionsPanel(m.id, function () { viewMenus(m.id); })); }
     $('#label').focus();
@@ -566,15 +610,18 @@
       $$('[data-role]', view).forEach(function (s) {
         var before = s.value;
         s.addEventListener('change', function () {
-          if (!confirm('Change this person\'s role to ' + ROLE[s.value] + '?')) { s.value = before; return; }
-          api('POST', 'users/update', { id: s.dataset.role, role: s.value }).then(function () { toast('Role changed.'); before = s.value; }).catch(function (e) { s.value = before; fail(e); });
+          sure('Change this person\'s role to ' + ROLE[s.value] + '?', 'Change role').then(function (yes) {
+            if (!yes) { s.value = before; return; }
+            api('POST', 'users/update', { id: s.dataset.role, role: s.value }).then(function () { toast('Role changed.'); before = s.value; }).catch(function (e) { s.value = before; fail(e); });
+          });
         });
       });
       $$('[data-active]', view).forEach(function (b) {
         b.addEventListener('click', function () {
           var on = b.dataset.on === '1';
-          if (!on && !confirm('Deactivate this account? They lose staff access and are signed out everywhere until activated again.')) return;
-          api('POST', 'users/update', { id: b.dataset.active, active: on }).then(function () { toast(on ? 'Activated.' : 'Deactivated.'); viewUsers(); }).catch(fail);
+          var set = function () { api('POST', 'users/update', { id: b.dataset.active, active: on }).then(function () { toast(on ? 'Activated.' : 'Deactivated.'); viewUsers(); }).catch(fail); };
+          if (on) return set();
+          sure('Deactivate this account?', 'Deactivate', 'They lose staff access and are signed out everywhere until activated again.', true).then(function (yes) { if (yes) set(); });
         });
       });
       // ban, disable, unban, and set a password: for staff and learners alike (bound once: the view outlives each redraw)
@@ -582,25 +629,29 @@
       view.addEventListener('click', function (e) {
         var b = e.target.closest('[data-acct]'); if (!b) return;
         var act = b.dataset.acct, days = +b.dataset.days || 0;
-        var ask = act === 'ban' ? 'Ban this account for ' + days + (days === 1 ? ' day' : ' days') + '? They are signed out everywhere and cannot sign in until it ends.'
-          : act === 'disable' ? 'Disable this account? They are signed out everywhere and cannot sign in until a Super Admin enables it again.' : '';
-        if (ask && !confirm(ask)) return;
-        busy(b, true);
-        api('POST', 'accounts/block', { id: b.dataset.id, action: act, days: days }).then(function (r) {
-          toast(act === 'ban' ? 'Banned.' : act === 'disable' ? 'Disabled.' : 'They can sign in again.');
-          if (!r.sessions_ended && act !== 'unban') toast('Blocked, but their open sessions could not be ended: run migration 0007. They are signed out within the hour.', true);
-          viewUsers();
-        }).catch(function (er) { busy(b, false); fail(er); });
+        var block = function () {
+          busy(b, true);
+          api('POST', 'accounts/block', { id: b.dataset.id, action: act, days: days }).then(function (r) {
+            toast(act === 'ban' ? 'Banned.' : act === 'disable' ? 'Disabled.' : 'They can sign in again.');
+            if (!r.sessions_ended && act !== 'unban') toast('Blocked, but their open sessions could not be ended: run migration 0007. They are signed out within the hour.', true);
+            viewUsers();
+          }).catch(function (er) { busy(b, false); fail(er); });
+        };
+        if (act === 'ban') sure('Ban this account for ' + days + (days === 1 ? ' day' : ' days') + '?', 'Ban', 'They are signed out everywhere and cannot sign in until it ends.', true).then(function (yes) { if (yes) block(); });
+        else if (act === 'disable') sure('Disable this account?', 'Disable', 'They are signed out everywhere and cannot sign in until a Super Admin enables it again.', true).then(function (yes) { if (yes) block(); });
+        else block();
       });
       view.addEventListener('submit', function (e) {
         var f = e.target.closest('[data-pw]'); if (!f) return;
         e.preventDefault();
         var input = $('input', f), b = $('button', f), pw = input.value;
         if (pw.length < 8) { toast('The password needs at least 8 characters.', true); input.focus(); return; }
-        if (!confirm('Set this password? They are signed out everywhere and must use the new one. Tell them yourself: no email is sent.')) return;
-        busy(b, true);
-        api('POST', 'accounts/password', { id: f.dataset.pw, password: pw }).then(function () { input.value = ''; busy(b, false); toast('Password set. Tell them the new password yourself.'); })
-          .catch(function (er) { busy(b, false); fail(er); });
+        sure('Set this password?', 'Set password', 'They are signed out everywhere and must use the new one. Tell them yourself: no email is sent.').then(function (yes) {
+          if (!yes) return;
+          busy(b, true);
+          api('POST', 'accounts/password', { id: f.dataset.pw, password: pw }).then(function () { input.value = ''; busy(b, false); toast('Password set. Tell them the new password yourself.'); })
+            .catch(function (er) { busy(b, false); fail(er); });
+        });
       });
       }
       $('#inv').addEventListener('submit', function (e) {
@@ -678,10 +729,13 @@
       var f = e.target.closest('button[data-file]');
       if (f) { busy(f, true); api('GET', 'submissions/file?id=' + f.dataset.file).then(function (r) { busy(f, false); window.open(r.url, '_blank', 'noopener'); }).catch(function (er) { busy(f, false); fail(er); }); return; }
       var b = e.target.closest('button[data-to]'); if (!b) return;
-      var noteText = b.dataset.to === 'new' ? '' : prompt('A note for the record (optional), for example where the paper was added:', '');
-      if (noteText === null) return;
-      busy(b, true);
-      api('POST', 'submissions/status', { id: Number(b.dataset.id), status: b.dataset.to, staff_note: noteText }).then(function () { b.closest('tr').remove(); toast('Marked ' + SSTATUS[b.dataset.to].toLowerCase() + '.'); $('#snone').hidden = !!$('#srows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
+      var mark = function (noteText) {
+        if (noteText === null) return;
+        busy(b, true);
+        api('POST', 'submissions/status', { id: Number(b.dataset.id), status: b.dataset.to, staff_note: noteText }).then(function () { b.closest('tr').remove(); toast('Marked ' + SSTATUS[b.dataset.to].toLowerCase() + '.'); $('#snone').hidden = !!$('#srows').children.length; }).catch(function (er) { busy(b, false); fail(er); });
+      };
+      if (b.dataset.to === 'new') return mark('');
+      askDlg({ title: 'Mark it "' + SSTATUS[b.dataset.to].toLowerCase() + '"?', text: 'A note for the record, if you like: for example where the paper was added.', input: '', max: 1000, ok: 'Mark ' + SSTATUS[b.dataset.to].toLowerCase() }).then(mark);
     });
     load();
   }
@@ -752,11 +806,13 @@
     });
     $('#mgrid').addEventListener('click', function (e) {
       var c = e.target.closest('[data-copy]');
-      if (c) { (navigator.clipboard ? navigator.clipboard.writeText(c.dataset.copy) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { prompt('Copy this link:', c.dataset.copy); }); return; }
+      if (c) { (navigator.clipboard ? navigator.clipboard.writeText(c.dataset.copy) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { askDlg({ title: 'Copy this link', text: 'Copying did not work here: the link is selected, so copy it yourself.', input: c.dataset.copy, readonly: true, ok: 'Done', cancel: '' }); }); return; }
       var d = e.target.closest('[data-del]'); if (!d) return;
-      if (!confirm('Delete this picture? Posts and sections that show it will show nothing in its place.')) return;
-      busy(d, true);
-      api('POST', 'media/delete', { id: d.dataset.del }).then(function () { d.closest('li').remove(); toast('Picture deleted.'); }).catch(function (er) { busy(d, false); fail(er); });
+      sure('Delete this picture?', 'Delete', 'Posts and sections that show it will show nothing in its place.', true).then(function (yes) {
+        if (!yes) return;
+        busy(d, true);
+        api('POST', 'media/delete', { id: d.dataset.del }).then(function () { d.closest('li').remove(); toast('Picture deleted.'); }).catch(function (er) { busy(d, false); fail(er); });
+      });
     });
     load();
   }
@@ -906,7 +962,7 @@
       liveCounts(div);
       $('[data-qup]', div).addEventListener('click', function () { if (div.previousElementSibling) { box.insertBefore(div, div.previousElementSibling); setDirty(true); } });
       $('[data-qdown]', div).addEventListener('click', function () { if (div.nextElementSibling) { box.insertBefore(div.nextElementSibling, div); setDirty(true); } });
-      $('[data-qdel]', div).addEventListener('click', function () { if (!confirm('Take this question out? It goes when you save and publish.')) return; box.removeChild(div); setDirty(true); });
+      $('[data-qdel]', div).addEventListener('click', function () { sure('Take this question out?', 'Take it out', 'It goes from the site when you save and publish.', true).then(function (yes) { if (yes) { box.removeChild(div); setDirty(true); } }); });
       return div;
     };
     keys.forEach(function (k) {
@@ -916,12 +972,14 @@
       $('[data-addq="' + k + '"]', f).addEventListener('click', function () { var div = addItem(k, null); if (div) { setDirty(true); $('input', div).focus(); } });
     });
     liveCounts(f); setDirty(false); trackDirty(f);
-    $('#scancel').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    $('#scancel').addEventListener('click', function () { closeOk().then(function (yes) { if (yes) { setDirty(false); ed.innerHTML = ''; } }); });
     var rs = $('#sreset');
     if (rs) rs.addEventListener('click', function () {
-      if (!confirm(s.off ? 'Take the notice off the site? Its text stays here.' : 'Show the built-in wording again? Your wording stays here as a draft.')) return;
-      busy(rs, true);
-      api('POST', 'entry/action', { id: e.id, action: 'unpublish' }).then(function () { setDirty(false); toast('Done. The site changes within a few seconds.'); viewSections(s.key); }).catch(function (er) { busy(rs, false); fail(er); });
+      sure(s.off ? 'Take the notice off the site?' : 'Show the built-in wording again?', s.off ? 'Take it off' : 'Show the built-in wording', s.off ? 'Its text stays here.' : 'Your wording stays here as a draft.').then(function (yes) {
+        if (!yes) return;
+        busy(rs, true);
+        api('POST', 'entry/action', { id: e.id, action: 'unpublish' }).then(function () { setDirty(false); toast('Done. The site changes within a few seconds.'); viewSections(s.key); }).catch(function (er) { busy(rs, false); fail(er); });
+      });
     });
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -1052,12 +1110,14 @@
     ed.innerHTML = html;
     var f = $('#ff'); liveCounts(f); setDirty(false); trackDirty(f);
     $$('input[name="fxt"]', f).forEach(function (c) { c.addEventListener('change', function () { if ($$('input[name="fxt"]:checked', f).length > 4) { c.checked = false; toast('At most 4 topics.', true); } }); });
-    $('#fclose').addEventListener('click', function () { if (dirty && !confirm('Close without saving?')) return; setDirty(false); ed.innerHTML = ''; });
+    $('#fclose').addEventListener('click', function () { closeOk().then(function (yes) { if (yes) { setDirty(false); ed.innerHTML = ''; } }); });
     var del = $('#fdel');
     if (del) del.addEventListener('click', function () {
-      if (!confirm('Delete this correction? The site goes back to the archive\'s data.')) return;
-      busy(del, true);
-      api('POST', 'entry/action', { id: e.id, action: 'delete' }).then(function () { setDirty(false); toast('Correction deleted.'); viewFixes(); }).catch(function (er) { busy(del, false); fail(er); });
+      sure('Delete this correction?', 'Delete', 'The site goes back to the archive\'s data.', true).then(function (yes) {
+        if (!yes) return;
+        busy(del, true);
+        api('POST', 'entry/action', { id: e.id, action: 'delete' }).then(function () { setDirty(false); toast('Correction deleted.'); viewFixes(); }).catch(function (er) { busy(del, false); fail(er); });
+      });
     });
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -1170,13 +1230,19 @@
       var c = b.dataset.cmd;
       back();
       if (c === 'link') {
-        var u = prompt('Link to: a web address (https://...), a page of this site (#papers, #news) or an email address (mailto:name@example.com)', 'https://');
-        if (!u || u === 'https://') return;
-        if (/^[^\s@:\/]+@[^\s@]+\.[a-z]{2,}$/i.test(u.trim())) u = 'mailto:' + u.trim();
-        if (!/^(https?:\/\/[^\s]+|#[a-z0-9-]+|\/[^\s/][^\s]*|mailto:[^\s@]+@[^\s@]+\.[a-z]{2,})$/i.test(u.trim())) return toast('That is not a web address, a page of this site or an email address.', true);
-        back();
-        if (getSelection().isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u.trim()) + '">' + esc(u.trim()) + '</a>');
-        else document.execCommand('createLink', false, u.trim());
+        var sel0 = saved;
+        askDlg({ title: 'Link to', text: 'A web address (https://...), a page of this site (#papers, #news) or an email address.', input: 'https://', max: 2000, ok: 'Add the link' }).then(function (u) {
+          saved = sel0;
+          if (!u || u.trim() === 'https://') { back(); return; }
+          u = u.trim();
+          if (/^[^\s@:\/]+@[^\s@]+\.[a-z]{2,}$/i.test(u)) u = 'mailto:' + u;
+          if (!/^(https?:\/\/[^\s]+|#[a-z0-9-]+|\/[^\s/][^\s]*|mailto:[^\s@]+@[^\s@]+\.[a-z]{2,})$/i.test(u)) { back(); return toast('That is not a web address, a page of this site or an email address.', true); }
+          back();
+          if (getSelection().isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u) + '">' + esc(u) + '</a>');
+          else document.execCommand('createLink', false, u);
+          setDirty(true); upd();
+        });
+        return;
       } else if (c === 'picture') {
         var at = saved;
         pickMedia().then(function (m) {
@@ -1244,14 +1310,16 @@
     var slugTouched = !!p;
     $('#pslug').addEventListener('input', function () { slugTouched = true; });
     $('#ptitle').addEventListener('input', function () { if (!slugTouched) $('#pslug').value = slugify(val('ptitle')); });
-    var leave = function () { if (dirty && !confirm('Close without saving?')) return false; setDirty(false); return true; };
-    $('#pclose').addEventListener('click', function () { if (leave()) viewPosts(); });
-    $('#backposts').addEventListener('click', function (e) { e.preventDefault(); if (leave()) viewPosts(); });
+    var leave = function () { closeOk().then(function (yes) { if (yes) { setDirty(false); viewPosts(); } }); };
+    $('#pclose').addEventListener('click', leave);
+    $('#backposts').addEventListener('click', function (e) { e.preventDefault(); leave(); });
     var del = $('#pdel');
     if (del) del.addEventListener('click', function () {
-      if (!confirm(p.published ? 'Delete this post? It also comes off the live site, and its saved versions are lost.' : 'Delete this draft and its saved versions?')) return;
-      busy(del, true);
-      api('POST', 'entry/action', { id: p.id, action: 'delete' }).then(function () { setDirty(false); toast('Post deleted.'); viewPosts(); }).catch(function (e) { busy(del, false); fail(e); });
+      sure(p.published ? 'Delete this post?' : 'Delete this draft?', 'Delete', p.published ? 'It also comes off the live site, and its saved versions are lost.' : 'Its saved versions are deleted with it.', true).then(function (yes) {
+        if (!yes) return;
+        busy(del, true);
+        api('POST', 'entry/action', { id: p.id, action: 'delete' }).then(function () { setDirty(false); toast('Post deleted.'); viewPosts(); }).catch(function (e) { busy(del, false); fail(e); });
+      });
     });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1340,7 +1408,7 @@
     });
     var out = function (all) { api('POST', 'auth/logout', { everywhere: all }).then(function () { ME = null; go('login'); toast(all ? 'Signed out on every device.' : 'Signed out.'); }).catch(fail); };
     $('#lo').addEventListener('click', function () { out(false); });
-    $('#loa').addEventListener('click', function () { if (confirm('Sign out on every device, including this one?')) out(true); });
+    $('#loa').addEventListener('click', function () { sure('Sign out on every device?', 'Sign out everywhere', 'Including this one.').then(function (yes) { if (yes) out(true); }); });
   }
 
   route();
