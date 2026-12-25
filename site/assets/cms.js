@@ -164,13 +164,24 @@
     if (sc.head) addCode(sc.head, document.head);
     if (sc.body_end) addCode(sc.body_end, document.body);
 
-    if (CMS.staff) {
+    // staff see who they are viewing as; a draft preview says so plainly, with the way back to the live site
+    if (CMS.staff || wantPreview) {
       var bar = document.createElement('div');
-      bar.className = 'staffbar'; bar.setAttribute('role', 'status');
-      var p = CMS.staff.profile;
-      bar.innerHTML = '<span>Viewing as ' + esc(p.role === 'super_admin' ? 'Super Admin' : p.role === 'editor' ? 'Editor' : 'Author') + (CMS.preview ? ', draft preview' : '') +
-        '. Rows marked Admin only are hidden from visitors.' + (CMS.staff.stale ? ' Admin notes are off: this page and the admin data come from different builds.' : '') +
-        '</span><a href="/admin/">Admin panel</a>';
+      bar.className = 'staffbar' + (CMS.preview ? ' preview' : ''); bar.setAttribute('role', 'status');
+      var p = CMS.staff && CMS.staff.profile;
+      var role = p ? (p.role === 'super_admin' ? 'Super Admin' : p.role === 'editor' ? 'Editor' : 'Author') : '';
+      var notes = CMS.staff ? ' Rows marked Admin only are hidden from visitors.' + (CMS.staff.stale ? ' Admin notes are off: this page and the admin data come from different builds.' : '') : '';
+      var here = location.pathname + location.search.replace(/([?&])preview=1\b&?/, '$1').replace(/[?&]$/, '');
+      var msg = CMS.preview ? '<strong>Draft preview.</strong> Saved drafts are shown, and hidden blocks dimmed; visitors do not see these yet.' + notes
+        : wantPreview ? '<strong>No draft preview.</strong> Sign in to the admin panel again to see drafts; this is the live site.'
+        : 'Viewing as ' + esc(role) + '.' + notes;
+      var links = CMS.preview || wantPreview ? '<a href="' + esc(here) + '" data-livelink>See the live site</a>'
+        : '<a href="' + esc(location.pathname + (location.search ? location.search + '&' : '?') + 'preview=1') + '" data-previewlink>Preview drafts</a>';
+      bar.innerHTML = '<span>' + msg + '</span>' + links + '<a href="/admin/">Admin panel</a>';
+      // the hash changes as visitors move between pages: links keep it, so the same page opens
+      Array.prototype.forEach.call(bar.querySelectorAll('[data-livelink], [data-previewlink]'), function (l) {
+        l.addEventListener('click', function () { l.href = l.getAttribute('href').split('#')[0] + location.hash; });
+      });
       document.body.appendChild(bar);
     }
   }

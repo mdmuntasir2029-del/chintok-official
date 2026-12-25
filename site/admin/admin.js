@@ -103,9 +103,11 @@
   var canPublish = function () { return ME && (ME.profile.role === 'editor' || ME.profile.role === 'super_admin'); };
   var isSuper = function () { return ME && ME.profile.role === 'super_admin'; };
 
+  // changes saved after scheduling stay in the draft; the scheduled version goes live as it was
+  var laterChanges = function (e) { return e.status === 'scheduled' && e.scheduled && e.draft && JSON.stringify(e.draft) !== JSON.stringify(e.scheduled); };
   /* status of an entry as a reader understands it */
   function statusOf(e) {
-    if (e.status === 'scheduled') return ['scheduled', 'Scheduled for ' + when(e.scheduled_at)];
+    if (e.status === 'scheduled') return ['scheduled', 'Scheduled for ' + when(e.scheduled_at) + (laterChanges(e) ? ', later changes not included' : '')];
     if (e.status === 'in_review') return ['in_review', 'In review'];
     if (e.status === 'published') return ['published', 'Published'];
     if (e.published) return ['pending', 'Published, changes not yet live'];
@@ -128,7 +130,7 @@
     dirty = false; lastHash = location.hash; route();
   });
 
-  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['sections', 'Page sections', 'editor'], ['posts', 'News', 'all'], ['fixes', 'Corrections', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
+  var NAV = [['dashboard', 'Dashboard', 'all'], ['stats', 'Stats', 'all'], ['settings', 'Global settings', 'editor'], ['menus', 'Menus', 'editor'], ['sections', 'Page sections', 'editor'], ['posts', 'News', 'all'], ['fixes', 'Corrections', 'all'], ['scheduled', 'Scheduled', 'all'], ['users', 'Users', 'super'], ['reports', 'Visitor reports', 'all'], ['submissions', 'Sent papers', 'all'], ['media', 'Media', 'all'], ['audit', 'Audit log', 'editor'], ['account', 'Account', 'all']];
   function drawNav(current) {
     var links = $('#alinks'), right = $('#aright');
     if (!ME) { links.hidden = right.hidden = true; return; }
@@ -143,13 +145,16 @@
     var name = location.hash.slice(1) || 'dashboard';
     // links from invite and password-reset emails carry tokens in the address
     if (/access_token=/.test(name)) return adoptFromLink(name);
+    // an editor can be opened straight from a link: #posts/<id>, #sections/<key>, #fixes/<id>, #menus/<id>
+    var cut = name.indexOf('/'), arg = '';
+    if (cut > 0) { try { arg = decodeURIComponent(name.slice(cut + 1)); } catch (x) { arg = ''; } name = name.slice(0, cut); }
     var open = { login: viewLogin, forgot: viewForgot };
     if (open[name]) { drawNav(null); return open[name](); }
     if (name === 'mfa') return viewMfa();
     var ensure = ME ? Promise.resolve(ME) : api('GET', 'auth/me').then(function (me) { ME = me; return me; });
     ensure.then(function (me) {
       if (me.mfa_needed) return go('mfa');
-      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: viewMenus, sections: function () { viewSections(); }, posts: function () { viewPosts(); }, fixes: function () { viewFixes(); }, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
+      var views = { dashboard: viewDashboard, stats: viewStats, settings: viewSettings, menus: function () { viewMenus(arg || undefined); }, sections: function () { viewSections(arg || undefined); }, posts: function () { viewPosts(arg || undefined); }, fixes: function () { viewFixes(arg || undefined); }, scheduled: viewScheduled, users: viewUsers, audit: viewAudit, reports: viewReports, submissions: viewSubmissions, media: viewMedia, account: viewAccount, 'set-password': viewSetPassword };
       drawNav(name);
       (views[name] || viewDashboard)();
       $('#amain').focus({ preventScroll: true });
@@ -267,11 +272,12 @@
       var stat = function (n, l) { return '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>'; };
       view.innerHTML = '<h1>Dashboard</h1><p class="lede">Welcome back, ' + esc(ME.profile.display_name || ME.profile.email) + '.</p>' +
         '<div class="stats">' + stat(c.published, 'Published items') + stat(c.drafts, 'Pending drafts') + stat(c.in_review, 'Waiting for review') + stat(c.scheduled, 'Scheduled releases') + '</div>' +
+        (c.scheduled ? '<p class="small"><a href="#scheduled">See what is scheduled, and when</a></p>' : '') +
         '<div class="split2"><div class="panel"><h2>Quick actions</h2><div class="actions">' +
           (canPublish() ? '<a class="btn sm" href="#menus">Add a menu link</a><a class="btn ghost sm" href="#settings">Edit global settings</a>' : '') +
           '<a class="btn ghost sm" href="/?preview=1" target="_blank" rel="noopener">Preview the site with drafts</a><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Open the live site</a></div>' +
           (d.recent.length ? '<h2 style="margin-top:22px">Your unfinished drafts</h2><ul class="list">' + d.recent.map(function (e) {
-            return '<li><span class="grow">' + esc(e.kind.replace('_', ' ')) + ': ' + esc(e.key) + '</span><span class="meta">' + esc(when(e.updated_at)) + '</span><a href="#' + (e.kind === 'menu_item' ? 'menus' : 'settings') + '">Open</a></li>';
+            return '<li><span class="grow">' + esc(e.kind.replace('_', ' ')) + ': ' + esc(e.key) + '</span><span class="meta">' + esc(when(e.updated_at)) + '</span><a href="' + esc(editorLink(e)) + '">Open</a></li>';
           }).join('') + '</ul>' : '') +
         '</div><div class="panel"><h2>Recent activity</h2>' + activityList(d.activity) + (canPublish() ? '<p><a href="#audit">Full audit log</a></p>' : '') + '</div></div>';
     }).catch(fail);
@@ -341,14 +347,20 @@
   /* ------------------------------------------------------------ shared: publish bar and revisions for one entry */
   function workflowBar(e) {
     if (!e) return '';
-    var b = '<div class="actions" data-id="' + e.id + '">' + badge(e) + '<span class="spacer"></span>';
+    var b = '<div class="actions" data-id="' + e.id + '"' + (e.scheduled_at ? ' data-at="' + esc(e.scheduled_at) + '"' : '') + '>' + badge(e) + '<span class="spacer"></span>';
     if (canPublish()) {
       b += '<button class="btn sm" data-act="publish" type="button">Publish now</button>';
-      b += '<button class="btn ghost sm" data-act="schedule" type="button">Schedule</button>';
-      if (e.status === 'scheduled') b += '<button class="btn ghost sm" data-act="cancel_schedule" type="button">Cancel schedule</button>';
+      if (e.status === 'scheduled') {
+        b += '<button class="btn ghost sm" data-act="reschedule" type="button">Change the time</button>';
+        b += '<button class="btn ghost sm" data-act="cancel_schedule" type="button">Cancel schedule</button>';
+        if (laterChanges(e)) b += '<button class="btn ghost sm" data-act="schedule" type="button">Schedule this version instead</button>';
+      } else b += '<button class="btn ghost sm" data-act="schedule" type="button">Schedule</button>';
       if (e.published) b += '<button class="btn ghost sm" data-act="unpublish" type="button">Unpublish</button>';
     } else if (e.status === 'draft') b += '<button class="btn sm" data-act="submit" type="button">Send for review</button>';
-    return b + '</div>';
+    b += '</div>';
+    if (laterChanges(e)) b += '<p class="small muted schednote">Goes live at ' + esc(when(e.scheduled_at)) + ' as it was when it was scheduled. Changes saved since then are not included' +
+      (canPublish() ? ': press <strong>Schedule this version instead</strong> to include them, or publish them later.' : '; an Editor can schedule them.') + '</p>';
+    return b;
   }
   function bindWorkflow(root, after) {
     $$('[data-act]', root).forEach(function (btn) {
@@ -357,20 +369,80 @@
         var id = btn.closest('[data-id]').dataset.id, act = btn.dataset.act, body = { id: id, action: act };
         var run = function () {
           busy(btn, true);
-          api('POST', 'entry/action', body).then(function () { toast({ publish: 'Published. Live within a few seconds.', schedule: 'Scheduled.', unpublish: 'Taken off the live site.', submit: 'Sent for review.' }[act] || 'Done.'); after(); })
+          api('POST', 'entry/action', body).then(function () { toast({ publish: 'Published. Live within a few seconds.', schedule: 'Scheduled.', reschedule: 'New time saved.', cancel_schedule: 'Schedule cancelled. Nothing changes on the site.', unpublish: 'Taken off the live site.', submit: 'Sent for review.' }[act] || 'Done.'); after(); })
             .catch(function (e) { busy(btn, false); fail(e); });
         };
-        if (act === 'schedule') {
-          return askDlg({ title: 'Publish when?', text: 'In your local time. It goes live by itself then.', input: localInput(new Date(Date.now() + 864e5).toISOString()), type: 'datetime-local', ok: 'Schedule' }).then(function (v) {
-            if (!v) return; var d = new Date(v); if (isNaN(d)) return toast('That date was not understood.', true);
-            body.scheduled_at = d.toISOString(); run();
-          });
+        if (act === 'schedule' || act === 'reschedule') {
+          var cur = btn.closest('[data-id]').dataset.at;
+          return askWhen(act === 'reschedule' ? 'Change the time' : 'Publish when?', cur, act === 'reschedule' ? 'Save the time' : 'Schedule').then(function (iso) { if (iso) { body.scheduled_at = iso; run(); } });
         }
+        if (act === 'cancel_schedule') return sure('Cancel this schedule?', 'Cancel the schedule', 'Nothing goes live. The changes stay here as a draft.', true).then(function (yes) { if (yes) run(); });
         if (act === 'unpublish') return sure('Take this off the live site?', 'Take it off', 'Its content stays here as a draft.', true).then(function (yes) { if (yes) run(); });
         run();
       });
     });
   }
+  // a time in the future, asked in the visitor's local time; resolves to an ISO time or null
+  function askWhen(title, iso, ok) {
+    var start = iso && new Date(iso) > new Date() ? iso : new Date(Date.now() + 864e5).toISOString();
+    return askDlg({ title: title, text: 'In your local time. It goes live by itself then.', input: localInput(start), type: 'datetime-local', ok: ok }).then(function (v) {
+      if (!v) return null;
+      var d = new Date(v);
+      if (isNaN(d)) { toast('That date was not understood.', true); return null; }
+      if (d <= new Date()) { toast('Choose a time in the future.', true); return null; }
+      return d.toISOString();
+    });
+  }
+  // where an entry is edited
+  function editorLink(e) {
+    var to = { post: ['posts', e.id], section: ['sections', e.key], paper_fix: ['fixes', e.id], problem_fix: ['fixes', e.id], menu_item: ['menus', e.id] }[e.kind];
+    return to ? '#' + to[0] + '/' + encodeURIComponent(to[1]) : '#settings';
+  }
+  // "in 3 hours", "in 2 days": how soon, next to the exact time
+  function fromNow(iso, now) {
+    var m = Math.round((new Date(iso) - now) / 60000);
+    if (m < 1) return 'any moment now';
+    if (m < 60) return 'in ' + m + (m === 1 ? ' minute' : ' minutes');
+    var h = Math.round(m / 60); if (h < 36) return 'in ' + h + (h === 1 ? ' hour' : ' hours');
+    var d = Math.round(h / 24); return 'in ' + d + ' days';
+  }
+  var ENTRY_KIND = { post: 'News post', section: 'Page section', paper_fix: 'Paper correction', problem_fix: 'Problem correction', menu_item: 'Menu link', setting: 'Global settings' };
+
+  /* ------------------------------------------------------------ scheduled: everything waiting to go live */
+  function viewScheduled() {
+    view.innerHTML = '<h1>Scheduled</h1><p class="muted">Loading...</p>';
+    var mine = PAGE;
+    api('GET', 'scheduled').then(function (r) {
+      var fixes = r.entries.some(function (e) { return e.kind === 'paper_fix' || e.kind === 'problem_fix'; });
+      var sec = r.entries.some(function (e) { return e.kind === 'section'; });
+      return Promise.all([r, fixes ? loadArchive().catch(function () { return null; }) : null, sec ? api('GET', 'sections').catch(function () { return null; }) : null]);
+    }).then(function (res) {
+      if (mine !== PAGE) return;
+      var r = res[0], cat = {};
+      if (res[2]) res[2].catalogue.forEach(function (x) { cat[x.key] = x; });
+      var now = new Date(r.now);
+      var title = function (e) {
+        var d = e.scheduled || {};
+        if (e.kind === 'post') return d.title || '(no title)';
+        if (e.kind === 'section') return cat[e.key] ? cat[e.key].page + ': ' + cat[e.key].label : e.key;
+        if (e.kind === 'paper_fix' || e.kind === 'problem_fix') return ARC ? fixLabel(e) : e.key;
+        if (e.kind === 'menu_item') return d.label || e.key;
+        return e.key === 'site' ? 'Site name, contact and links' : e.key;
+      };
+      var rows = r.entries.map(function (e) {
+        var acts = canPublish() ? '<button class="btn ghost sm" type="button" data-act="reschedule">Change the time</button><button class="btn ghost sm" type="button" data-act="cancel_schedule">Cancel</button>' : '';
+        return '<li class="schedrow"><div class="actions" data-id="' + e.id + '" data-at="' + esc(e.scheduled_at) + '"><span class="grow"><span class="meta">' + esc(ENTRY_KIND[e.kind] || e.kind) + '</span><br><b>' + esc(title(e)) + '</b>' +
+          (laterChanges(e) ? '<br><span class="small muted">Changes saved after scheduling are not included.</span>' : '') + '</span>' +
+          '<span class="schedwhen"><b>' + esc(when(e.scheduled_at)) + '</b><span class="meta">' + esc(fromNow(e.scheduled_at, now)) + '</span></span>' +
+          '<a class="btn ghost sm" href="' + esc(editorLink(e)) + '">Open</a>' + acts + '</div></li>';
+      }).join('');
+      view.innerHTML = '<h1>Scheduled</h1><p class="lede">Everything waiting to go live, soonest first. Each goes live by itself at its time, as it was when it was scheduled' +
+        (canPublish() ? '. Schedule from an item\'s own editor.' : '; Editors schedule and change the times.') + '</p>' +
+        '<div class="panel">' + (rows ? '<ul class="list schedlist">' + rows + '</ul>' : '<p class="muted">Nothing is scheduled. Use <strong>Schedule</strong> in a post\'s, a section\'s or a correction\'s editor to choose when it goes live.</p>') + '</div>';
+      bindWorkflow(view, viewScheduled);
+    }).catch(fail);
+  }
+
   function revisionsPanel(id, after) {
     var box = document.createElement('div'); box.className = 'panel'; box.innerHTML = '<h2>Saved versions</h2><p class="muted">Loading...</p>';
     api('GET', 'entry?id=' + encodeURIComponent(id)).then(function (r) {

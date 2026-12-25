@@ -469,7 +469,9 @@ select:focus, .input:focus { outline: 2px solid var(--red); outline-offset: 1px;
 .pcard .flags.staffonly { border-top: 1px dashed var(--line); padding-top: 8px; }
 .staffmark { font-weight: 600; color: var(--warn-ink); background: var(--warn-bg); border-radius: 2px; padding: 0 6px; }
 .staffbar { position: fixed; z-index: 95; left: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid color-mix(in srgb, var(--warn-ink) 30%, transparent); border-radius: 4px; padding: 8px 12px; font-size: 13px; box-shadow: 0 6px 18px rgba(17, 26, 58, 0.16); max-width: calc(100vw - 24px); }
-.staffbar a { color: inherit; font-weight: 600; }
+.staffbar a { color: inherit; font-weight: 600; white-space: nowrap; }
+/* a draft preview is the louder bar: it must never be mistaken for the live site */
+.staffbar.preview { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 /* the card's foot: one row of everything a visitor can do with the problem, "Report a mistake" last and quietest */
 .pcard .acts { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
 .pcard .acts .lacts { display: contents; }
