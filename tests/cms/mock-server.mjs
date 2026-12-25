@@ -125,24 +125,33 @@ Object.defineProperty(content, 'problem_fixes', { enumerable: true, get: () => f
 Object.defineProperty(content, 'sections', { enumerable: true, get: () => sectionContent(false).sections });
 Object.defineProperty(content, 'hidden_sections', { enumerable: true, get: () => sectionContent(false).hidden_sections });
 const err = (status, message) => Object.assign(new Error(message), { status });
+// scheduling (migration 0011): a save keeps a schedule; a due schedule becomes the published version
+const keep = e => e.status === 'in_review' || e.status === 'scheduled' ? e.status : 'draft';
+function settle() {
+  for (const e of posts.concat(sections, fixes)) {
+    if (e.status !== 'scheduled' || new Date(e.scheduled_at) > new Date()) continue;
+    Object.assign(e, { published: e.scheduled, published_at: e.scheduled_at, status: JSON.stringify(e.draft) === JSON.stringify(e.scheduled) ? 'published' : 'draft', scheduled: null, scheduled_at: null });
+  }
+}
 const wrapEntries = api['GET entries'], wrapEntry = api['GET entry'], wrapSave = api['POST entry/save'], wrapAction = api['POST entry/action'];
 Object.assign(api, {
   'GET entries': q => q.get('kind') === 'post' ? { entries: posts } : /_fix$/.test(q.get('kind')) ? { entries: fixes.filter(e => e.kind === q.get('kind')) } : wrapEntries(q),
   'GET sections': () => ({ catalogue: SECTIONS, entries: sections, now: new Date().toISOString() }),
+  'GET scheduled': () => ({ entries: posts.concat(sections, fixes).filter(e => e.status === 'scheduled').sort((a, b) => a.scheduled_at < b.scheduled_at ? -1 : 1), now: new Date().toISOString() }),
   'GET entry': q => { const p = posts.concat(sections, fixes).find(x => x.id === q.get('id')); return p ? { entry: p, revisions: [{ id: 1, created_at: p.updated_at }] } : wrapEntry(q); },
   'POST entry/save': (q, b) => {
     if (/_fix$/.test(b.kind)) {
       let draft, key; try { key = fixKey(b.kind, b.key); draft = b.kind === 'paper_fix' ? paperFix(b.draft) : problemFix(b.draft); } catch (e) { throw err(e.status || 400, e.message); }
       let e = fixes.find(x => x.id === b.id);
       if (!e) { e = { id: 'f' + (fixes.length + 1), kind: b.kind, key, published: null, visible: true, sort_index: 0, author_id: 'u1' }; fixes.push(e); }
-      Object.assign(e, { draft, status: 'draft', updated_at: new Date().toISOString() });
+      Object.assign(e, { draft, status: keep(e), updated_at: new Date().toISOString() });
       return { entry: e };
     }
     if (b.kind === 'section') {
       let draft; try { draft = sectionDraft(b.key, b.draft); } catch (e) { throw err(e.status || 400, e.message); }
       let e = sections.find(x => x.key === b.key);
       if (!e) { e = { id: 's-' + b.key, kind: 'section', key: b.key, published: null, visible: true, show_from: null, show_until: null, sort_index: 0, author_id: 'u1' }; sections.push(e); }
-      Object.assign(e, { draft, status: 'draft', updated_at: new Date().toISOString() });
+      Object.assign(e, { draft, status: keep(e), updated_at: new Date().toISOString() });
       return { entry: e };
     }
     if (b.kind !== 'post') return wrapSave(q, b);
@@ -151,7 +160,7 @@ Object.assign(api, {
     if (posts.some(p => p.key === key && p.id !== b.id)) throw err(409, `Address: another post already uses "${key}". Choose a different one.`);
     let p = posts.find(x => x.id === b.id);
     if (!p) { p = { id: 'p' + (posts.length + 1), kind: 'post', published: null, visible: true, sort_index: 0, author_id: 'u1', created_at: new Date().toISOString() }; posts.unshift(p); }
-    Object.assign(p, { key, draft, status: 'draft', updated_at: new Date().toISOString() });
+    Object.assign(p, { key, draft, status: keep(p), updated_at: new Date().toISOString() });
     return { entry: p };
   },
   'POST entry/action': (q, b) => {
@@ -162,6 +171,14 @@ Object.assign(api, {
     if (b.action === 'publish') Object.assign(p, { published: p.draft, status: 'published', published_at: p.published_at || new Date().toISOString() });
     else if (b.action === 'unpublish') Object.assign(p, { published: null, status: 'draft' });
     else if (b.action === 'submit') p.status = 'in_review';
+    else if (b.action === 'schedule' || b.action === 'reschedule') {
+      if (!b.scheduled_at || new Date(b.scheduled_at) <= new Date()) throw err(400, 'Publish at: choose a time in the future.');
+      if (b.action === 'reschedule' && p.status !== 'scheduled') throw err(400, 'This is not scheduled any more: it may have gone live already.');
+      Object.assign(p, b.action === 'schedule' ? { scheduled: p.draft, status: 'scheduled' } : {}, { scheduled_at: b.scheduled_at });
+    } else if (b.action === 'cancel_schedule') {
+      if (p.status !== 'scheduled') throw err(400, 'This is not scheduled any more: it may have gone live already.');
+      Object.assign(p, { scheduled: null, scheduled_at: null, status: p.published && JSON.stringify(p.published) === JSON.stringify(p.draft) ? 'published' : 'draft' });
+    }
     else if (b.action === 'delete') { posts.splice(posts.indexOf(p), 1); return { deleted: true }; }
     return { entry: p };
   },
@@ -178,6 +195,7 @@ Object.assign(api, {
 
 createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  settle();
   const json = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (u.pathname === '/api/content') return json(200, u.searchParams.get('preview') === '1' ? { ...content, preview: true, ...sectionContent(true), paper_fixes: fixContent('paper_fix', true), problem_fixes: fixContent('problem_fix', true) } : publicContent(JSON.parse(JSON.stringify(content))));
   // a visitor's picture report: /?report=off answers as the live site does while no database is connected

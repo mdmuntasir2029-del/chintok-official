@@ -107,6 +107,52 @@ test('scheduled snapshots go live at their time; visibility windows apply', asyn
   const c = (await as(db, null, () => q('select site_content() as c'))).rows[0].c;
   const slugs = c.posts.map(p => p.slug).sort();
   assert.deepEqual(slugs, ['due', 'my-post']);
+  // the due post is dated by its scheduled time, before and after settling
+  const due0 = c.posts.find(p => p.slug === 'due').published_at;
+  const at = (await q(`select scheduled_at from entries where key = 'due'`)).rows[0].scheduled_at;
+  assert.equal(new Date(due0).getTime(), new Date(at).getTime());
+});
+
+test('settle_scheduled: due schedules become published, credited to the scheduler; later ones wait', async () => {
+  await as(db, user(EDITOR), async () => {
+    await q(`insert into entries (kind, key, draft, scheduled, scheduled_at, status) values ('post', 'due2', '{"title":"D2"}', '{"title":"D2"}', now() - interval '5 minutes', 'scheduled')`);
+    await q(`insert into entries (kind, key, draft, scheduled, scheduled_at, status) values ('post', 'due3', '{"title":"newer"}', '{"title":"D3"}', now() - interval '5 minutes', 'scheduled')`);
+  });
+  // anonymous visitors and inactive accounts cannot run it
+  await denied(as(db, null, () => q('select settle_scheduled()')), /permission|denied|staff/i);
+  await denied(as(db, user(STRAY), () => q('select settle_scheduled()')), /staff/i);
+  // an author can run it too: it publishes nothing the public does not already see
+  const n = (await as(db, user(AUTHOR), () => q('select settle_scheduled() as n'))).rows[0].n;
+  assert.ok(n >= 3, 'due, due2 and due3 settle');
+  const rows = Object.fromEntries((await q(`select key, status, published, scheduled, scheduled_at, published_at, published_by, scheduled_by
+                                             from entries where key in ('due2', 'due3', 'later')`)).rows.map(r => [r.key, r]));
+  assert.equal(rows.due2.status, 'published');
+  assert.deepEqual(rows.due2.published, { title: 'D2' });
+  assert.equal(rows.due2.scheduled, null); assert.equal(rows.due2.scheduled_at, null); assert.equal(rows.due2.scheduled_by, null);
+  assert.equal(rows.due2.published_by, EDITOR);
+  assert.ok(Date.now() - new Date(rows.due2.published_at).getTime() >= 4 * 60000, 'dated by its scheduled time');
+  // changes saved after scheduling stay waiting in the draft
+  assert.equal(rows.due3.status, 'draft'); assert.deepEqual(rows.due3.published, { title: 'D3' });
+  assert.equal(rows.later.status, 'scheduled');
+  assert.equal((await as(db, user(EDITOR), () => q('select settle_scheduled() as n'))).rows[0].n, 0);
+});
+
+test('the settle path cannot be used to publish anything else', async () => {
+  await as(db, user(AUTHOR), () => q(`insert into entries (kind, key, draft, status) values ('post', 'sneak', '{"title":"S"}', 'draft')`));
+  // not scheduled, not due, or a different version: refused for an author
+  await denied(as(db, user(AUTHOR), () => q(`update entries set published = draft, status = 'published' where key = 'sneak'`)));
+  await denied(as(db, user(AUTHOR), () => q(`update entries set published = '{"title":"X"}', scheduled = null, scheduled_at = null, status = 'published' where key = 'later'`)));
+});
+
+test('saving a scheduled entry keeps its schedule, also for its author', async () => {
+  await as(db, user(EDITOR), async () => {
+    await q(`insert into entries (kind, key, draft, status, author_id) values ('post', 'auth-sched', '{"title":"A"}', 'in_review', $1)`, [AUTHOR]);
+    await q(`update entries set scheduled = draft, scheduled_at = now() + interval '1 day', status = 'scheduled' where key = 'auth-sched'`);
+  });
+  assert.equal((await q(`select scheduled_by from entries where key = 'auth-sched'`)).rows[0].scheduled_by, EDITOR);
+  await as(db, user(AUTHOR), () => q(`update entries set draft = '{"title":"A2"}', status = 'scheduled' where key = 'auth-sched'`));
+  const r = (await q(`select status, scheduled from entries where key = 'auth-sched'`)).rows[0];
+  assert.equal(r.status, 'scheduled'); assert.deepEqual(r.scheduled, { title: 'A' });
 });
 
 test('roles: only a Super Admin with MFA changes them, and the last Super Admin stays', async () => {

@@ -140,6 +140,15 @@ async function nextStep(session) {
   return { profile, mfa: null, hasMfa: verified.length > 0 };
 }
 
+// both come from one database read, and jsonb keeps its keys in a fixed order, so the text compares fairly
+const sameData = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// a schedule whose time has come becomes the published version (migration 0011). Never fails a request:
+// before 0011 has run the function is missing and the public site still shows the right version.
+async function settle(s) {
+  const { error } = await s.db.rpc('settle_scheduled');
+  if (error && !/settle_scheduled|schema cache|does not exist|PGRST202/i.test((error.message || '') + (error.code || ''))) console.error('settle_scheduled', error);
+}
+
 const routes = {
   'POST auth/login': async (req, res) => {
     const b = await readBody(req);
@@ -257,6 +266,7 @@ const routes = {
   },
   'GET dashboard': async (req, res) => {
     const s = await requireSession(req, res);
+    await settle(s);
     const { data: rows, error } = await s.db.from('entries').select('kind, status, published, updated_at, scheduled_at, author_id');
     if (error) throw dbError(error);
     const count = f => rows.filter(f).length;
@@ -272,6 +282,7 @@ const routes = {
   /* ---------------------------------------------------------------- entries */
   'GET entries': async (req, res) => {
     const s = await requireSession(req, res);
+    await settle(s);
     const kind = String(req.query.kind || '');
     let q = s.db.from('entries').select('id, kind, key, draft, published, scheduled, scheduled_at, status, visible, show_from, show_until, sort_index, parent_id, author_id, updated_at, published_at');
     if (kind) q = q.eq('kind', kind);
@@ -283,13 +294,25 @@ const routes = {
   // page sections: the fixed list (validate.js SECTIONS) with each one's entry, if it has one yet
   'GET sections': async (req, res) => {
     const s = await requireSession(req, res);
+    await settle(s);
     const { data, error } = await s.db.from('entries').select('id, kind, key, draft, published, scheduled, scheduled_at, status, visible, show_from, show_until, updated_at, published_at').eq('kind', 'section');
     if (error) throw dbError(error);
     send(res, 200, { catalogue: V.SECTIONS, entries: data, now: new Date().toISOString() });
   },
 
+  // everything waiting to go live, soonest first (the Scheduled screen)
+  'GET scheduled': async (req, res) => {
+    const s = await requireSession(req, res);
+    await settle(s);
+    const { data, error } = await s.db.from('entries').select('id, kind, key, draft, scheduled, scheduled_at, published, author_id, updated_at')
+      .eq('status', 'scheduled').order('scheduled_at');
+    if (error) throw dbError(error);
+    send(res, 200, { entries: data, now: new Date().toISOString() });
+  },
+
   'GET entry': async (req, res) => {
     const s = await requireSession(req, res);
+    await settle(s);
     const id = String(req.query.id || '');
     const { data, error } = await s.db.from('entries').select('*').eq('id', id).single();
     if (error) throw dbError(error);
@@ -348,8 +371,9 @@ const routes = {
     if (b.id) {
       const { data: cur, error: e1 } = await s.db.from('entries').select('status, published').eq('id', b.id).single();
       if (e1) throw dbError(e1);
-      // a change to something published or scheduled becomes a pending draft; the live version stays until published
-      row.status = cur.status === 'in_review' ? 'in_review' : 'draft';
+      // a change to something published becomes a pending draft; the live version stays until published.
+      // A schedule stays: it goes live with the version that was scheduled, and later changes wait in the draft.
+      row.status = cur.status === 'in_review' || cur.status === 'scheduled' ? cur.status : 'draft';
       const { data, error } = await s.db.from('entries').update(row).eq('id', b.id).select().single();
       if (error) throw dbError(error); result = data;
     } else {
@@ -378,7 +402,17 @@ const routes = {
         if (new Date(at) <= new Date()) throw new HttpError(400, 'Publish at: choose a time in the future.');
         patch = { scheduled: e.draft, scheduled_at: at, status: 'scheduled' }; break;
       }
-      case 'cancel_schedule': editorOnly(); patch = { scheduled: null, scheduled_at: null, status: 'draft' }; break;
+      case 'reschedule': {
+        editorOnly();
+        if (e.status !== 'scheduled') throw new HttpError(400, 'This is not scheduled any more: it may have gone live already.');
+        const at = V.isoTime(b.scheduled_at, 'Publish at', { required: true });
+        if (new Date(at) <= new Date()) throw new HttpError(400, 'Publish at: choose a time in the future.');
+        patch = { scheduled_at: at }; break;
+      }
+      case 'cancel_schedule':
+        editorOnly();
+        if (e.status !== 'scheduled') throw new HttpError(400, 'This is not scheduled any more: it may have gone live already.');
+        patch = { scheduled: null, scheduled_at: null, status: e.published && sameData(e.draft, e.published) ? 'published' : 'draft' }; break;
       case 'visibility': {
         editorOnly();
         if (e.kind === 'section' && V.SECTIONS.find(x => x.key === e.key)?.fixed) throw new HttpError(400, 'This part of the page cannot be hidden: change its wording instead.');
@@ -389,7 +423,7 @@ const routes = {
       case 'restore': {
         const { data: rev, error } = await s.db.from('revisions').select('draft').eq('id', V.int(b.revision_id, 'Revision', { min: 1 })).eq('entry_id', e.id).single();
         if (error) throw dbError(error);
-        patch = { draft: rev.draft, status: 'draft' }; break;
+        patch = { draft: rev.draft, status: e.status === 'scheduled' ? 'scheduled' : 'draft' }; break;
       }
       case 'move': patch = { sort_index: V.int(b.sort_index, 'Order', { min: 0, max: 100000 }) }; break;
       case 'delete': {
