@@ -98,11 +98,12 @@ window.LEARN = (function () {
   const markOf = key => (signedIn() && S.data.marks[key] ? S.data.marks[key].s : null);
   function setMark(key, s) {
     const m = S.data.marks;
-    if (!s || (m[key] && m[key].s === s)) delete m[key];
+    if (s && m[key] && m[key].s === s && m[key].r != null) m[key] = { s, t: today(), r: null };   // marked again after a reminder: the retry is done
+    else if (!s || (m[key] && m[key].s === s)) delete m[key];
     else m[key] = { s, t: today(), r: s === 'solved' ? null : (m[key] && m[key].r) || null };
     practised(); save();
   }
-  function setRemind(key, days) { const m = S.data.marks[key]; if (!m) return; m.r = days || null; m.t = today(); save(); }
+  function setRemind(key, days) { const m = S.data.marks[key]; if (!m) return; m.r = days === null || days === undefined || isNaN(days) ? null : days; m.t = today(); save(); }
   function practised() { const d = today(); if (!S.data.days.includes(d)) { S.data.days.push(d); S.data.days = S.data.days.slice(-400); } }
   function streak() {
     const set = new Set(S.data.days); let d = today();
@@ -113,7 +114,7 @@ window.LEARN = (function () {
   function bestStreak() { const ds = S.data.days.slice().sort((a, b) => a - b); let best = 0, run = 0; ds.forEach((d, i) => { run = i && d === ds[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); }); return best; }
   function due() {
     const t = today(), byKey = OM.byKey;
-    return Object.entries(S.data.marks).filter(([k, m]) => m.r && m.s !== 'solved' && t >= m.t + m.r && byKey[k]).map(([k, m]) => ({ r: byKey[k], m, late: t - (m.t + m.r) }))
+    return Object.entries(S.data.marks).filter(([k, m]) => m.r != null && t >= m.t + m.r && byKey[k]).map(([k, m]) => ({ r: byKey[k], m, late: t - (m.t + m.r) }))
       .sort((a, b) => b.late - a.late);
   }
 
@@ -137,8 +138,8 @@ window.LEARN = (function () {
     const m = S.data.marks[r.key], s = m ? m.s : null, picked = S.data.pick.includes(r.key);
     return '<div class="lacts"><div class="markseg" role="group" aria-label="My progress on problem ' + esc(r.num) + '">' +
       MARKS.map(([v, l]) => '<button type="button" class="pressable mk-' + v + '" data-mark="' + v + '" data-key="' + esc(r.key) + '" aria-pressed="' + (s === v) + '">' + l + '</button>').join('') + '</div>' +
-      (s && s !== 'solved' ? '<label class="remind">Try again in <select data-remind="' + esc(r.key) + '">' +
-        [['', 'no reminder']].concat(REMIND.map(d => [String(d), d + ' days'])).map(([v, l]) => '<option value="' + v + '"' + (String(m.r || '') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' : '') +
+      (s ? '<label class="remind">Try again <select data-remind="' + esc(r.key) + '">' +
+        [['', s === 'solved' ? 'not planned' : 'no reminder'], ['0', 'today']].concat(REMIND.map(d => [String(d), 'in ' + d + ' days'])).map(([v, l]) => '<option value="' + v + '"' + (String(m.r == null ? '' : m.r) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' : '') +
       '<button type="button" class="pickbtn pressable" data-pick="' + esc(r.key) + '" aria-pressed="' + picked + '">' + (picked ? 'Saved' : 'Save') + '</button>' +
       '<a class="simlink" href="#similar-' + simId(r.key) + '">Similar problems</a></div>';
   }
@@ -159,7 +160,7 @@ window.LEARN = (function () {
   });
   document.addEventListener('change', e => {
     const s = e.target.closest('select[data-remind]'); if (!s) return;
-    setRemind(s.dataset.remind, +s.value || null);
+    setRemind(s.dataset.remind, s.value === '' ? null : +s.value);
   });
 
   /* the picked set: a small tray at the foot of the screen while it holds problems */
@@ -178,7 +179,8 @@ window.LEARN = (function () {
   }
   // a fair sample: problems with a picture first (they print), unsolved before solved, otherwise at random
   function sample(list, k) {
-    const score = r => (r.pic ? 0 : 2) + (markOf(r.key) === 'solved' ? 4 : 0) + Math.random();
+    const t = today(), again = r => { const m = S.data.marks[r.key]; return m && m.r != null && t >= m.t + m.r; };
+    const score = r => (r.pic ? 0 : 2) + (markOf(r.key) === 'solved' && !again(r) ? 4 : 0) + Math.random();
     return list.map(r => [score(r), r]).sort((a, b) => a[0] - b[0]).slice(0, k).map(x => x[1]);
   }
   document.addEventListener('click', e => {
@@ -702,7 +704,7 @@ window.LEARN = (function () {
       '<section class="mebox mepotd"><h2 class="h3">Problems of the day</h2>' + POTD_OLYS.map(o => '<h3 class="small muted">' + o + '</h3>' + potdList(o, 'compact')).join('') + '</section>' +
       '<section class="mebox"><h2 class="h3">Marked</h2><ul class="mestats">' + [['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']].map(([s, l]) => '<li><a href="#problems-' + ME.o.toLowerCase() + '" data-status="' + s + '" title="Open them on Problems"><span class="big">' + count(s) + '</span><span class="small">' + l + '</span></a></li>').join('') + '</ul></section>' +
       '</div>' +
-      '<div class="wrap mesec" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems you marked attempted or stuck, with a reminder that has come round. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you marked attempted or stuck, choose "Try again in" 3, 7 or 21 days, and it comes back here then.</p>') + '</div>' +
+      '<div class="wrap mesec" id="me-due"><h2 class="h2">Reminders due</h2>' + (d.length ? '<p class="small muted">Problems with a "Try again" reminder that has come round, solved ones too. Mark them again when you have had another go.</p>' + problemCards(d.map(x => x.r)) : '<p class="small muted">None today. On a problem you have marked, solved or not, choose "Try again" today or in 3, 7 or 21 days, and it comes back here then.</p>') + '</div>' +
       '<div class="wrap mesec"><h2 class="h2">By topic</h2><div class="frow">' + OM.seg('me-o', [['BdMO', 'BdMO'], ['BdPhO', 'BdPhO']], ME.o, 'Olympiad') +
         '<div class="field"><label for="me-cat">Category</label><select id="me-cat">' + OM.options([['', 'All categories']].concat(A.cats[ME.o].map(c => [c, OM.catLabel(c)])), ME.cat) + '</select></div></div>' +
         '<p class="small muted melegend"><i class="sw seg-s"></i> solved <i class="sw seg-a"></i> attempted <i class="sw seg-k"></i> stuck, of the tagged problems that use each topic.</p><ul class="bars topicbars">' + bars + '</ul></div>' +
@@ -735,7 +737,7 @@ window.LEARN = (function () {
   });
 
   /* ---------------------------------------------------------------- the account page: sign up or sign in */
-  const FLOW = ['Mark a problem solved, attempted or stuck', 'Get reminded of a stuck problem in 3, 7 or 21 days', 'See how much of each topic you have solved',
+  const FLOW = ['Mark a problem solved, attempted or stuck', 'Get reminded to try a problem again, solved ones too', 'See how much of each topic you have solved',
     'Keep a daily streak going', 'A new problem of the day for every category', 'Find similar problems, by technique', 'Make a custom worksheet of 5, 10 or 15 problems',
     'Take a timed test: 5 problems in 30 minutes', 'Print a clean set of problems', 'Send a set to your class with one link', 'Pick up where you left off, on any device'];
   const ACC = { step: 'form', email: '', mode: 'signup' };
@@ -840,7 +842,7 @@ window.LEARN = (function () {
   const TOUR = [
     { title: 'Welcome to your account', text: 'Here is a short tour of what your free account unlocks: about a minute. Use Next, or the arrow keys; Esc ends it at any time.' },
     { hash: 'problems-bdmo', sel: '#prob-list .pcard .markseg', title: 'Mark each problem', text: 'Solved, Attempted or Stuck. Your marks are kept in your account, on every device you sign in on. A day with a mark keeps your streak going.' },
-    { hash: 'problems-bdmo', sel: '#prob-list .pcard .markseg', title: 'Try it again in 3, 7 or 21 days', text: 'Mark a problem Attempted or Stuck and a "Try again in" choice appears beside it. When the days are up, the problem comes back under My progress, and a number shows on your account button.' },
+    { hash: 'problems-bdmo', sel: '#prob-list .pcard .markseg', title: 'Try it again later', text: 'Mark a problem, even one you solved, and a "Try again" choice appears beside it: today, or in 3, 7 or 21 days. When the days are up, the problem comes back under My progress, and a number shows on your account button.' },
     { hash: 'problems-bdmo', sel: '#prob-list .pcard .pickbtn', title: 'Save problems', text: 'Save keeps a problem in Saved (the button at the foot of the screen). Print Saved as a clean sheet, share it with your class by link, or keep it as a named collection.' },
     { hash: 'problems-bdmo', sel: '#prob-list .pcard .simlink', title: 'Similar problems', text: 'Opens problems that share this one\'s technique, then its mix of topics, then its main topic: the closest first.' },
     { hash: 'problems-bdmo', sel: '#prob-filters [data-mk]', box: el => el.closest('.chips'), before: () => { const d = $('#qf-more'); if (d) d.open = true; }, title: 'Filter by your marks', text: 'Under More filters: show only what you have solved, what you are stuck on, or what you have not touched yet. The same chips sit over every list of problems.' },
