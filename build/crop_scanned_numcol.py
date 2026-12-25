@@ -44,6 +44,7 @@ cs = {'__name__': 'crop_scanned_lib', '__file__': _src_path}
 exec(compile(_src, _src_path, 'exec'), cs)
 sys.argv = _argv
 from PIL import Image
+from archive_names import real
 pdfium, SCALE = cs['pdfium'], cs['SCALE']
 existing = json.load(open(os.path.join(HERE, 'crops.json'), encoding='utf-8'))
 wanted = {p for p in cs['wanted'] if p not in existing}
@@ -126,7 +127,7 @@ tally, result, why = Counter(), {}, {}
 files, cells, cells2 = [], {}, {}
 for pdf, rows in sorted(cs['rows_by_file'].items()):
     if not any(r['problem_id'] in wanted for r in rows): continue
-    try: d = pdfium.PdfDocument(pdf)
+    try: d = pdfium.PdfDocument(real(pdf))
     except Exception: continue
     if not cs['scanned'](d): d.close(); continue
     pages = []

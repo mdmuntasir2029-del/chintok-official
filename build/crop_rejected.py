@@ -40,6 +40,7 @@ import json, os, re, sys
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
 from pdf_lines import page_lines
+from archive_names import real
 
 HERE = os.path.dirname(os.path.abspath(__file__)); REV = os.path.join(HERE, 'review')
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -134,7 +135,7 @@ def cut(pid, rec):
     no = int(re.search(r'_P(\d+)$', pid).group(1))
     rb = rec['rejected_boxes'][-1]
     page, box0 = rb[0], rb[1]      # a rejected cut over two pages starts on its first page
-    doc = pdfium.PdfDocument(abspdf(rec['pdf'])); pg = doc[page - 1]
+    doc = pdfium.PdfDocument(real(abspdf(rec['pdf']))); pg = doc[page - 1]
     # a line is split at a wide gap: a figure's label printed on the text's row is not the text (BdPhO 2025 Set 4 D
     # P02: the square's corner label "M" at the end of the options line)
     W, H = pg.get_size(); lines = page_lines(pg, split_gap=18)[0]

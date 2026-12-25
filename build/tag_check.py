@@ -22,6 +22,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.normpath(os.path.join(HERE, '..'))
 CROPS = os.path.join(WEB, 'site', 'crops')
+from archive_names import tag_rows as archive_rows
 ROOT = 'D:/Olympiad'
 csv.field_size_limit(10**9)
 
@@ -38,7 +39,7 @@ def taxonomy():
 def tag_rows():
     rows = {}
     for o in ['BdMO', 'BdPhO']:
-        for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+        for r in archive_rows(o):
             rows[r['problem_id']] = r
     return rows
 

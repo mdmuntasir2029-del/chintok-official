@@ -20,6 +20,7 @@ found here from the archive's tag_index.csv (read only). Reads D:/Olympiad, neve
 import csv, json, os, re, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REV = os.path.join(HERE, 'review')
+from archive_names import old
 MAINT = 'D:/Olympiad/_maintenance'
 SRC = os.path.join(REV, 'visitor_reports.json')              # the admin panel's download
 DEC = os.path.join(REV, 'visitor_decisions.csv')
@@ -47,6 +48,7 @@ def archive_index():
         for o, p in zip(('BdMO', 'BdPhO'), paths):
             if not os.path.exists(p): continue
             for r in csv.DictReader(open(p, encoding='utf-8-sig')):
+                r['source_file'] = old(f'{o}/{r["source_file"]}')[len(o) + 1:]   # the site's key is the old path
                 no = r['problem_no'].strip()
                 if re.fullmatch(r'\d+', no): ref = 'P' + str(int(no))
                 elif re.fullmatch(r'pos\d+', no): ref = 'pos' + str(int(no[3:]))

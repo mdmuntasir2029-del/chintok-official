@@ -10,6 +10,7 @@ Usage: python find_pages.py [--test]   (--test: also score the method on pages t
 import csv, json, os, re, subprocess, sys
 from collections import Counter
 csv.field_size_limit(10**9)
+from archive_names import real, tag_rows
 ROOT = 'D:/Olympiad'
 MD = f'{ROOT}/_maintenance/md_sources'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,14 +53,14 @@ for o in ['BdMO', 'BdPhO']:
 
 rows = []
 for o in ['BdMO', 'BdPhO']:
-    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+    for r in tag_rows(o):
         rows.append((r['problem_id'], f'{ROOT}/{o}/{r["source_file"]}', r['page']))
 
 page_cache, raw_cache = {}, {}
 def pages_of(pdf):
     if pdf not in page_cache:
         try:
-            out = subprocess.run([PDFTOTEXT, '-q', '-enc', 'UTF-8', pdf, '-'], capture_output=True, timeout=60).stdout.decode('utf-8', 'replace')
+            out = subprocess.run([PDFTOTEXT, '-q', '-enc', 'UTF-8', real(pdf), '-'], capture_output=True, timeout=60).stdout.decode('utf-8', 'replace')
         except Exception:
             out = ''
         raw_cache[pdf] = out.split('\f')

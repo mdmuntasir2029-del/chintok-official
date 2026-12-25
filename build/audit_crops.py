@@ -3,6 +3,7 @@ import json, re, sys, ctypes
 from collections import Counter
 sys.dont_write_bytecode = True
 import pypdfium2 as pdfium
+from archive_names import real
 c = json.load(open('crops.json')); bad = []; docs = {}
 from PIL import Image
 import os
@@ -20,7 +21,7 @@ for k, v in c.items():
         if k not in reviewed and coloured('../site/crops/' + v['f']): bad.append((k, 'coloured marks in picture'))
         continue
     method['page text and colour inside the cut'] += 1
-    d = docs.setdefault(v['pdf'], pdfium.PdfDocument(v['pdf']))
+    d = docs.setdefault(v['pdf'], pdfium.PdfDocument(real(v['pdf'])))
     for p, box in [(v['p'], v['box'])] + ([(v['p2'], v['box2'])] if 'p2' in v else []):   # a joined picture's part on the next page too
         pg = d[p - 1]; W, H = pg.get_size(); tp = pg.get_textpage()
         x0, y0, x1, y1 = box; t = tp.get_text_bounded(left=0, right=W, top=H - y0, bottom=H - y1)

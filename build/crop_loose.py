@@ -163,7 +163,7 @@ numc = json.load(open(os.path.join(NUMC_DIR, 'dry.json'), encoding='utf-8')) if 
 import shutil
 rows = {}
 for o in ['BdMO', 'BdPhO']:
-    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+    for r in tag_rows(o):
         rows[r['problem_id']] = r
 
 out, nocut = {}, {}
@@ -181,7 +181,7 @@ for pid, r in rows.items():
         v.update(group=g, how='by the scanned number column', why=f"{g}: the archive marks its text unreadable; cut by the scanned table's number column")
         out[pid] = v; continue
     pdf = abspdf(ctx.get('pdf') or f"{pid.split('_')[0]}/{r['source_file']}")
-    if not os.path.exists(pdf): nocut[pid] = 'file not found'; continue
+    if not os.path.exists(real(pdf)): nocut[pid] = 'file not found'; continue
     page = ctx.get('page') or (int(r['page']) if r['page'].isdigit() else None) or found_pages.get(pid) or guessed.get(pid)
     if not page:
         # a short file: the one page whose numbers include this one's (or, failing that, whose text holds its words)
