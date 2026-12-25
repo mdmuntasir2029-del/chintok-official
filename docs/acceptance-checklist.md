@@ -3,7 +3,8 @@
 One pass through everything the admin panel does, on the live site (chintok.vercel.app). It takes about 45 minutes. Tick each line as it works. When a line fails, write down what you saw next to it and stop there. Nothing here changes the archive.
 
 Before you start:
-- Run migration `0011_scheduled_settle.sql` on the live database. Until it has run, a scheduled item goes live on the site on time, but the panel keeps calling it "Scheduled".
+- Migration `0011_scheduled_settle.sql` ran on the live database on 2026-12-25: nothing to do there.
+- The same list, with tick boxes, is the Claude doc "Admin panel run-through (Milestone 3)".
 - Sign in at `/admin/` as the Super Admin, with the authenticator code.
 - Keep a second browser window open on the live site, signed out, so you see what visitors see.
 
