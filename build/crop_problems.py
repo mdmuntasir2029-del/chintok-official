@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw, ImageOps
 from pdf_lines import page_lines
 csv.field_size_limit(10**9)
 
+from archive_names import real, tag_rows
 ROOT = 'D:/Olympiad'
 SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
 OUT = os.path.join(SITE, 'crops')
@@ -96,7 +97,7 @@ rows_by_file = {}   # every problem of a file, in the archive's order: (problem_
 cand_rows = []
 pos_ids = set()      # problems numbered by position ("posN") in the archive
 for o in ['BdMO', 'BdPhO']:
-    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+    for r in tag_rows(o):
         _pdf = f'{ROOT}/{o}/{r["source_file"]}'
         siblings.setdefault(_pdf, []).append(r['problem_id'])
         _pg = int(r['page']) if r['page'].isdigit() else found_pages.get(r['problem_id'])
@@ -127,7 +128,7 @@ docs, lines_cache = {}, {}
 def doc(pdf):
     if pdf not in docs:
         if len(docs) > 40: [d.close() for d in docs.values()]; docs.clear(); lines_cache.clear()
-        docs[pdf] = pdfium.PdfDocument(pdf)
+        docs[pdf] = pdfium.PdfDocument(real(pdf))
     return docs[pdf]
 def lines_of(pdf, page):
     k = (pdf, page)

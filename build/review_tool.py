@@ -53,6 +53,7 @@ import visitor_reports as VR
 import sent_papers as SP
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+from archive_names import real, tag_rows
 ROOT = 'D:/Olympiad'
 SITE_CROPS = os.path.normpath(os.path.join(HERE, '..', 'site', 'crops'))
 REV = os.path.join(HERE, 'review')
@@ -214,7 +215,7 @@ STAND = [   # key, label, what it means
 def standing():
     rows = {}
     for o in ('BdMO', 'BdPhO'):
-        for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')): rows[r['problem_id']] = r
+        for r in tag_rows(o): rows[r['problem_id']] = r
     crops = site_crops()
     jl = lambda p: json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
     fails = jl(os.path.join(HERE, 'crop_fails.json')); pages = jl(os.path.join(HERE, 'pages.json'))
@@ -249,7 +250,7 @@ def page_png(pdf, p, boxes):
         if not os.path.exists(fn):
             if pdf not in docs:
                 if len(docs) > 30: [d.close() for d in docs.values()]; docs.clear()
-                docs[pdf] = pdfium.PdfDocument(pdf)
+                docs[pdf] = pdfium.PdfDocument(real(pdf))
             d = docs[pdf]
             if not 1 <= p <= len(d): return None
             d[p - 1].render(scale=SCALE).to_pil().convert('RGB').save(fn, 'PNG', optimize=False)

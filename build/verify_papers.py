@@ -1,6 +1,7 @@
 """Check that every paper link on the site opens a real PDF, identical to the archive's file.
 Reads D:/Olympiad only. Exit code 1 on any problem."""
 import hashlib, json, os, sys
+from archive_names import real
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.normpath(os.path.join(HERE, '..', 'site'))
 js = open(os.path.join(SITE, 'data', 'archive.js'), encoding='ascii').read()
@@ -17,7 +18,7 @@ def sha(p):
 bad = []
 for p in data['papers']:
     site_copy = os.path.join(SITE, 'papers', p['f'])
-    original = os.path.join('D:/Olympiad', p['f'])
+    original = real('D:/Olympiad/' + p['f'])
     if not os.path.isfile(site_copy): bad.append('missing: ' + p['f']); continue
     with open(site_copy, 'rb') as f:
         if f.read(5) != b'%PDF-': bad.append('not a PDF: ' + p['f']); continue

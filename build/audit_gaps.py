@@ -5,6 +5,7 @@ Writes gap_flags.csv (problem id, kind, letters, the left-out text). Reads the a
 import json, re, sys, csv
 sys.dont_write_bytecode = True
 import pypdfium2 as pdfium
+from archive_names import real
 
 # optional: a trial's crops (dry_crops.json) laid over the site's, to check a recut before it is kept
 c = json.load(open('crops.json'))
@@ -27,7 +28,7 @@ import os
 reviewed = {l.strip() for l in open('gap_reviewed_ok.txt', encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists('gap_reviewed_ok.txt') else set()
 flags = []; docs = {}
 for (pdf, p), items in sorted(boxes.items()):
-    d = docs.setdefault(pdf, pdfium.PdfDocument(pdf)); pg = d[p - 1]; W, H = pg.get_size(); tp = pg.get_textpage()
+    d = docs.setdefault(pdf, pdfium.PdfDocument(real(pdf))); pg = d[p - 1]; W, H = pg.get_size(); tp = pg.get_textpage()
     chars = []
     for i in range(tp.count_chars()):
         l, b, r, t = tp.get_charbox(i)

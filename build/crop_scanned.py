@@ -27,6 +27,7 @@ from collections import Counter
 import pypdfium2 as pdfium
 from PIL import Image, ImageChops
 
+from archive_names import real, tag_rows
 ROOT = 'D:/Olympiad'
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCALE = 2.0
@@ -45,7 +46,7 @@ rejected = {l.split('\t')[0].strip() for l in open(_rj, encoding='utf-8') if l.s
 
 rows_by_file, wanted = {}, set()
 for o in ['BdMO', 'BdPhO']:
-    for r in csv.DictReader(open(f'{ROOT}/_maintenance/data/{o}/tag_index.csv', encoding='utf-8-sig')):
+    for r in tag_rows(o):
         pdf = f'{ROOT}/{o}/{r["source_file"]}'
         rows_by_file.setdefault(pdf, []).append(r)
         if r['text_status'] == 'unreadable' or not r['problem_no'].isdigit(): continue
@@ -296,7 +297,7 @@ def join(parts):
 files, cells, cells2 = [], {}, {}
 for pdf, rows in sorted(rows_by_file.items()):
     if not any(r['problem_id'] in wanted for r in rows): continue
-    try: d = pdfium.PdfDocument(pdf)
+    try: d = pdfium.PdfDocument(real(pdf))
     except Exception: continue
     if not scanned(d): d.close(); continue
     def skip(reason, rows=rows):

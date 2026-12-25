@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pypdfium2 as pdfium
 from pdf_lines import page_lines
+from archive_names import real
 
 ROOT = 'D:/Olympiad'
 HEAD = re.compile(r'^\s*(Part|Section|Group)\s*[-:]?\s*([A-H]|[0-9]{1,2}|I{1,3}|IV|V)\b|\b(Long|Short)\s+(MCQ\s+)?Questions?\b|^\s*Problem\s*:', re.I)
@@ -52,7 +53,7 @@ if os.path.exists(mt):
 crops = json.load(open(os.path.join(HERE, 'crops.json')))
 docs = {}
 def doc(p):
-    if p not in docs: docs[p] = pdfium.PdfDocument(p)
+    if p not in docs: docs[p] = pdfium.PdfDocument(real(p))
     return docs[p]
 
 flags, tally = [], Counter()

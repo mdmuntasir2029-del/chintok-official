@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 csv.field_size_limit(10**9)
+from archive_names import old, real, tag_rows
 ROOT = 'D:/Olympiad'
 MAINT = f'{ROOT}/_maintenance'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -113,6 +114,7 @@ def region_from_tokens(text):
 
 # ---------------------------------------------------------------- sources
 src_rows = list(csv.DictReader(open(f'{MAINT}/sources_master.csv', encoding='utf-8-sig')))
+for r in src_rows: r['file_path'] = old(r['file_path'])   # the site knows a paper by its old path
 src_by_path = {r['file_path']: r for r in src_rows}
 src_by_before = {r['file_path_before_cleanup']: r for r in src_rows if r['file_path_before_cleanup']}
 post_rows = {}
@@ -171,7 +173,7 @@ def add_paper(rel, olympiad):
     fname = parts[-1]
     sub = parts[2:-1]
     row = src_by_path.get(rel)
-    p = {'o': olympiad, 'f': rel, 'name': fname, 'size': os.path.getsize(f'{ROOT}/{rel}')}
+    p = {'o': olympiad, 'f': rel, 'name': fname, 'size': os.path.getsize(real(f'{ROOT}/{rel}'))}
 
     if olympiad == 'BdMO':
         if sub[0] == '_Secondary':
@@ -281,9 +283,10 @@ for olympiad in ['BdMO', 'BdPhO']:
     base = f'{ROOT}/{olympiad}/Papers'
     for root, ds, fs in os.walk(base):
         ds.sort()
-        for f in sorted(fs):
+        rels = [os.path.relpath(os.path.join(root, f), ROOT).replace(os.sep, '/') for f in fs]
+        for rel in sorted(old(x) for x in rels):   # old names, so the order of the papers stays the same
+            f = rel.split('/')[-1]
             if f == 'INDEX.pdf' or not f.lower().endswith('.pdf'): continue
-            rel = os.path.relpath(os.path.join(root, f), ROOT).replace(os.sep, '/')
             if '/_rules_and_notices/' in rel: continue   # not question papers
             p = add_paper(rel, olympiad)
             paper_index[rel] = len(papers)
@@ -312,7 +315,7 @@ crops = {k: v for k, v in (json.load(open(_cj)) if os.path.exists(_cj) else {}).
          if os.path.exists(os.path.join(SITE, 'crops', v['f']))}
 page_source = Counter()
 for olympiad in ['BdMO', 'BdPhO']:
-    rows = list(csv.DictReader(open(f'{MAINT}/data/{olympiad}/tag_index.csv', encoding='utf-8-sig')))
+    rows = list(tag_rows(olympiad))
     for r in rows:
         rel = f'{olympiad}/{r["source_file"]}'
         if rel not in paper_index: fail(f'tag row {r["problem_id"]} points at unknown paper {rel}')
@@ -458,7 +461,7 @@ if WITH_PAPERS:
         dst = os.path.join(SITE, 'papers', p['f'])
         if not os.path.exists(dst) or os.path.getsize(dst) != p['size']:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(f'{ROOT}/{p["f"]}', dst)   # copy only; the archive is never changed
+            shutil.copy2(real(f'{ROOT}/{p["f"]}'), dst)   # copy only; the archive is never changed
 
 out_papers = []
 for p in papers:
