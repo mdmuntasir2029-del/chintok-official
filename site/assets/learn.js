@@ -509,7 +509,7 @@ window.LEARN = (function () {
     return out;
   };
   const topicLine = r => { const t = topicPairs(r); return t.length ? '<p class="ptopic">' + t.map(([k, v]) => '<span><b>' + esc(k) + ':</b> ' + esc(v) + '</span>').join('') + '</p>' : ''; };
-  const srcLine = r => OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num;
+  const srcLine = r => OM.paperHead(r.p) + ' ' + OM.paperLine(r.p) + ', ' + OM.catLabel(r.cat) + ', ' + (r.printed ? 'problem ' : 'position ') + r.num + (r.code ? ' \u00b7 ' + r.code : '');   // with the archive's own code
   const noPic = r => 'No picture yet: see the paper' + (r.page ? ', page ' + r.page : '') + '.';
   const printedOn = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   function sheetHtml(title, rows, avail, f, filt) {

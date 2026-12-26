@@ -31,7 +31,7 @@ BDPHO_CATS = ['A', 'B', 'C', 'D']
 CAT_LABEL = {'Primary': 'Primary', 'Junior': 'Junior', 'Secondary': 'Secondary',
              'HigherSecondary': 'Higher Secondary', 'A': 'Category A', 'B': 'Category B',
              'C': 'Category C', 'D': 'Category D', 'all': 'All categories, one file',
-             'SecHS': 'Secondary and Higher Secondary, one file'}
+             'SecHS': 'Secondary and Higher Secondary, one file', 'unk': 'Category not stated'}
 # class ranges only where the archive states them (Syllabus_by_Category, README)
 CAT_CLASSES = {'Primary': 'Classes 3 to 5', 'Junior': 'Classes 6 to 8', 'Secondary': 'Classes 9 and 10',
                'HigherSecondary': 'Classes 11 and 12', 'C': 'Classes 9 and 10, SSC candidates'}
@@ -59,10 +59,10 @@ SUBTOPICS = {
                   ('fluids', 'Fluids'), ('oscillations', 'Oscillations')],
 }
 
-ROUND_ORDER = ['National', 'Regional', 'Divisional', 'Selection', 'Preliminary', 'Sample', 'Unstated']
+ROUND_ORDER = ['National', 'Regional', 'Divisional', 'Selection', 'Preliminary', 'Sample', 'Several', 'Unstated']
 ROUND_LABEL = {'National': 'National', 'Regional': 'Regional', 'Divisional': 'Divisional',
                'Selection': 'Selection', 'Preliminary': 'Preliminary', 'Sample': 'Sample questions',
-               'Unstated': 'Round not stated'}
+               'Several': 'Several rounds, one file', 'Unstated': 'Round not stated'}
 
 # Region names. Keys: the spellings found in the archive's file names, lower case, letters only.
 # Values: one display name. Only unambiguous spelling variants of the same place are merged.
@@ -163,6 +163,33 @@ def pick_urls(row):
 def zip_name(row):
     m = re.search(r'^Extracted from archive:\s*(.+)$', row['full_note_text'], re.M)
     return m.group(1).strip().replace('\\', '/').split('/')[-1] if m else None
+
+# ---------------------------------------------------------------- the archive's own paper codes
+CODES = os.path.join(HERE, 'paper_codes')   # copied from _maintenance/paper_codes_trial
+code_rows = {r['file']: r for r in csv.DictReader(open(f'{CODES}/trial_codes.csv', encoding='utf-8-sig'))}
+problem_codes = {r['archive_problem_id']: r['trial_code'] for r in csv.DictReader(open(f'{CODES}/trial_problem_codes.csv', encoding='utf-8-sig'))}
+PLACES = json.load(open(f'{CODES}/trial_codes.json', encoding='utf-8'))['V']
+CODE_ROUND = {'NAT': 'National', 'REG': 'Regional', 'DIV': 'Divisional', 'SEL': 'Selection', 'PRE': 'Preliminary',
+              'SAM': 'Sample', 'ALL': 'Several', 'UNK': 'Unstated'}
+CODE_CAT = {'P': 'Primary', 'J': 'Junior', 'S': 'Secondary', 'HS': 'HigherSecondary', 'ALL': 'all', 'SHS': 'SecHS', 'UNK': 'unk'}
+
+def apply_code(p):
+    r = code_rows.get(p['f'])
+    if not r: fail(f'no code for {p["f"]}')
+    if 'SET4X' not in r['trial_code']: p['code'] = r['trial_code']   # temporary code, not published
+    p['r'] = CODE_ROUND[r['round']]
+    p['c'] = CODE_CAT.get(r['category'], r['category'])
+    if r['season'].isdigit():
+        if p['y'] is not None and p['y'] != int(r['season']): fail(f'season differs from the folder: {p["f"]}')
+        p['y'] = int(r['season'])
+    m = re.fullmatch(r'([A-Z]{3})([12]?)', r['venue_or_set'])
+    if m and m.group(1) in PLACES:
+        name = PLACES[m.group(1)] + (' ' + m.group(2) if m.group(2) else '')
+        if p.get('regions') != [name]:
+            p['det'] = ' \u00b7 '.join([name] + [d for d in p['det'].split(' \u00b7 ') if d and d not in p['regions']])
+            p['regions'] = [name]; p['asat'] = False
+    if p['r'] not in ROUND_LABEL or p['c'] not in CAT_LABEL: fail(f'code label not known: {p["f"]}')
+    return p
 
 # ---------------------------------------------------------------- papers
 papers = []
@@ -288,7 +315,7 @@ for olympiad in ['BdMO', 'BdPhO']:
             f = rel.split('/')[-1]
             if f == 'INDEX.pdf' or not f.lower().endswith('.pdf'): continue
             if '/_rules_and_notices/' in rel: continue   # not question papers
-            p = add_paper(rel, olympiad)
+            p = apply_code(add_paper(rel, olympiad))
             paper_index[rel] = len(papers)
             papers.append(p)
 
@@ -346,7 +373,8 @@ for olympiad in ['BdMO', 'BdPhO']:
                          {'high': 'h', 'medium': 'm', 'low': 'l', '-': ''}[r['tagger_confidence']],
                          status, dp, page,
                          1 if 'same as' in r['notes'].lower() else 0,
-                         [crops[r['problem_id']]['f'], crops[r['problem_id']]['w'], crops[r['problem_id']]['h']] if r['problem_id'] in crops else 0])
+                         [crops[r['problem_id']]['f'], crops[r['problem_id']]['w'], crops[r['problem_id']]['h']] if r['problem_id'] in crops else 0,
+                         '' if 'SET4X' in problem_codes[r['problem_id']] else problem_codes[r['problem_id']]])
         problem_ids.append(r['problem_id'])
         if status != 'u': tagged_per_paper[pi] += 1
 
@@ -435,6 +463,24 @@ for olympiad in ['BdMO', 'BdPhO']:
         out.append({'y': x['year'], 'r': x['round'], 'c': x['category'], 's': x['status'],
                     'note': clean_note(x['note']), 'found': bool(found)})
     gaps[olympiad] = out
+
+# The archive's Missing list was written before the 2026-12-24 label corrections. Corrected here until the archive's own
+# list is; a row that no longer reads as expected stops the build, so this cannot hide a later correction.
+def fix_gap(y, r, c, s, new):
+    hit = [g for g in gaps['BdMO'] if (g['y'], g['r'], g['c'], g['s']) == (y, r, c, s)]
+    if len(hit) != 1: fail(f'the Missing list has changed, check the gap corrections: {y} {r} {c}')
+    if new is None: gaps['BdMO'].remove(hit[0])
+    else: hit[0].update(new)
+for _y, _c in [('2004', 'Primary'), ('2004', 'Junior'), ('2005', 'Secondary'), ('2005', 'Higher Secondary')]:
+    fix_gap(_y, 'National?', _c, 'incomplete', None)          # the round is known now: National (the archive's owner)
+fix_gap('2005', 'Divisional', 'all categories', 'incomplete', {'note': 'only in all-category files that are not split: Barishal, Dhaka, Mymensingh'})
+fix_gap('2005', 'Divisional', 'some files', 'truncated', {'note': 'the three divisional files (Barishal, Dhaka, Mymensingh) are truncated at the source and do not open'})
+fix_gap('2005', 'National', 'some files', 'truncated', {'c': 'Junior', 'note': 'the file is truncated at the source and does not open'})
+gaps['BdMO'].insert(next(i for i, g in enumerate(gaps['BdMO']) if (g['y'], g['r']) == ('2005', 'National')),
+                    {'y': '2005', 'r': 'National', 'c': 'Primary', 's': 'missing', 'note': '', 'found': False})
+_un = 'round unlabelled at source'
+fix_gap('2011', _un, 'all categories', 'incomplete', {'r': 'Regional', 'note': 'only in all-category files that are not split: Bogura, Rangpur'})
+fix_gap('2011', _un, 'some files', 'truncated', {'r': 'Regional', 'note': 'the official Rangpur and Bogura files are truncated at the source (Bogura is covered by a mathbustle copy)'})
 
 # ---------------------------------------------------------------- totals for the home page
 def count(o, **kw):

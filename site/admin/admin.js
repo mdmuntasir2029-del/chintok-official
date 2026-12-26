@@ -1124,7 +1124,7 @@
       var fixes = res[1].entries.concat(res[2].entries).sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; });
       view.innerHTML = '<h1>Corrections</h1><p class="lede">Fix a problem or a paper without touching the archive. A problem\'s page, a faulty picture taken down, and notes show on the site once published. Topic corrections are kept for the archive: download them as a CSV and correct the archive, so the site\'s topic figures always stay the archive\'s own.</p>' +
         '<div class="split2"><div>' +
-        '<div class="panel"><h2>Find a paper</h2><div class="fld"><label for="fq">Year, region, round, category or file name</label><input id="fq" type="text" autocomplete="off" placeholder="e.g. 2019 national secondary"></div><ul class="list fixfind" id="fres"></ul></div>' +
+        '<div class="panel"><h2>Find a paper</h2><div class="fld"><label for="fq">Year, region, round, category, code or file name</label><input id="fq" type="text" autocomplete="off" placeholder="e.g. 2019 national secondary"></div><ul class="list fixfind" id="fres"></ul></div>' +
         '<div class="panel"><h2>Corrections so far</h2>' + (fixes.length ? '<ul class="list">' + fixes.map(function (e) {
           var d = e.draft || {}, what = [];
           if (d.page) what.push('page ' + d.page); if (d.hide_picture) what.push('picture down'); if (d.topics && d.topics.length) what.push('topics'); if (d.note) what.push('note'); if (d.source) what.push('source link');
@@ -1136,7 +1136,7 @@
       var search = function () {
         var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
         if (!words.length) { out.innerHTML = ''; return; }
-        var hits = ARC.A.papers.filter(function (p) { var hay = (paperName(p) + ' ' + p.f).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
+        var hits = ARC.A.papers.filter(function (p) { var hay = (paperName(p) + ' ' + p.f + ' ' + (p.code || '') + ' ' + (p.code || '').replace(/\//g, '-')).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
         out.innerHTML = hits.slice(0, 30).map(function (p) { return '<li><span class="grow">' + esc(paperName(p)) + '<br><span class="meta">' + esc(p.name) + '</span></span><button class="btn ghost sm" type="button" data-paper="' + p._i + '">Open</button></li>'; }).join('') +
           (hits.length > 30 ? '<li class="muted small">' + (hits.length - 30) + ' more: add a word to narrow it down.</li>' : hits.length ? '' : '<li class="muted small">No paper matches.</li>');
       };
