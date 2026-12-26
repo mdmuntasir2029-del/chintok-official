@@ -1017,4 +1017,8 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
 .noticex:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pcard .fixnote { margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink2); padding-left: 10px; border-left: 2px solid var(--red); }
 .prow .fixnote { color: var(--ink2); }
+/* a damaged PDF: its name is plain text, and a note stands in for "Open paper" (2026-12-26) */
+span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
+.prow .damagednote { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--red); color: var(--ink); line-height: 1.45; }
+.prow .damagednote a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
 .fixnote strong { color: var(--ink); font-weight: 600; }

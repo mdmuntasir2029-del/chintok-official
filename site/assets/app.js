@@ -100,6 +100,15 @@ function openHref(p, page) {
   return p.url;
 }
 function openLabel(p) { return A.local ? 'Open paper' : 'Open on ' + (HOSTNAME[host(p.url)] || 'source'); }
+/* damaged PDFs (build_data.py's DAMAGED, 2026-12-26): no "Open paper", "Save offline" or title link, only a note.
+   p.damaged is 1, or the code of the paper that is a working copy */
+const workingCopy = p => (typeof p.damaged === 'string' && A.papers.find(q => q.code === p.damaged && !q.damaged)) || null;
+function damagedNote(p) {
+  const w = workingCopy(p);
+  return '<div class="m damagednote">' + (w
+    ? 'This copy is damaged. <a href="' + esc(openHref(w)) + '" target="_blank" rel="noopener">A working copy<span class="sr"> of ' + esc(paperHead(w) + ' ' + paperLine(w) + ', ' + catLabel(w.c)) + '</span></a> is available.'
+    : 'This file is damaged and does not open. We are looking for a working copy.') + '</div>';
+}
 function paperHead(p) {
   const parts = [p.o];
   if (p.y) parts.push(String(p.y));
@@ -489,9 +498,14 @@ const SEARCH_PHRASES = (() => {
 })();
 function probQuery(q, o) {
   const st = { o, c: '', tops: [], sub: '', y0: '', y1: '', rg: '', q: '' };
-  const ws = q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  const left = [], years = [];
+  // a code (BDMO/S/REG/DHK/19, or with hyphens) stays whole and sets the olympiad; other words split at punctuation
+  const ws = [], left = [], years = [];
   let hit = false;
+  for (const t of q.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const c = codeWord(t);
+    if (c) { left.push(c); st.o = c.startsWith('bdpho/') ? 'BdPhO' : 'BdMO'; hit = true; }
+    else ws.push(...t.split(/[^a-z0-9]+/).filter(Boolean));
+  }
   for (let i = 0; i < ws.length;) {
     if (/^(19|20)\d\d$/.test(ws[i])) { years.push(ws[i]); i++; hit = true; continue; }
     const m = SEARCH_PHRASES.find(([p]) => p.every((w, j) => stem(ws[i + j] || '') === w));
@@ -616,9 +630,10 @@ function renderPaperList() {
   $('#paper-count').textContent = plural(list.length, 'paper');
   const tagged = list.reduce((s, p) => s + p.n, 0);
   $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
-  const unsaved = SW_OK ? list.filter(p => !SAVED.has(paperPath(p))) : [];
-  $('#paper-save').innerHTML = SW_OK && list.length && list.length <= 120 ? (unsaved.length
-    ? '<button type="button" class="btn ghost sm pressable" id="pl-saveall">Save ' + (unsaved.length === list.length ? 'all ' : 'the other ') + plural(unsaved.length, 'paper') + ' offline (' + sizeText(unsaved.reduce((a, p) => a + (p.size || 0), 0)) + ')</button>'
+  const savable = list.filter(p => !p.damaged);   // a damaged PDF is never saved, nor counted in the size
+  const unsaved = SW_OK ? savable.filter(p => !SAVED.has(paperPath(p))) : [];
+  $('#paper-save').innerHTML = SW_OK && savable.length && list.length <= 120 ? (unsaved.length
+    ? '<button type="button" class="btn ghost sm pressable" id="pl-saveall">Save ' + (unsaved.length === savable.length ? 'all ' : 'the other ') + plural(unsaved.length, 'paper') + ' offline (' + sizeText(unsaved.reduce((a, p) => a + (p.size || 0), 0)) + ')</button>'
     : '<span class="small muted">All saved offline</span>') : '';
   const sa = $('#pl-saveall');
   if (sa) sa.addEventListener('click', () => { sa.disabled = true; sa.textContent = 'Saving...'; savePapers(unsaved, (ok, n) => { renderPaperList(); if (ok < n) $('#paper-save').insertAdjacentHTML('beforeend', '<span class="small warnline"> ' + (n - ok) + ' could not be saved (no connection?).</span>'); }); });
@@ -657,13 +672,16 @@ function paperRow(p) {
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
-  return '<li class="prow"><div><div class="t"><a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></a></div>' +
+  const title = esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span>';
+  return '<li class="prow' + (p.damaged ? ' is-damaged' : '') + '"><div><div class="t">' + (p.damaged ? '<span class="plink">' + title + '</span>'
+      : '<a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + title + '</a>') + '</div>' +
     (badge || bits.length || p.code ? '<div class="m">' + (p.code ? '<span class="code" title="This archive\'s own code for the paper">' + esc(p.code) + '</span>' : '') + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
+    (p.damaged ? damagedNote(p) : '') +
     (p.fixNote ? '<div class="m fixnote"><strong>Correction:</strong> ' + esc(p.fixNote) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
-      (A.local ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') + 
-    '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p) + '</div></li>';
+      (A.local || p.damaged ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') +
+    (p.damaged ? '' : '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p)) + '</div></li>';
 }
 
 /* ============================================================ PROBLEMS */
