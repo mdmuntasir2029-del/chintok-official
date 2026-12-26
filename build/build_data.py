@@ -339,6 +339,18 @@ for rel, (code, see) in DAMAGED.items():
         fail(f'no single working copy with code {see} for {rel}')
     p['damaged'] = see
 
+# notes on a paper's label (Rokon, 2026-12-26): the archive files two different BdPhO 2019 papers as Category C
+# set 4. The one without a code holds other, easier problems, and Category A is the one with no set 4, so it may
+# be Category A set 4. It stays where the archive files it, with a note; nothing is relabelled on a guess.
+PAPER_NOTES = {
+    'BdPhO/Papers/9th_BdPhO_2019/Regional/Category_C/1701778827_Regional round set-4.pdf':
+        'Filed as Category C set 4, but its problems are not those of the other Category C set 4 and are easier. '
+        'It may be Category A set 4, which is missing from the archive.',
+}
+for rel, note in PAPER_NOTES.items():
+    if rel not in paper_index: fail(f'paper for a note not found: {rel}')
+    papers[paper_index[rel]]['note'] = note
+
 # ---------------------------------------------------------------- problems
 valid_top = {o: {t for t, _ in TOPICS[o]} for o in TOPICS}
 valid_tag = set()

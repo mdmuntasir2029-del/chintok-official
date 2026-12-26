@@ -855,6 +855,7 @@ function paperRow(p) {
       : '<a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + title + '</a>') + '</div>' +
     (badge || bits.length || p.code ? '<div class="m">' + (p.code ? '<span class="code" title="This archive\'s own code for the paper">' + esc(p.code) + '</span>' : '') + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
     (p.damaged ? damagedNote(p) : '') +
+    (p.note ? '<div class="m fixnote"><strong>Note:</strong> ' + esc(p.note) + '</div>' : '') +   // build_data.py's PAPER_NOTES
     (p.fixNote ? '<div class="m fixnote"><strong>Correction:</strong> ' + esc(p.fixNote) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>'
