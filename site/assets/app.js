@@ -186,6 +186,13 @@ const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'f
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
 if (!PLAN_ON) $$('[data-nav="study-plan"]').forEach(a => a.remove());
 let current = null;
+// the boxes above a Settings section fill in after it opens: keep the section in place for a moment, unless the reader scrolls
+function scrollToSpot(el) {
+  let stop = false; const quit = () => { stop = true; };
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, quit, { once: true, passive: true }));
+  [0, 250, 600, 1200].forEach(ms => setTimeout(() => { if (!stop) el.scrollIntoView({ block: 'start' }); }, ms));
+  setTimeout(() => { ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => removeEventListener(t, quit)); }, 1300);
+}
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
   if (h.startsWith('study-plan')) return { view: PLAN_ON ? 'study-plan' : 'home', tokens: [] };
@@ -214,7 +221,8 @@ function route() {
   if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
-  if (view === 'settings' && tokens[0] === 'report') requestAnimationFrame(() => $('#set-report').scrollIntoView({ block: 'start' }));
+  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes' }[tokens[0]];
+  if (spot) scrollToSpot($(spot));
   else if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
   // the title template and site name can be changed in the admin panel (Global settings)
@@ -557,6 +565,8 @@ function paperMatches(s) {
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
     words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/')) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
+// the search panels say that codes can be searched, and link to the Help page's explanation
+const CODE_TIP = '<p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>';
 const PHONE = matchMedia('(max-width: 640px)');
 PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });
 function renderPaperFilters() {
@@ -578,8 +588,8 @@ function renderPaperFilters() {
     '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catWithClasses(c)])), PS.c) + '</select>' +
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
     (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') + (PHONE.matches ? '</div></details>' : '') +
-    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code like BDMO/S/REG/DHK/19" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
-    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>';
+    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
+    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>' + CODE_TIP;
   bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   for (const [id, key] of [['#pf-y', 'y'], ['#pf-r', 'r'], ['#pf-c', 'c'], ['#pf-g', 'region'], ['#pf-k', 'kind']]) {
     const el = $(id); if (el) el.addEventListener('change', () => { PS[key] = el.value; PS.limit = 150; syncPaperHash(); renderPaperList(); });
@@ -824,6 +834,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi, or a code" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
+    CODE_TIP +
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (S.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (S.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
