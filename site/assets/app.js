@@ -525,13 +525,14 @@ function probQuery(q, o) {
 const probCount = st => { const s = Object.assign({}, QS_CLEAR, st); return baseRows(s).filter(r => topicMatch(r, s)).length; };
 // the offer under a paper search that found little: the same words as a problem search
 let OFFER = null;
-function probOffer(q, o) {
+function probOffer(q, o, same) {
   let pq = probQuery(q, o), n = probCount(pq.st);
   const other = OLYS.find(x => x !== o);
   if (!n && !pq.hit) { const alt = probQuery(q, other); const na = probCount(alt.st); if (na) { pq = alt; n = na; } }
+  if (n && n === same) { OFFER = null; return ''; }   // the same problems the papers above already hold
   OFFER = n ? pq.st : null;
-  return '<p class="proboffer">' + (n ? 'Looking for problems? <a href="#problems" id="pl-probs">Search problems for "' + esc(q.trim()) + '"</a> (' + plural(n, 'problem') + ').'
-    : 'No tagged problems match "' + esc(q.trim()) + '" either.') + '</p>';
+  return '<p class="proboffer">' + (n ? 'Looking for problems? <a href="#problems" id="pl-probs">' + plural(n, 'problem') + (n === 1 ? ' matches' : ' match') + '</a>.'
+    : 'No problems match either.') + '</p>';
 }
 function bindProbOffer() {
   const a = $('#pl-probs'); if (!a || !OFFER) return;
@@ -656,6 +657,16 @@ function fixCode(word) {
     let t = parts[i];
     if (kids.has(t)) continue;
     const kind = partKind(i, parts);
+    // a year whose round had one paper for every place (BDMO/S/REG/DHK/20 -> BDMO/S/REG/20): the place is dropped
+    if (kind === 'year' && i >= 4) {
+      const ty = /^(19|20)\d\d$/.test(t) ? t.slice(2) : t, up1 = CODE_KIDS.get(parts.slice(0, i - 1).join('/'));
+      if (up1 && up1.has(ty)) {
+        const place = parts[i - 1];
+        parts.splice(i - 1, 2, ty);
+        notes.push({ drop: 1, place: up(place), year: (+ty >= 90 ? '19' : '20') + ty });
+        i--; continue;
+      }
+    }
     const word2 = SEARCH_TYPOS[t] || t;
     const tries = [CODE_WORD[i] && CODE_WORD[i][word2], kind === 'place or set' ? PLACE_WORD[word2] : null,
       /^(19|20)\d\d$/.test(t) ? t.slice(2) : null, /^(q|pos)0+\d/.test(t) ? t.replace(/^(q|pos)0+/, '$1') : null,
@@ -714,12 +725,12 @@ function codeOlympiad(q) {
 function queryNotes(q) {
   const c = cleanQuery(q);
   const bits = [];
-  if (SWITCH_NOTE.q === q) bits.push('<p class="qnote">Switched to ' + esc(SWITCH_NOTE.o) + ', the olympiad of the code you typed.</p>');
-  if (SEP_NOTE.q === q) bits.push('<p class="qnote">Changed the hyphens to slashes: ' + SEP_NOTE.words.map(s => '<span class="code">' + esc(s) + '</span>').join(', ') + '.</p>');
-  const fixes = c.notes.filter(n => !n.sep), seps = c.notes.filter(n => n.sep);
-  if (fixes.length) bits.push('<p class="qnote">Corrected ' + fixes.map(n => '"' + esc(n.from) + '" to "' + esc(n.to) + '"').join(', ') + ' in your search.</p>');
-  if (seps.length) bits.push('<p class="qnote">Read ' + seps.map(n => '"' + esc(n.from) + '" as <span class="code">' + esc(n.to) + '</span>').join(', ') + '.</p>');
-  for (const t of c.tips) bits.push('<p class="qtip">This ' + esc(t.kind) + ' does not exist: "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
+  if (SWITCH_NOTE.q === q) bits.push('<p class="qnote">Switched to ' + esc(SWITCH_NOTE.o) + '.</p>');
+  // one short line for every correction; the box already shows hyphens changed to slashes
+  const drops = c.notes.filter(n => n.drop);
+  if (c.notes.length) bits.push('<p class="qnote">Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
+    drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join('') + '</p>');
+  for (const t of c.tips) bits.push('<p class="qtip"><span class="code">' + esc(t.after) + '</span> has no ' + esc(t.kind) + ' ' + esc(t.bad) + '. Try: <span class="qtries">' +
     t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '">' + esc(t.part[i]) + '</button>').join(' ') +
     (t.more ? ' <span class="muted">and ' + t.more + ' more</span>' : '') + '</span></p>');
   return bits.join('');
@@ -805,17 +816,17 @@ function renderPaperList() {
   list.forEach(p => codeRows(p).forEach(r => { if (!inList.has(r.pi)) extra.add(r.i); }));
   const tagged = list.reduce((s, p) => s + p.n, 0) + extra.size;
   if ($('#pf-qnote')) $('#pf-qnote').innerHTML = queryNotes(PS.q);
-  $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
+  $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems' + (list.length > 1 ? ' in these papers.' : '.') : '';
   const savable = list.filter(p => !p.damaged);   // a damaged PDF is never saved, nor counted in the size
   const unsaved = SW_OK ? savable.filter(p => !SAVED.has(paperPath(p))) : [];
   $('#paper-save').innerHTML = SW_OK && savable.length && list.length <= 120 ? (unsaved.length
-    ? '<button type="button" class="btn ghost sm pressable" id="pl-saveall">Save ' + (unsaved.length === savable.length ? 'all ' : 'the other ') + plural(unsaved.length, 'paper') + ' offline (' + sizeText(unsaved.reduce((a, p) => a + (p.size || 0), 0)) + ')</button>'
+    ? '<button type="button" class="btn ghost sm pressable" id="pl-saveall">' + (unsaved.length === 1 && savable.length === 1 ? 'Save offline' : 'Save ' + (unsaved.length === savable.length ? 'all ' : 'the other ') + plural(unsaved.length, 'paper') + ' offline') + ' (' + sizeText(unsaved.reduce((a, p) => a + (p.size || 0), 0)) + ')</button>'
     : '<span class="small muted">All saved offline</span>') : '';
   const sa = $('#pl-saveall');
   if (sa) sa.addEventListener('click', () => { sa.disabled = true; sa.textContent = 'Saving...'; savePapers(unsaved, (ok, n) => { renderPaperList(); if (ok < n) $('#paper-save').insertAdjacentHTML('beforeend', '<span class="small warnline"> ' + (n - ok) + ' could not be saved (no connection?).</span>'); }); });
-  const offer = PS.q.trim() && list.length <= 3 ? probOffer(PS.q, PS.o) : '';
+  const offer = PS.q.trim() && list.length <= 3 ? probOffer(PS.q, PS.o, list.length ? tagged : -1) : '';
   if (!list.length) {
-    $('#paper-list').innerHTML = '<div class="empty-state"><p>No papers match these filters' + (PS.q ? ' and the search "' + esc(PS.q) + '"' : '') + '. Not every year held every round.</p>' + offer +
+    $('#paper-list').innerHTML = '<div class="empty-state"><p>' + (PS.q ? 'No papers found for "' + esc(PS.q.trim()) + '".' : 'No papers match these filters.') + '</p>' + offer +
       '<button type="button" class="btn ghost pressable" id="pl-reset">Clear filters</button></div>';
     $('#pl-reset').addEventListener('click', () => $('#pf-clear').click());
     bindProbOffer();
