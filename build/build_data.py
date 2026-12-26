@@ -346,6 +346,11 @@ PAPER_NOTES = {
     'BdPhO/Papers/9th_BdPhO_2019/Regional/Category_C/1701778827_Regional round set-4.pdf':
         'Filed as Category C set 4, but its problems are not those of the other Category C set 4 and are easier. '
         'It may be Category A set 4, which is missing from the archive.',
+    # bdpho.org lists this file as "Question set 7", but it is byte for byte the Set 8 file (1707912962, code .../C2)
+    # (Rokon, 2026-12-27: note only; both rows and their problems stay, so the figures keep matching the archive)
+    'BdPhO/Papers/8th_BdPhO_2018/Regional/Category_B/1707912930_Regional round Cat-B set-8.pdf':
+        'bdpho.org lists this file as set 7, but it is set 8 again: the same file as Set 8 (BDPHO/B/REG/SET8/18/C2). '
+        'The real set 7 is missing from the archive.',
 }
 for rel, note in PAPER_NOTES.items():
     if rel not in paper_index: fail(f'paper for a note not found: {rel}')
