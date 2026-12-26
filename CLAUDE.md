@@ -16,6 +16,7 @@ Read [README.md](README.md) first. It is the single source of truth for what the
 7. **Paper PDFs:** the organisers allowed them to be published (owner, 2026-12-05). They deploy with the site.
 8. **Report honestly.** Never call a crop "complete" or a sample "clean" without having looked at it on its full page.
 9. **Commit email:** commits must use the GitHub noreply address set in this repo's git config, or Vercel blocks the deploy ("couldn't find a Git account for the commit author").
+10. **A paper's old file path (`p.f`) is its permanent key on the site** (handover, 2026-12-25). The archive's papers were renamed to their codes, but learners' marks and sets, corrections, reports, `/papers/` addresses, the papers' order and the scripts' rules all depend on the old path. Never replace `p.f` with a code or a new name; keep `site/papers` under the old names. Scripts that open the archive's papers go through `build/archive_names.py` (`old()`, `real()`, `tag_rows()`), matching on the full path. The codes are the archive's own, not official: the site must keep saying so. Don't publish the temporary `SET4X` code. Don't run `find_pages.py`.
 
 ## The routine for every run (owner's instruction, 2026-12-04)
 

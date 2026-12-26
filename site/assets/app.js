@@ -39,7 +39,7 @@ const SLUG_CAT = {}; for (const o of OLYS) for (const c of A.cats[o]) SLUG_CAT[c
 const SLUG_TOPIC = {}; for (const t in TOPIC) SLUG_TOPIC[t.toLowerCase()] = t;
 const SLUG_SUB = {}; for (const t in SUB) SLUG_SUB[SUB[t].s.replace(/_/g, '')] = t;
 const roundLabel = r => A.roundLabel[r] || r;
-const ROUND_GROUP = { National: 'National', Regional: 'Regional', Divisional: 'Regional', Selection: 'Selection', Preliminary: 'Other', Sample: 'Other', Unstated: 'Other' };
+const ROUND_GROUP = { National: 'National', Regional: 'Regional', Divisional: 'Regional', Selection: 'Selection', Preliminary: 'Other', Sample: 'Other', Several: 'Other', Unstated: 'Other' };
 const ROUND_GROUP_LABEL = { National: 'National', Regional: 'Regional and divisional', Selection: 'Selection', Other: 'Other or not stated' };
 const PERIODS = { BdMO: ['2004-2009', '2010-2014', '2015-2019', '2020-2026'], BdPhO: ['2012-2017', '2018-2021', '2022-2026'] };
 const inPeriod = (y, per) => { if (!per) return true; if (!y) return false; const [a, b] = per.split('-').map(Number); return y >= a && y <= b; };
@@ -50,7 +50,7 @@ const ROWS = A.problems.map((r, i) => {
   const p = P[r[0]];
   const prim = r[4], sec = r[5];
   return { i, pi: r[0], p, o: p.o, y: p.y || null, cat: r[1], num: r[2], printed: r[3], prim, sec,
-    conf: r[6], st: r[7], dp: r[8], page: r[9], rep: r[10], pic: r[11] || null, round: p.r,
+    conf: r[6], st: r[7], dp: r[8], page: r[9], rep: r[10], pic: r[11] || null, code: r[12] || '', round: p.r,
     tPrim: new Set(prim.map(top)), tAll: new Set(prim.concat(sec).map(top)), tags: new Set(prim.concat(sec)) };
 });
 const TAGGED = ROWS.filter(r => r.st !== 'u');
@@ -522,7 +522,7 @@ function bindProbOffer() {
 
 /* ============================================================ PAPERS */
 const PS = { o: 'BdMO', y: '', r: '', c: '', region: '', kind: '', q: '', limit: 150, keepQ: false };
-const ROUND_TOKENS = { national: 'National', regional: 'Regional', divisional: 'Divisional', selection: 'Selection', preliminary: 'Preliminary', sample: 'Sample', unstated: 'Unstated' };
+const ROUND_TOKENS = { national: 'National', regional: 'Regional', divisional: 'Divisional', selection: 'Selection', preliminary: 'Preliminary', sample: 'Sample', several: 'Several', unstated: 'Unstated' };
 function applyPaperTokens(tokens) {
   if (!tokens.length && PS.keepQ) { PS.keepQ = false; return; }
   const keep = PS.keepQ; PS.keepQ = false;
@@ -540,14 +540,22 @@ const searchText = p => (p.o + ' ' + (p.y || '') + ' ' + roundLabel(p.r) + ' ' +
 P.forEach((p, i) => { p._s = searchText(p); p._i = i; p._w = new Set(p._s.split(/[^a-z0-9]+/)); });
 // a word of one or two letters ("C" in "Category C") must match a whole word; a longer one may match part of one
 const wordHit = (w, p) => (w.length <= 2 ? p._w.has(w) : p._s.includes(w));
+/* the archive's own codes (2026-12-25), such as BDMO/S/REG/DHK/19/Q5: a search word that starts with BDMO or BDPHO
+   and a slash or hyphen is a code, in any case. It matches whole parts from the start, so .../Q1 is not .../Q10. On
+   Papers a problem's code finds its paper; on Problems a paper's code finds its problems (a problem's code does not
+   always start with its file's: a file with several categories) */
+const codeWord = w => (/^(bdmo|bdpho)[/-]/.test(w) ? w.replace(/-/g, '/').replace(/\/+$/, '') : null);
+const codeHit = (w, code) => { const c = (code || '').toLowerCase(); return c === w || c.startsWith(w + '/'); };
+const PAPER_OF_CODE = {}; for (const r of ROWS) if (r.code) PAPER_OF_CODE[r.code.toLowerCase()] = r.pi;
 function paperMatches(s) {
   const words = (s.q || '').toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'question', 'questions'].includes(w));
+  const codes = words.map(codeWord);
   return P.filter(p => p.o === s.o &&
     (!s.y || (s.y === 'none' ? !p.y : String(p.y) === s.y)) &&
     (!s.r || p.r === s.r) && (!s.c || p.c === s.c) &&
     (!s.region || (p.regions || []).includes(s.region)) &&
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
-    words.every(w => wordHit(w, p)));
+    words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/')) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
 const PHONE = matchMedia('(max-width: 640px)');
 PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });
@@ -556,7 +564,7 @@ function renderPaperFilters() {
   const years = Array.from(new Set(mine.map(p => p.y).filter(Boolean))).sort((a, b) => b - a);
   const hasNone = mine.some(p => !p.y);
   const rounds = A.rounds.filter(r => mine.some(p => p.r === r));
-  const cats = A.cats[PS.o].concat(['SecHS', 'all']).filter(c => mine.some(p => p.c === c));
+  const cats = A.cats[PS.o].concat(['SecHS', 'all', 'unk']).filter(c => mine.some(p => p.c === c));
   const regionCount = {};
   mine.forEach(p => (p.regions || []).forEach(g => { regionCount[g] = (regionCount[g] || 0) + 1; }));
   const regions = Object.keys(regionCount).sort();
@@ -570,7 +578,7 @@ function renderPaperFilters() {
     '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catWithClasses(c)])), PS.c) + '</select>' +
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
     (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') + (PHONE.matches ? '</div></details>' : '') +
-    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
+    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code like BDMO/S/REG/DHK/19" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
     '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>';
   bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   for (const [id, key] of [['#pf-y', 'y'], ['#pf-r', 'r'], ['#pf-c', 'c'], ['#pf-g', 'region'], ['#pf-k', 'kind']]) {
@@ -640,7 +648,7 @@ function paperRow(p) {
   const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
   return '<li class="prow"><div><div class="t"><a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span></a></div>' +
-    (badge || bits.length ? '<div class="m">' + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
+    (badge || bits.length || p.code ? '<div class="m">' + (p.code ? '<span class="code" title="This archive\'s own code for the paper">' + esc(p.code) + '</span>' : '') + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
     (p.fixNote ? '<div class="m fixnote"><strong>Correction:</strong> ' + esc(p.fixNote) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
@@ -739,7 +747,7 @@ function baseRows(s, ignore) {
     (!s.y0 || (r.y && r.y >= +s.y0)) && (!s.y1 || (r.y && r.y <= +s.y1)) &&
     roundOk(r, s.rg) &&
     (!s.region || (r.p.regions || []).includes(s.region)) &&
-    (!s.q || qWords(s.q).every(w => wordHit(w, r.p))) &&
+    (!s.q || qWords(s.q).every(w => { const c = codeWord(w); return c ? codeHit(c, r.code) || codeHit(c, r.p.code) : wordHit(w, r.p); })) &&
     (!s.hideRep || !r.rep) &&
     (!s.pics || r.pic) &&
     (!s.status || (s.status === 'none' ? !markOf(r.key) : markOf(r.key) === s.status)));
@@ -813,7 +821,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
       '<div class="field"><label for="qf-y1">To</label><select id="qf-y1">' + options([['', 'Any year']].concat(years.map(y => [String(y), String(y)])), S.y1) + '</select></div>' +
       '<div class="field"><label for="qf-rg">Round</label><select id="qf-rg">' + options([['', 'All rounds']].concat(roundOpts.map(g => [g, roundName(g)])), S.rg) + '</select></div>' +
       (regionOpts.length ? '<div class="field"><label for="qf-region">Region</label><select id="qf-region">' + options([['', 'All regions']].concat(regionOpts.map(g => [g, g])), S.region) + '</select></div>' : '') +
-      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
+      '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi, or a code" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
     '<div class="frow">' +
@@ -1112,7 +1120,7 @@ function probCard(r) {
     (sameCat ? '' : '<span class="catname">' + esc(catLabel(r.cat)) + (catClasses(r.cat) ? ' <span class="cls">' + esc(catClasses(r.cat).replace('classes ', 'class ').replace(' and ', ' to ')) + '</span>' : '') + '</span>') + '</div>' +
     pictureOf(r) +
     (r.fixNote ? '<p class="fixnote"><strong>Correction:</strong> ' + esc(r.fixNote) + '</p>' : '') +
-    '<div class="tags">' + tags + '</div>' +
+    '<div class="tags">' + tags + (r.code ? '<span class="code" title="This archive\'s own code for the problem">' + esc(r.code) + '</span>' : '') + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
     '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
     (L ? L.cardActions(r) : '') +

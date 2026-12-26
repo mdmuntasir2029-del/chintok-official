@@ -44,7 +44,8 @@ for o, title in (('BdMO', 'BdMO, mathematics'), ('BdPhO', 'BdPhO, physics')):
         for p in ps:
             line = round_label(p['r']) + (', ' + p['det'] if p.get('det') else '') + ', ' + cat_label(p['c'])
             size = f' <small>({mb(p["size"])})</small>' if p.get('size') and A.get('local') else ''
-            body.append(f'<li><a href="{esc(href(p))}">{esc(line)}</a>{size}</li>')
+            code = f' <code>{esc(p["code"])}</code>' if p.get('code') else ''   # the archive's own code (2026-12-25)
+            body.append(f'<li><a href="{esc(href(p))}">{esc(line)}</a>{code}{size}</li>')
         body.append('</ul>')
     sections.append('\n'.join(body))
 
@@ -66,6 +67,7 @@ h3 {{ font-size: 18px; margin: 18px 0 4px; }}
 ul {{ margin: 0; padding-left: 20px; }}
 li {{ margin: 6px 0; }}
 small {{ color: #46527a; }}
+code {{ font: 14px ui-monospace, Consolas, monospace; color: #46527a; }}
 .note {{ background: #fff4d6; color: #6b4a00; padding: 10px 12px; }}
 </style>
 </head>
@@ -73,6 +75,7 @@ small {{ color: #46527a; }}
 <h1>All papers, simple list</h1>
 <p>Every paper in the Olympiad Paper Archive, newest first. This page works in any browser, with or without JavaScript. For problems by topic and the topic charts, open the <a href="./">full site</a>.</p>
 <p>Jump to <a href="#bdmo">BdMO</a> or <a href="#bdpho">BdPhO</a>. Last updated {esc(A['built'])}.</p>
+<p><small>The codes beside each paper, such as BDMO/S/REG/DHK/19, are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</small></p>
 <p class="note">Independent archive, not an official site. It is not run by, endorsed by or affiliated with BdMO, BdPhO or their organising committees.</p>
 {chr(10).join(sections)}
 </body>
