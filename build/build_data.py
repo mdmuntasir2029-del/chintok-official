@@ -319,6 +319,26 @@ for olympiad in ['BdMO', 'BdPhO']:
             paper_index[rel] = len(papers)
             papers.append(p)
 
+# damaged PDFs (Rokon, 2026-12-26): in the archive, but they do not open. The site shows a note in place of
+# "Open paper" and "Save offline", and leaves them out of saving a list offline. The files themselves stay as
+# they are. Matched on the full old path (another, working paper is also called 2011_bogra.pdf) and checked
+# against the code. A value of 1 means no working copy; a code names the paper that is a working copy.
+DAMAGED = {
+    'BdMO/Papers/2005/Divisional/_CategoryUnlabelledAtSource_or_AllCategories/2005_div_barishal.pdf': ('BDMO/ALL/DIV/BAR/05', 1),
+    'BdMO/Papers/2005/Divisional/_CategoryUnlabelledAtSource_or_AllCategories/2005_div_mymensingh.pdf': ('BDMO/ALL/DIV/MYM/05', 1),
+    'BdMO/Papers/2005/National/Primary/2005_national_primary.pdf': ('BDMO/ALL/DIV/DHK/05', 1),
+    'BdMO/Papers/2005/National/Junior/2005_national_junior.pdf': ('BDMO/J/NAT/05', 1),
+    'BdMO/Papers/2011/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/2011_rangpur.pdf': ('BDMO/ALL/REG/RNG/11', 1),
+    'BdMO/Papers/2011/_RoundUnlabelledAtSource/_CategoryUnlabelledAtSource_or_AllCategories/2011_bogra.pdf': ('BDMO/ALL/REG/BOG/11/C3', 'BDMO/ALL/REG/BOG/11'),
+}
+for rel, (code, see) in DAMAGED.items():
+    if rel not in paper_index: fail(f'damaged paper not found: {rel}')
+    p = papers[paper_index[rel]]
+    if p.get('code') != code: fail(f'damaged paper has code {p.get("code")}, expected {code}: {rel}')
+    if see != 1 and sum(1 for q in papers if q.get('code') == see and q['f'] not in DAMAGED) != 1:
+        fail(f'no single working copy with code {see} for {rel}')
+    p['damaged'] = see
+
 # ---------------------------------------------------------------- problems
 valid_top = {o: {t for t, _ in TOPICS[o]} for o in TOPICS}
 valid_tag = set()
@@ -548,6 +568,7 @@ open(os.path.join(SITE, 'data', 'archive.js'), 'w', encoding='ascii').write(js)
 
 print('papers:', len(papers), dict(Counter(p['o'] for p in papers)))
 print('kinds:', dict(Counter((p['o'], p['kind']) for p in papers)))
+print('damaged (no Open paper):', sum(1 for p in papers if p.get('damaged')))
 print('problems:', len(problems), '| page known:', dict(page_source), '| pictures:', sum(1 for p in problems if p[11]))
 for c in checks: print('  OK', c)
 print('totals:', json.dumps(totals))

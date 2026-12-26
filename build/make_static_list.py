@@ -45,6 +45,12 @@ for o, title in (('BdMO', 'BdMO, mathematics'), ('BdPhO', 'BdPhO, physics')):
             line = round_label(p['r']) + (', ' + p['det'] if p.get('det') else '') + ', ' + cat_label(p['c'])
             size = f' <small>({mb(p["size"])})</small>' if p.get('size') and A.get('local') else ''
             code = f' <code>{esc(p["code"])}</code>' if p.get('code') else ''   # the archive's own code (2026-12-25)
+            if p.get('damaged'):   # a damaged PDF: no link to it, a note instead (build_data.py's DAMAGED)
+                w = next((q for q in A['papers'] if q.get('code') == p['damaged'] and not q.get('damaged')), None) if isinstance(p['damaged'], str) else None
+                note = (f'This copy is damaged. <a href="{esc(href(w))}">A working copy</a> is available.' if w
+                        else 'This file is damaged and does not open. We are looking for a working copy.')
+                body.append(f'<li>{esc(line)}{code} <a href="{esc(p["url"])}">Source</a><br><span class="damaged">{note}</span></li>')
+                continue
             body.append(f'<li><a href="{esc(href(p))}">{esc(line)}</a>{code}{size}</li>')
         body.append('</ul>')
     sections.append('\n'.join(body))
@@ -69,6 +75,7 @@ li {{ margin: 6px 0; }}
 small {{ color: #46527a; }}
 code {{ font: 14px ui-monospace, Consolas, monospace; color: #46527a; }}
 .note {{ background: #fff4d6; color: #6b4a00; padding: 10px 12px; }}
+.damaged {{ display: inline-block; margin-top: 2px; padding-left: 8px; border-left: 2px solid #c8323c; font-size: 15px; }}
 </style>
 </head>
 <body>
