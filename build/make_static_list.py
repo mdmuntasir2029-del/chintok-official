@@ -51,7 +51,8 @@ for o, title in (('BdMO', 'BdMO, mathematics'), ('BdPhO', 'BdPhO, physics')):
                         else 'This file is damaged and does not open. We are looking for a working copy.')
                 body.append(f'<li>{esc(line)}{code} <a href="{esc(p["url"])}">Source</a><br><span class="damaged">{note}</span></li>')
                 continue
-            body.append(f'<li><a href="{esc(href(p))}">{esc(line)}</a>{code}{size}</li>')
+            note = f'<br><span class="pnote">Note: {esc(p["note"])}</span>' if p.get('note') else ''   # build_data.py's PAPER_NOTES
+            body.append(f'<li><a href="{esc(href(p))}">{esc(line)}</a>{code}{size}{note}</li>')
         body.append('</ul>')
     sections.append('\n'.join(body))
 
@@ -76,6 +77,7 @@ small {{ color: #46527a; }}
 code {{ font: 14px ui-monospace, Consolas, monospace; color: #46527a; }}
 .note {{ background: #fff4d6; color: #6b4a00; padding: 10px 12px; }}
 .damaged {{ display: inline-block; margin-top: 2px; padding-left: 8px; border-left: 2px solid #c8323c; font-size: 15px; }}
+.pnote {{ display: inline-block; margin-top: 2px; padding-left: 8px; border-left: 2px solid #b07d00; font-size: 15px; }}
 </style>
 </head>
 <body>
