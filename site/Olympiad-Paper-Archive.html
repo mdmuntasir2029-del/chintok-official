@@ -2246,7 +2246,7 @@ function queryNotes(q) {
   const drops = c.notes.filter(n => n.drop);
   if (c.notes.length) bits.push('<p class="qnote">Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
     drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join('') + '</p>');
-  for (const t of c.tips) bits.push('<p class="qtip"><span class="code">' + esc(t.after) + '</span> has no ' + esc(t.kind) + ' ' + esc(t.bad) + '. Try: <span class="qtries">' +
+  for (const t of c.tips) bits.push('<p class="qtip">No results found for ' + esc(t.kind) + ': "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
     t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '">' + esc(t.part[i]) + '</button>').join(' ') +
     (t.more ? ' <span class="muted">and ' + t.more + ' more</span>' : '') + '</span></p>');
   return bits.join('');
