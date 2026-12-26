@@ -163,6 +163,15 @@ p { margin: 0 0 14px; }
 .codetip .code { font-size: 14px; }
 .toolbar .codetip { flex-basis: 100%; }
 .hero .codetip { margin-top: 14px; }
+/* search corrections and code tips (2026-12-26): what was corrected, and what exists in place of a wrong part */
+.qnotes:empty { display: none; }
+.toolbar .qnotes { flex-basis: 100%; }
+.qnotes p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; padding-left: 10px; }
+.qnote { color: var(--ink2); border-left: 2px solid var(--line); }
+.qtip { color: var(--ink); border-left: 2px solid var(--red); }
+.qtries { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; vertical-align: middle; margin-top: 4px; }
+.qnotes .code { font-size: 14px; }
+.qtip .chip { min-height: 38px; font-size: 14px; font-family: ui-monospace, Consolas, monospace; }
 #set-codes { scroll-margin-top: calc(var(--navh, 66px) + 16px); }
 .codehelp > p { margin: 0 0 12px; }
 .codehelp .code { font-size: 14px; white-space: nowrap; }
@@ -312,6 +321,7 @@ p { margin: 0 0 14px; }
   #paper-filters .input { grid-column: 1 / -1; width: 100%; }
   #paper-filters .pfmore { grid-column: 1 / -1; order: 1; }
   #paper-filters .codetip { grid-column: 1 / -1; }
+  #paper-filters .qnotes { grid-column: 1 / -1; }
   #paper-filters .pfmore > summary { display: flex; }
   #paper-filters .pfsel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
   #paper-filters #pf-c { grid-column: 1 / -1; }

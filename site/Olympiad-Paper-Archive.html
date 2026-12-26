@@ -184,6 +184,15 @@ p { margin: 0 0 14px; }
 .codetip .code { font-size: 14px; }
 .toolbar .codetip { flex-basis: 100%; }
 .hero .codetip { margin-top: 14px; }
+/* search corrections and code tips (2026-12-26): what was corrected, and what exists in place of a wrong part */
+.qnotes:empty { display: none; }
+.toolbar .qnotes { flex-basis: 100%; }
+.qnotes p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; padding-left: 10px; }
+.qnote { color: var(--ink2); border-left: 2px solid var(--line); }
+.qtip { color: var(--ink); border-left: 2px solid var(--red); }
+.qtries { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; vertical-align: middle; margin-top: 4px; }
+.qnotes .code { font-size: 14px; }
+.qtip .chip { min-height: 38px; font-size: 14px; font-family: ui-monospace, Consolas, monospace; }
 #set-codes { scroll-margin-top: calc(var(--navh, 66px) + 16px); }
 .codehelp > p { margin: 0 0 12px; }
 .codehelp .code { font-size: 14px; white-space: nowrap; }
@@ -333,6 +342,7 @@ p { margin: 0 0 14px; }
   #paper-filters .input { grid-column: 1 / -1; width: 100%; }
   #paper-filters .pfmore { grid-column: 1 / -1; order: 1; }
   #paper-filters .codetip { grid-column: 1 / -1; }
+  #paper-filters .qnotes { grid-column: 1 / -1; }
   #paper-filters .pfmore > summary { display: flex; }
   #paper-filters .pfsel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
   #paper-filters #pf-c { grid-column: 1 / -1; }
@@ -1481,6 +1491,7 @@ span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
           </tbody>
         </table>
         <p><strong>Searching:</strong> slashes or hyphens, capitals or not: <span class="code">bdmo-s-reg-dhk-19</span> works too. A shorter code finds everything under it: <span class="code">BDMO/S/REG/DHK</span> finds every Secondary Dhaka Regional. On Papers, a problem's code finds its paper; on Problems, a paper's code finds its problems.</p>
+        <p><strong>Slips:</strong> small typing slips are put right, and the page says what it changed: <span class="code">BMDO</span> for BDMO, <span class="code">RGE</span> for REG, words such as <span class="code">regional</span>, <span class="code">dhaka</span> or <span class="code">2019</span> for their parts, and a code typed with both hyphens and slashes becomes all slashes. A part that does not exist gets a tip with what does, for example the years held for that round and place. A code of the other olympiad switches to it.</p>
         <p>These codes are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</p>
       </div>
     </div>
@@ -1966,8 +1977,8 @@ function renderHome() {
 }
 $('#home-search').addEventListener('submit', e => {
   e.preventDefault();
-  const q = $('#home-q').value.trim();
-  const lq = q.toLowerCase();
+  const q = slashCodes($('#home-q')).trim();
+  const lq = cleanQuery(q).q.toLowerCase();
   PS.q = q;
   if (/bdpho|physics/.test(lq)) PS.o = 'BdPhO'; else if (/bdmo|math/.test(lq)) PS.o = 'BdMO';
   else {
@@ -2002,6 +2013,7 @@ const SEARCH_PHRASES = (() => {
   return L.sort((a, b) => b[0].length - a[0].length);   // the longest phrase wins ("higher secondary" before "secondary")
 })();
 function probQuery(q, o) {
+  q = cleanQuery(q).q;   // typos corrected first, as in every search
   const st = { o, c: '', tops: [], sub: '', y0: '', y1: '', rg: '', q: '' };
   // a code (BDMO/S/REG/DHK/19, or with hyphens) stays whole and sets the olympiad; other words split at punctuation
   const ws = [], left = [], years = [];
@@ -2074,8 +2086,171 @@ const wordHit = (w, p) => (w.length <= 2 ? p._w.has(w) : p._s.includes(w));
 const codeWord = w => (/^(bdmo|bdpho)[/-]/.test(w) ? w.replace(/-/g, '/').replace(/\/+$/, '') : null);
 const codeHit = (w, code) => { const c = (code || '').toLowerCase(); return c === w || c.startsWith(w + '/'); };
 const PAPER_OF_CODE = {}; for (const r of ROWS) if (r.code) PAPER_OF_CODE[r.code.toLowerCase()] = r.pi;
+/* a category copy of an all-categories file has no problems of its own: they are tagged on the file it was cut from,
+   under codes that start with the copy's code (BDMO/S/REG/DHK/19/Q1 sits in BDMO/ALL/REG/DHK/19). Its row counts
+   them by code, and links to them (2026-12-26) */
+const BY_CODE = {}; for (const r of TAGGED) if (r.code) { const k = r.code.toLowerCase().replace(/\/[^/]+$/, ''); (BY_CODE[k] = BY_CODE[k] || []).push(r); }
+const codeRows = p => (!p.n && p.code && BY_CODE[p.code.toLowerCase()]) || [];
+function openCodeProblems(code) {
+  SEP_NOTE = { q: null, words: [] };
+  const p = P.find(x => x.code === code) || {};
+  Object.assign(QS, QS_CLEAR, { o: p.o || QS.o, q: code, limit: 48 });
+  location.hash = 'problems';
+  setTimeout(syncProbHash, 0);
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-pcode]'); if (!a) return; e.preventDefault(); openCodeProblems(a.dataset.pcode); });
+
+/* ------------------------------------------------------------ search corrections (2026-12-26)
+   Before a search runs, minor typos are corrected and the page says so (cleanQuery). A code is read part by part
+   against the codes that exist: a part written out ("national", "dhaka", "2019", "Q05") or one letter off is put
+   right; a part that does not exist gets a tip naming it and what exists in its place. A code typed with both
+   hyphens and slashes is changed to slashes in the search box itself (slashCodes). */
+const SEARCH_TYPOS = {
+  // olympiads
+  bmdo: 'bdmo', bdom: 'bdmo', dbmo: 'bdmo', bdmoo: 'bdmo', bdm0: 'bdmo', bpho: 'bdpho', bdpo: 'bdpho', bdpoh: 'bdpho', bpdho: 'bdpho', bdhpo: 'bdpho', dbpho: 'bdpho', bdph0: 'bdpho',
+  // places: old spellings and slips
+  barisal: 'barishal', chittagong: 'chattogram', chattagram: 'chattogram', chottogram: 'chattogram', comilla: 'cumilla', bogra: 'bogura', jessore: 'jashore',
+  rajshai: 'rajshahi', rajshani: 'rajshahi', sylet: 'sylhet', silhet: 'sylhet', mymensing: 'mymensingh', mymenshingh: 'mymensingh', moymonsingh: 'mymensingh',
+  rongpur: 'rangpur', dhakka: 'dhaka', daka: 'dhaka', khulana: 'khulna', dinajpure: 'dinajpur', noakhal: 'noakhali', jhalokati: 'jhalokathi', narayangonj: 'narayanganj', gazipure: 'gazipur',
+  // topics
+  geomtry: 'geometry', geometery: 'geometry', geomatry: 'geometry', geometri: 'geometry', algebar: 'algebra', algerba: 'algebra', algibra: 'algebra',
+  combinatorix: 'combinatorics', combinatorcs: 'combinatorics', combanitorics: 'combinatorics', combinotorics: 'combinatorics', combinatrics: 'combinatorics',
+  nubmer: 'number', numbr: 'number', numer: 'number', thoery: 'theory', theroy: 'theory', thery: 'theory', arithmatic: 'arithmetic', arithmetics: 'arithmetic',
+  mechancis: 'mechanics', mecanics: 'mechanics', electrcity: 'electricity', electricty: 'electricity', elecricity: 'electricity', magnetisim: 'magnetism', magnatism: 'magnetism',
+  optcs: 'optics', thermel: 'thermal', termal: 'thermal', modren: 'modern', wavs: 'waves',
+  // rounds and categories
+  nationl: 'national', natinal: 'national', regionl: 'regional', reginal: 'regional', divisonal: 'divisional', divisinal: 'divisional',
+  primay: 'primary', pimary: 'primary', primery: 'primary', junoir: 'junior', junier: 'junior', secondry: 'secondary', seconday: 'secondary', secondery: 'secondary', higer: 'higher', hiegher: 'higher', catagory: 'category', categroy: 'category'
+};
+const CODE_WORD = {
+  1: { primary: 'p', junior: 'j', secondary: 's', highersecondary: 'hs', higher: 'hs', hsc: 'hs', cata: 'a', catb: 'b', catc: 'c', catd: 'd', categorya: 'a', categoryb: 'b', categoryc: 'c', categoryd: 'd' },
+  2: { national: 'nat', regional: 'reg', divisional: 'div', selection: 'sel', preliminary: 'pre', sample: 'sam', unstated: 'unk' }
+};
+const isYearPart = t => /^(\d\d|unk)$/.test(t);
+const PLACE_WORD = {};
+for (const p of P) if (p.code && p.regions && p.regions.length === 1) {
+  const part = p.code.toLowerCase().split('/')[3];
+  if (part && !isYearPart(part)) PLACE_WORD[p.regions[0].toLowerCase().replace(/[^a-z0-9]/g, '')] = part;
+}
+const CODE_KIDS = new Map();   // a code's first parts -> the parts that follow them in some code
+for (const c of new Set(P.map(p => p.code).concat(ROWS.map(r => r.code)).filter(Boolean).map(c => c.toLowerCase()))) {
+  const parts = c.split('/');
+  parts.forEach((x, i) => { const k = parts.slice(0, i).join('/'); if (!CODE_KIDS.has(k)) CODE_KIDS.set(k, new Set()); CODE_KIDS.get(k).add(x); });
+}
+// edit distance, a swap of two neighbours counting as one
+function typoDist(a, b) {
+  const d = [];
+  for (let i = 0; i <= a.length; i++) d[i] = [i];
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+const partKind = (i, parts) => i === 0 ? 'olympiad' : i === 1 ? 'category' : i === 2 ? 'round'
+  : parts.slice(3, i).some(isYearPart) ? 'problem number' : isYearPart(parts[i]) || /^\d+$/.test(parts[i]) ? 'year' : 'place or set';
+const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+/* one search word that looks like a code -> { code, notes, tip }, or null when it is not a code */
+function fixCode(word) {
+  const w = word.toLowerCase();
+  if (!/[/\\_.|-]/.test(w)) return null;
+  const parts = w.split(/[/\\_.|-]+/).filter(Boolean);
+  if (!parts.length) return null;
+  const notes = [], up = s => s.toUpperCase();
+  if (!['bdmo', 'bdpho'].includes(parts[0])) {
+    const near = ['bdmo', 'bdpho'].filter(o => typoDist(parts[0], o) <= 1);
+    const to = SEARCH_TYPOS[parts[0]] || (near.length === 1 ? near[0] : null);
+    if (!to || !['bdmo', 'bdpho'].includes(to)) return null;
+    notes.push({ from: up(parts[0]), to: up(to) }); parts[0] = to;
+  }
+  if (/[\\_.|]|\/\/|--/.test(w)) notes.push({ from: word, to: up(parts.join('/')), sep: 1 });
+  let tip = null;
+  for (let i = 1; i < parts.length; i++) {
+    const before = parts.slice(0, i).join('/'), kids = CODE_KIDS.get(before);
+    if (!kids) break;
+    let t = parts[i];
+    if (kids.has(t)) continue;
+    const kind = partKind(i, parts);
+    const word2 = SEARCH_TYPOS[t] || t;
+    const tries = [CODE_WORD[i] && CODE_WORD[i][word2], kind === 'place or set' ? PLACE_WORD[word2] : null,
+      /^(19|20)\d\d$/.test(t) ? t.slice(2) : null, /^(q|pos)0+\d/.test(t) ? t.replace(/^(q|pos)0+/, '$1') : null,
+      /^(p|problem|prob)\d+$/.test(t) ? t.replace(/^\D+/, 'q') : null].filter(x => x && kids.has(x));
+    // one letter off, only for words (a wrong year or number is not guessed)
+    const same = [...kids].filter(k => kind !== 'year' && kind !== 'problem number' ? !isYearPart(k) : true);
+    const near = /[a-z]/.test(t) && t.length >= 3 && kind !== 'problem number' ? same.filter(k => k.length >= 2 && typoDist(t, k) <= 1) : [];
+    const to = tries[0] || (near.length === 1 ? near[0] : null);
+    if (to) { notes.push({ from: up(t), to: up(to) }); parts[i] = to; continue; }
+    const pool = (kind === 'year' ? same.filter(isYearPart) : kind === 'place or set' ? same.filter(k => !isYearPart(k)) : same);
+    const CAT_ORDER = ['p', 'j', 's', 'hs', 'a', 'b', 'c', 'd', 'shs', 'all', 'unk'], co = x => (CAT_ORDER.indexOf(x) + 1) || 99;
+    const opts = (pool.length ? pool : [...kids]).sort(kind === 'category' ? (a, b) => co(a) - co(b)   // categories in the site's own order
+      : (a, b) => typoDist(t, a) - typoDist(t, b) || natural(a, b));
+    tip = { word, kind, bad: up(t), after: up(before), opts: opts.slice(0, 8).map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: opts.slice(0, 8).map(up) };
+    break;
+  }
+  return { code: parts.join('/'), notes, tip };
+}
+// the search that was just changed from hyphens and slashes to slashes, and the one that switched olympiad: their notes
+// show while the search stays as it is
+let SEP_NOTE = { q: null, words: [] }, SWITCH_NOTE = { q: null, o: '' };
+const QCLEAN = new Map();
+function cleanQuery(q) {
+  q = q || '';
+  if (QCLEAN.has(q)) return QCLEAN.get(q);
+  const out = [], notes = [], tips = [];
+  for (const w of q.split(/\s+/).filter(Boolean)) {
+    const lw = w.toLowerCase();
+    const c = fixCode(w);
+    if (c) { out.push(c.code); notes.push(...c.notes); if (c.tip) tips.push(c.tip); continue; }
+    if (SEARCH_TYPOS[lw]) { out.push(SEARCH_TYPOS[lw]); notes.push({ from: w, to: SEARCH_TYPOS[lw] }); continue; }
+    out.push(w);
+  }
+  const r = { q: out.join(' '), notes, tips };
+  if (QCLEAN.size > 200) QCLEAN.clear();
+  QCLEAN.set(q, r);
+  return r;
+}
+// a code typed with both hyphens and slashes becomes all slashes, in the box itself (same length, so the caret stays)
+function slashCodes(el) {
+  const v = el.value;
+  const words = [];
+  const nv = v.replace(/\S+/g, w => (/^[a-z0-9]{3,6}[/-]/i.test(w) && w.includes('-') && w.includes('/') ? (words.push(w.replace(/-/g, '/').toUpperCase()), w.replace(/-/g, '/')) : w));
+  if (nv !== v) {
+    const a = el.selectionStart, b = el.selectionEnd; el.value = nv; try { el.setSelectionRange(a, b); } catch (e) { /* not focused */ }
+    SEP_NOTE = { q: nv, words };
+  }
+  return nv;
+}
+// the olympiad of the code in a search, when it has codes of one olympiad only
+function codeOlympiad(q) {
+  const os = new Set(cleanQuery(q).q.toLowerCase().split(/\s+/).map(w => (/^bdpho\//.test(w) ? 'BdPhO' : /^bdmo\//.test(w) ? 'BdMO' : '')).filter(Boolean));
+  return os.size === 1 ? [...os][0] : '';
+}
+// what was corrected, and the tips for a code that does not exist
+function queryNotes(q) {
+  const c = cleanQuery(q);
+  const bits = [];
+  if (SWITCH_NOTE.q === q) bits.push('<p class="qnote">Switched to ' + esc(SWITCH_NOTE.o) + ', the olympiad of the code you typed.</p>');
+  if (SEP_NOTE.q === q) bits.push('<p class="qnote">Changed the hyphens to slashes: ' + SEP_NOTE.words.map(s => '<span class="code">' + esc(s) + '</span>').join(', ') + '.</p>');
+  const fixes = c.notes.filter(n => !n.sep), seps = c.notes.filter(n => n.sep);
+  if (fixes.length) bits.push('<p class="qnote">Corrected ' + fixes.map(n => '"' + esc(n.from) + '" to "' + esc(n.to) + '"').join(', ') + ' in your search.</p>');
+  if (seps.length) bits.push('<p class="qnote">Read ' + seps.map(n => '"' + esc(n.from) + '" as <span class="code">' + esc(n.to) + '</span>').join(', ') + '.</p>');
+  for (const t of c.tips) bits.push('<p class="qtip">This ' + esc(t.kind) + ' does not exist: "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
+    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '">' + esc(t.part[i]) + '</button>').join(' ') +
+    (t.more ? ' <span class="muted">and ' + t.more + ' more</span>' : '') + '</span></p>');
+  return bits.join('');
+}
+// a tip's suggestion replaces the word in the search box it came from, and searches again
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-qfrom]'); if (!b) return;
+  let box = b.parentElement; while (box && !box.querySelector('input[type="search"]')) box = box.parentElement;
+  const el = box && box.querySelector('input[type="search"]'); if (!el) return;
+  el.value = el.value.split(/(\s+)/).map(t => (t === b.dataset.qfrom ? b.dataset.qto : t)).join('');
+  el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
 function paperMatches(s) {
-  const words = (s.q || '').toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'question', 'questions'].includes(w));
+  const words = cleanQuery(s.q).q.toLowerCase().split(/\s+/).filter(w => w && !['bdmo', 'bdpho', 'paper', 'papers', 'question', 'questions'].includes(w));
   const codes = words.map(codeWord);
   return P.filter(p => p.o === s.o &&
     (!s.y || (s.y === 'none' ? !p.y : String(p.y) === s.y)) &&
@@ -2108,13 +2283,21 @@ function renderPaperFilters() {
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
     (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') + (PHONE.matches ? '</div></details>' : '') +
     '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
-    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>' + CODE_TIP;
+    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>' + CODE_TIP + '<div class="qnotes" id="pf-qnote" aria-live="polite"></div>';
   bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   for (const [id, key] of [['#pf-y', 'y'], ['#pf-r', 'r'], ['#pf-c', 'c'], ['#pf-g', 'region'], ['#pf-k', 'kind']]) {
     const el = $(id); if (el) el.addEventListener('change', () => { PS[key] = el.value; PS.limit = 150; syncPaperHash(); renderPaperList(); });
   }
   let t = null;
-  $('#pf-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { PS.q = e.target.value; PS.limit = 150; renderPaperList(); }, 120); });
+  $('#pf-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => {
+    PS.q = slashCodes(e.target); PS.limit = 150;
+    const co = codeOlympiad(PS.q);   // a code of the other olympiad switches to it, and the page says so
+    if (co && co !== PS.o) {
+      PS.o = co; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; SWITCH_NOTE = { q: PS.q, o: co };
+      syncPaperHash(); renderPapers();
+      const el = $('#pf-q'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+    } else renderPaperList();
+  }, 120); });
   $('#pf-clear').addEventListener('click', () => { PS.y = PS.r = PS.c = PS.region = PS.kind = PS.q = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   placeThumb($('#pf-o'), false);
   if ($('#pf-more')) $('#pf-more').addEventListener('toggle', e => { PS.moreOpen = e.target.open; });
@@ -2133,7 +2316,11 @@ function renderPaperList() {
   list.sort((a, b) => (b.y || 0) - (a.y || 0) || A.rounds.indexOf(a.r) - A.rounds.indexOf(b.r) ||
     (a.det || '').localeCompare(b.det || '', 'en', { numeric: true }) || catOrder(a.c) - catOrder(b.c) || a.name.localeCompare(b.name));
   $('#paper-count').textContent = plural(list.length, 'paper');
-  const tagged = list.reduce((s, p) => s + p.n, 0);
+  // a category copy's problems are counted by code, once, even when the file they are tagged on is listed too
+  const inList = new Set(list.map(p => p._i)), extra = new Set();
+  list.forEach(p => codeRows(p).forEach(r => { if (!inList.has(r.pi)) extra.add(r.i); }));
+  const tagged = list.reduce((s, p) => s + p.n, 0) + extra.size;
+  if ($('#pf-qnote')) $('#pf-qnote').innerHTML = queryNotes(PS.q);
   $('#paper-hint').textContent = list.length ? fmt(tagged) + ' tagged problems in these papers.' : '';
   const savable = list.filter(p => !p.damaged);   // a damaged PDF is never saved, nor counted in the size
   const unsaved = SW_OK ? savable.filter(p => !SAVED.has(paperPath(p))) : [];
@@ -2175,7 +2362,9 @@ function paperRow(p) {
   const [kl, kc] = KIND[p.kind];
   // the badge only appears when it changes how much to trust the file: official is the default
   const badge = kc === 'off' ? '' : '<span class="badge ' + kc + '">' + esc(kl) + '</span>';
-  const bits = provenance(p).concat(p.n ? [] : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
+  const byCode = codeRows(p);
+  const bits = provenance(p).concat(p.n ? [] : byCode.length ? ['problems tagged in ' + P[byCode[0].pi].code]
+    : [p.copies ? 'problems are listed under each category' : 'no tagged problems']);
   // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
   const title = esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span>';
   return '<li class="prow' + (p.damaged ? ' is-damaged' : '') + '"><div><div class="t">' + (p.damaged ? '<span class="plink">' + title + '</span>'
@@ -2184,7 +2373,8 @@ function paperRow(p) {
     (p.damaged ? damagedNote(p) : '') +
     (p.fixNote ? '<div class="m fixnote"><strong>Correction:</strong> ' + esc(p.fixNote) + '</div>' : '') + '</div>' +
     // where the paper was first published sits with the actions, so a row without notes stays one line
-    '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>' : '') +
+    '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>'
+      : byCode.length ? '<a class="tlink" href="#problems" data-pcode="' + esc(p.code) + '">' + plural(byCode.length, 'problem') + '</a>' : '') +
       (A.local || p.damaged ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') +
     (p.damaged ? '' : '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p)) + '</div></li>';
 }
@@ -2280,7 +2470,7 @@ function baseRows(s, ignore) {
     (!s.y0 || (r.y && r.y >= +s.y0)) && (!s.y1 || (r.y && r.y <= +s.y1)) &&
     roundOk(r, s.rg) &&
     (!s.region || (r.p.regions || []).includes(s.region)) &&
-    (!s.q || qWords(s.q).every(w => { const c = codeWord(w); return c ? codeHit(c, r.code) || codeHit(c, r.p.code) : wordHit(w, r.p); })) &&
+    (!s.q || qWords(cleanQuery(s.q).q).every(w => { const c = codeWord(w); return c ? codeHit(c, r.code) || codeHit(c, r.p.code) : wordHit(w, r.p); })) &&
     (!s.hideRep || !r.rep) &&
     (!s.pics || r.pic) &&
     (!s.status || (s.status === 'none' ? !markOf(r.key) : markOf(r.key) === s.status)));
@@ -2357,7 +2547,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi, or a code" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
-    CODE_TIP +
+    CODE_TIP + '<div class="qnotes" aria-live="polite">' + queryNotes(S.q) + '</div>' +
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (S.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (S.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +
@@ -2386,7 +2576,11 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort'); bindSel('#qf-status', 'status');
   let qt = null;
   $('#qf-q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => {
-    S.q = e.target.value; S.limit = 48; onChange('q');
+    S.q = slashCodes(e.target); S.limit = 48;
+    // a code of the other olympiad switches to it (its filters start afresh), and the page says so
+    const co = codeOlympiad(S.q);
+    if (co && co !== S.o) { S.o = co; S.c = S.sub = ''; S.tops = []; S.mode = 'all'; S.paper = null; S.y0 = S.y1 = S.rg = S.region = ''; SWITCH_NOTE = { q: S.q, o: co }; onChange(); }
+    else onChange('q');
     const el = $('#qf-q'); el.focus(); el.setSelectionRange(el.value.length, el.value.length);   // the filters redraw: keep typing in place
   }, 200); });
   const mainEl = $('#qf-main'); if (mainEl) mainEl.addEventListener('change', e => { S.main = e.target.checked; rerender(); });
