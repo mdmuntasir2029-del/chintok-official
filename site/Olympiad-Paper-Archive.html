@@ -180,6 +180,16 @@ p { margin: 0 0 14px; }
 .msgform .repmsg:empty { display: none; }
 .msgform p.small { margin: 0; }
 .helplist > ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.codetip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 15px; color: var(--ink2); }
+.codetip .code { font-size: 14px; }
+.toolbar .codetip { flex-basis: 100%; }
+.hero .codetip { margin-top: 14px; }
+#set-codes { scroll-margin-top: calc(var(--navh, 66px) + 16px); }
+.codehelp > p { margin: 0 0 12px; }
+.codehelp .code { font-size: 14px; white-space: nowrap; }
+.codeparts { margin: 4px 0 16px; }
+.codeparts th, .codeparts td { vertical-align: top; text-align: left; }
+.codeparts td:nth-child(2) { white-space: nowrap; }
 .navlinks .short { display: none; }
 @media (max-width: 860px) { .navlinks .long { display: none; } .navlinks .short { display: inline; } }
 @media (max-width: 800px) { .navlinks a { padding: 0 11px; } }
@@ -322,6 +332,7 @@ p { margin: 0 0 14px; }
   #paper-filters #pf-clear { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; }
   #paper-filters .input { grid-column: 1 / -1; width: 100%; }
   #paper-filters .pfmore { grid-column: 1 / -1; order: 1; }
+  #paper-filters .codetip { grid-column: 1 / -1; }
   #paper-filters .pfmore > summary { display: flex; }
   #paper-filters .pfsel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
   #paper-filters #pf-c { grid-column: 1 / -1; }
@@ -1088,10 +1099,11 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
       <h1 class="display" id="h-home" data-sfield="heading">Bangladesh olympiad <span class="nw">past papers,</span> <span class="nw">all in one place.</span></h1>
       <p class="lede" data-sfield="lede">BdMO and BdPhO papers sorted by year, round and category, with every readable problem tagged by topic. Free for students, coaches and organisers.</p>
       <form class="search" id="home-search" role="search">
-        <label class="sr" for="home-q">Search papers by year, region or round</label>
+        <label class="sr" for="home-q">Search papers by year, region, round or code</label>
         <input id="home-q" type="search" placeholder="e.g. 2019 Rajshahi" autocomplete="off" enterkeyhint="search">
         <button class="btn pressable" type="submit">Find papers</button>
       </form>
+      <p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>
       <nav class="quick" id="home-quick" aria-label="Browse problems by topic"></nav>
       <p class="facts" id="home-facts"><span class="loadmsg">Loading the archive...</span></p>
     </div>
@@ -1385,14 +1397,9 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
       <details><summary data-sfield="q9">Some papers are missing. Can I help?</summary>
         <div data-sfield="a9" data-rich><p>Yes. The <a href="#about">About page</a> lists every paper the archive knows is missing or incomplete. Corrections and missing papers are welcome.</p></div></details>
       <details><summary>What do the codes such as BDMO/S/REG/DHK/19 mean?</summary>
-        <p>Every paper and problem has a code, read from left to right: the olympiad, the category, the round, the place or set (left out when there is none), the year, and for a problem its number. BDMO/S/REG/DHK/19/Q5 is problem 5 of the BdMO 2019 Dhaka Regional, Secondary.</p>
-        <ul>
-          <li>Category: P, J, S and HS for Primary, Junior, Secondary and Higher Secondary; A to D for the BdPhO categories; ALL for one file with every category; UNK when it is not stated.</li>
-          <li>Round: NAT national, REG regional, DIV divisional, SEL selection, PRE preliminary, SAM sample questions, ALL several rounds in one file, UNK not stated.</li>
-          <li>Year: the season named in the paper's heading, as two digits.</li>
-          <li>The end of a problem's code: Q5 is problem 5; POS5 means fifth among the readable problems, where the printed number could not be read; C2 marks a second copy of the same paper.</li>
-        </ul>
-        <p>Search for a code on Papers or Problems, with slashes or hyphens, in capitals or not. These codes are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</p></details>
+        <p>Every paper and problem has a code, read from left to right: the olympiad, the category, the round, the place or set, the year, and for a problem its number. BDMO/S/REG/DHK/19/Q5 is problem 5 of the BdMO 2019 Dhaka Regional, Secondary. You can search for a code on the home page, Papers or Problems.</p>
+        <p>These codes are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</p>
+        <p><a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p></details>
       <div class="faqmore" data-sfield="more" data-list></div>
       <details><summary>Is this an official site?</summary>
         <p>No. It is an independent archive made by a student, not run by, endorsed by or affiliated with BdMO, BdPhO or their organising committees. For official notices, use matholympiad.org.bd and bdpho.org.</p></details>
@@ -1446,11 +1453,32 @@ body[data-view="me"] .acctbtn.in .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4p
     <div class="setblock">
       <h2 class="h3" data-sfield="help_heading">Help</h2>
       <div class="helplist" data-sfield="help" data-rich><ul>
-        <li><strong>Finding papers and problems:</strong> use Papers, Problems and Topic frequency at the top of every page. Point at Problems (on a phone, tap it once) for the custom worksheet and the timed test. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
+        <li><strong>Finding papers and problems:</strong> use Papers, Problems and Topic frequency at the top of every page, or search for a paper's or problem's code (see <a href="#settings-codes">How the codes work</a>, below). Point at Problems (on a phone, tap it once) for the custom worksheet and the timed test. The menu button (three lines) in the top-left corner holds About, the FAQ and this page.</li>
         <li><strong>A problem looks wrong:</strong> press "Report a mistake" under it; choose "Suggest a different topic" there if its topics are wrong. You can also report it from this page, <a href="#settings-report">above</a>.</li>
         <li><strong>A paper is missing:</strong> the <a href="#about">About page</a> lists the ones the archive knows about.</li>
         <li><strong>Where the papers come from and how topics were tagged:</strong> see the <a href="#faq">FAQ</a>.</li>
       </ul></div>
+    </div>
+
+    <div class="setblock" id="set-codes">
+      <h2 class="h3">How the codes work</h2>
+      <p class="small muted sub">Every paper and problem has a code. Type one into the search on the home page, Papers or Problems to go straight to it.</p>
+      <div class="codehelp">
+        <p>A code is read from left to right. <span class="code">BDMO/S/REG/DHK/19/Q5</span> is problem 5 of the BdMO 2019 Dhaka Regional, Secondary:</p>
+        <table class="codeparts">
+          <thead><tr><th scope="col">Part</th><th scope="col">Here</th><th scope="col">What it can be</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Olympiad</th><td><span class="code">BDMO</span></td><td><span class="code">BDMO</span> or <span class="code">BDPHO</span>.</td></tr>
+            <tr><th scope="row">Category</th><td><span class="code">S</span></td><td><span class="code">P</span>, <span class="code">J</span>, <span class="code">S</span>, <span class="code">HS</span>: Primary, Junior, Secondary, Higher Secondary. <span class="code">A</span> to <span class="code">D</span>: the BdPhO categories. <span class="code">SHS</span>: Secondary and Higher Secondary together. <span class="code">ALL</span>: one file with every category. <span class="code">UNK</span>: not stated.</td></tr>
+            <tr><th scope="row">Round</th><td><span class="code">REG</span></td><td><span class="code">NAT</span> national, <span class="code">REG</span> regional, <span class="code">DIV</span> divisional, <span class="code">SEL</span> selection, <span class="code">PRE</span> preliminary, <span class="code">SAM</span> sample questions, <span class="code">ALL</span> several rounds in one file, <span class="code">UNK</span> not stated.</td></tr>
+            <tr><th scope="row">Place or set</th><td><span class="code">DHK</span></td><td>The place, such as <span class="code">DHK</span> for Dhaka or <span class="code">DHK1</span> for Dhaka 1; places that sat one paper are joined, as in <span class="code">CTGCUM</span> for Chattogram and Cumilla. <span class="code">SET1</span> to <span class="code">SET8</span> and <span class="code">SAM1</span> to <span class="code">SAM8</span> are question sets. Left out when the paper names none.</td></tr>
+            <tr><th scope="row">Year</th><td><span class="code">19</span></td><td>The season named in the paper's heading, as two digits; <span class="code">UNK</span> when it is not given.</td></tr>
+            <tr><th scope="row">End</th><td><span class="code">Q5</span></td><td>Nothing for a paper. <span class="code">Q5</span>: problem 5. <span class="code">POS5</span>: fifth among the readable problems, where the printed number could not be read. <span class="code">SOL</span>: official solutions. <span class="code">C2</span>, <span class="code">C3</span>: a further copy of the same paper.</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Searching:</strong> slashes or hyphens, capitals or not: <span class="code">bdmo-s-reg-dhk-19</span> works too. A shorter code finds everything under it: <span class="code">BDMO/S/REG/DHK</span> finds every Secondary Dhaka Regional. On Papers, a problem's code finds its paper; on Problems, a paper's code finds its problems.</p>
+        <p>These codes are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -1659,6 +1687,13 @@ const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'f
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
 if (!PLAN_ON) $$('[data-nav="study-plan"]').forEach(a => a.remove());
 let current = null;
+// the boxes above a Settings section fill in after it opens: keep the section in place for a moment, unless the reader scrolls
+function scrollToSpot(el) {
+  let stop = false; const quit = () => { stop = true; };
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, quit, { once: true, passive: true }));
+  [0, 250, 600, 1200].forEach(ms => setTimeout(() => { if (!stop) el.scrollIntoView({ block: 'start' }); }, ms));
+  setTimeout(() => { ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(t => removeEventListener(t, quit)); }, 1300);
+}
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
   if (h.startsWith('study-plan')) return { view: PLAN_ON ? 'study-plan' : 'home', tokens: [] };
@@ -1687,7 +1722,8 @@ function route() {
   if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
-  if (view === 'settings' && tokens[0] === 'report') requestAnimationFrame(() => $('#set-report').scrollIntoView({ block: 'start' }));
+  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes' }[tokens[0]];
+  if (spot) scrollToSpot($(spot));
   else if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
   // the title template and site name can be changed in the admin panel (Global settings)
@@ -2030,6 +2066,8 @@ function paperMatches(s) {
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
     words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/')) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
+// the search panels say that codes can be searched, and link to the Help page's explanation
+const CODE_TIP = '<p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>';
 const PHONE = matchMedia('(max-width: 640px)');
 PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });
 function renderPaperFilters() {
@@ -2051,8 +2089,8 @@ function renderPaperFilters() {
     '<label class="sr" for="pf-c">Category</label><select id="pf-c">' + options([['', 'All categories']].concat(cats.map(c => [c, catWithClasses(c)])), PS.c) + '</select>' +
     (regions.length ? '<label class="sr" for="pf-g">Region</label><select id="pf-g">' + options([['', 'All regions']].concat(regions.map(g => [g, g + ' (' + regionCount[g] + ')'])), PS.region) + '</select>' : '') +
     (PS.o === 'BdMO' ? '<label class="sr" for="pf-k">Source</label><select id="pf-k">' + options([['', 'All sources'], ['official', 'Official files'], ['split', 'Category copies'], ['secondary', 'Secondary sources']], PS.kind) + '</select>' : '') + (PHONE.matches ? '</div></details>' : '') +
-    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code like BDMO/S/REG/DHK/19" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
-    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>';
+    '<label class="sr" for="pf-q">Search papers</label><input class="input" id="pf-q" type="search" placeholder="Search, or a code" value="' + esc(PS.q) + '" autocomplete="off" enterkeyhint="search">' +
+    '<button type="button" class="btn ghost sm pressable" id="pf-clear">Clear</button>' + CODE_TIP;
   bindSeg($('#pf-o'), v => { PS.o = v; PS.y = PS.r = PS.c = PS.region = PS.kind = ''; PS.limit = 150; syncPaperHash(); renderPapers(); });
   for (const [id, key] of [['#pf-y', 'y'], ['#pf-r', 'r'], ['#pf-c', 'c'], ['#pf-g', 'region'], ['#pf-k', 'kind']]) {
     const el = $(id); if (el) el.addEventListener('change', () => { PS[key] = el.value; PS.limit = 150; syncPaperHash(); renderPaperList(); });
@@ -2297,6 +2335,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
       '<div class="field qsearch"><label for="qf-q">Search papers</label><input class="input" id="qf-q" type="search" placeholder="e.g. 2019 Rajshahi, or a code" value="' + esc(S.q) + '" autocomplete="off" enterkeyhint="search"></div>' +
       '<div class="field"><label for="qf-sort">Order</label><select id="qf-sort">' + options([['new', 'Newest first'], ['old', 'Oldest first'], ['late', 'Latest in the paper first']], S.sort) + '</select></div>' +
     '</div>' +
+    CODE_TIP +
     '<div class="frow">' +
       '<label class="check"><input type="checkbox" id="qf-main"' + (S.main ? ' checked' : '') + '> Main topics only</label>' +
       '<label class="check"><input type="checkbox" id="qf-pics"' + (S.pics ? ' checked' : '') + '> Only problems shown as a picture</label>' +

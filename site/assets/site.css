@@ -159,6 +159,16 @@ p { margin: 0 0 14px; }
 .msgform .repmsg:empty { display: none; }
 .msgform p.small { margin: 0; }
 .helplist > ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.codetip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 15px; color: var(--ink2); }
+.codetip .code { font-size: 14px; }
+.toolbar .codetip { flex-basis: 100%; }
+.hero .codetip { margin-top: 14px; }
+#set-codes { scroll-margin-top: calc(var(--navh, 66px) + 16px); }
+.codehelp > p { margin: 0 0 12px; }
+.codehelp .code { font-size: 14px; white-space: nowrap; }
+.codeparts { margin: 4px 0 16px; }
+.codeparts th, .codeparts td { vertical-align: top; text-align: left; }
+.codeparts td:nth-child(2) { white-space: nowrap; }
 .navlinks .short { display: none; }
 @media (max-width: 860px) { .navlinks .long { display: none; } .navlinks .short { display: inline; } }
 @media (max-width: 800px) { .navlinks a { padding: 0 11px; } }
@@ -301,6 +311,7 @@ p { margin: 0 0 14px; }
   #paper-filters #pf-clear { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; }
   #paper-filters .input { grid-column: 1 / -1; width: 100%; }
   #paper-filters .pfmore { grid-column: 1 / -1; order: 1; }
+  #paper-filters .codetip { grid-column: 1 / -1; }
   #paper-filters .pfmore > summary { display: flex; }
   #paper-filters .pfsel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
   #paper-filters #pf-c { grid-column: 1 / -1; }
