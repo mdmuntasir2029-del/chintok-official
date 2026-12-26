@@ -14,6 +14,13 @@ window.LEARN = (function () {
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const CACHE = 'learner-v1', HINT = 'learner-in', BACK = 'learner-back';
+  /* guest mode, for testing (owner, 2026-12-26): on the staging preview (and on this computer with ?guest in the
+     address) every feature works without an account, as a guest whose marks and sets stay in this browser.
+     Sharing still needs a real account: the preview uses the live database, which opens shared sets only to learners. */
+  const GUEST_ON = /-git-staging-/.test(location.hostname) || (['localhost', '127.0.0.1'].includes(location.hostname) && /[?&]guest\b/.test(location.search));
+  const GKEY = 'guest-v1', GUEST = { name: 'Guest', email: '', guest: true };
+  const isGuest = () => !!(S.user && S.user.guest);
+  const asGuest = () => { S.user = GUEST; S.data = normal(store.get(GKEY)); };
   const MARKS = [['solved', 'Solved'], ['attempted', 'Attempted'], ['stuck', 'Stuck']];
   const REMIND = [3, 7, 21];
   const LOCK = '<svg class="lock" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -75,6 +82,7 @@ window.LEARN = (function () {
   /* save: at once in this browser, and to the account a moment later (several changes go in one request) */
   function save() {
     if (!signedIn()) return;
+    if (isGuest()) { store.set(GKEY, S.data); return; }
     store.set(CACHE, { user: S.user, data: S.data, dirty: true });
     clearTimeout(S.saving);
     S.saving = setTimeout(() => {
@@ -92,7 +100,7 @@ window.LEARN = (function () {
     if (Array.isArray(old) && old.length) { old.forEach(k => { if (!S.data.marks[k]) S.data.marks[k] = { s: 'solved', t: today() }; }); store.set('done-problems', null); save(); }
     store.set(HINT, true); store.set(CACHE, { user: S.user, data: S.data });
   }
-  function signedOut() { S.user = null; S.data = blank(); store.set(HINT, null); store.set(CACHE, null); refresh(); }
+  function signedOut() { S.user = null; S.data = blank(); store.set(HINT, null); store.set(CACHE, null); if (GUEST_ON) asGuest(); refresh(); }
 
   /* ---------------------------------------------------------------- marks, reminders, streaks */
   const markOf = key => (signedIn() && S.data.marks[key] ? S.data.marks[key].s : null);
@@ -189,7 +197,7 @@ window.LEARN = (function () {
       // a filtered view is already a link; it is saved to the account too, so it shows under My progress
       const hash = location.hash.slice(1) || 'problems', url = location.origin + location.pathname + '#' + hash;
       copy(url, sv.parentNode.querySelector('.lt-msg'), 'Link copied. Anyone who opens it sees these filters; no account needed.');
-      if (signedIn()) api('POST', 'share', { kind: 'view', view: hash, title: OM.currentSummary() }).catch(() => {});
+      if (signedIn() && !isGuest()) api('POST', 'share', { kind: 'view', view: hash, title: OM.currentSummary() }).catch(() => {});
     }
   });
   function copy(text, msgEl, okText) {
@@ -365,6 +373,7 @@ window.LEARN = (function () {
       if (!keys.length) return;
       const sig = setSig(keys), had = S.data.shares[sig];
       if (had && had.code) { shareDlg(sig, v.dataset.title); return; }
+      if (isGuest()) { msg.innerHTML = 'Sharing needs a real account, even on staging: links and codes are kept in the live database. <a href="#account-signin">Sign in</a>'; return; }
       s.disabled = true; msg.textContent = 'Making a link and a code...';
       api('POST', 'share', { kind: 'set', items: keys, title: v.dataset.title }).then(r => {
         s.disabled = false; msg.textContent = '';
@@ -471,10 +480,11 @@ window.LEARN = (function () {
   });
   function sharedSet(tokens) {
     const tok = tokens[0] || '', v = view('set'), isCode = /^[A-Za-z0-9]{6}$/.test(tok) && !/^[a-z0-9]{8,}$/.test(tok);
-    if (!signedIn()) {
+    if (!signedIn() || isGuest()) {
       // a shared set opens only for someone signed in (2026-12-24); after signing in they come straight back here
+      // (a guest too: the live database opens shared sets only to learners)
       store.set(BACK, location.hash);
-      v.innerHTML = '<div class="wrap viewhead"><h1 class="title">A shared set</h1><p class="lede">Someone shared a set of problems with you. Shared sets open with a free account: sign in or create one, and it opens.</p>' +
+      v.innerHTML = '<div class="wrap viewhead"><h1 class="title">A shared set</h1><p class="lede">Someone shared a set of problems with you. Shared sets open with a free account: sign in or create one, and it opens.' + (isGuest() ? ' Guest mode does not cover this: shared sets are kept in the live database.' : '') + '</p>' +
         '<p class="gateacts"><a class="btn pressable" href="#account-signup">Create a free account</a><a class="btn ghost pressable" href="#account-signin">Sign in</a></p></div>';
       return;
     }
@@ -696,7 +706,7 @@ window.LEARN = (function () {
     }).join('');
     const last14 = []; for (let i = 13; i >= 0; i--) last14.push(today() - i);
     const days = new Set(S.data.days);
-    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks and sets are kept in your account.</p>' + (S.user.staff ? '<p class="small muted">Your own learner account as staff: kept apart from your staff login and left out of the admin panel\'s learner figures.</p>' : '') + '<p class="mehead-acts">' + (S.user.staff ? '<a class="btn sm pressable" href="/admin/">Admin panel</a>' : '') + '<button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
+    v.innerHTML = '<div class="wrap viewhead"><h1 class="title">My progress</h1><p class="lede">' + (isGuest() ? 'Guest mode, on the staging preview only: every feature works without an account. Your marks and sets are kept in this browser, not in an account.' : 'Signed in as ' + esc(S.user.name || S.user.email) + '. Your marks and sets are kept in your account.') + '</p>' + (S.user.staff ? '<p class="small muted">Your own learner account as staff: kept apart from your staff login and left out of the admin panel\'s learner figures.</p>' : '') + '<p class="mehead-acts">' + (S.user.staff ? '<a class="btn sm pressable" href="/admin/">Admin panel</a>' : '') + '<button type="button" class="btn ghost sm pressable" data-tourstart="1">Take the tour</button></p><p class="small muted" id="me-sync" role="status"></p></div>' +
       '<div class="wrap me-grid">' +
       '<section class="mebox"><h2 class="h3">Streak</h2><p><span class="big">' + st.n + '</span> ' + (st.n === 1 ? 'day' : 'days') + ' in a row. Best: ' + st.best + '.</p>' +
         '<div class="days" role="img" aria-label="Days practised in the last two weeks">' + last14.map(x => '<span class="' + (days.has(x) ? 'on' : '') + '" title="' + dayText(x) + '"></span>').join('') + '</div>' +
@@ -711,14 +721,18 @@ window.LEARN = (function () {
       '<div class="wrap mesec"><h2 class="h2">Saved problems and collections</h2>' + codeBox() + (S.data.pick.length ? '<p><a href="#myset">Saved: ' + S.data.pick.length + ' problems</a></p>' : '') +
         (S.data.sets.length ? '<ul class="rows">' + S.data.sets.map((s, i) => '<li class="prow"><div><div class="t">' + esc(setTitle(s)) + '</div><div class="m">' + s.keys.length + ' problems, saved ' + new Date(s.t).toLocaleDateString('en-GB') + '</div></div><div class="acts"><a class="tlink" href="#collection-' + i + '">Open</a><button type="button" class="btn ghost sm pressable" data-dropset="' + i + '">Delete</button></div></li>').join('') + '</ul>' : '<p class="small muted">No collections yet. On a worksheet, a shared set or Saved, press "Add to my collections".</p>') + '</div>' +
       pastTests() +
+      (isGuest() ? '<div class="wrap mesec"><details class="meacct"><summary class="h2">Account</summary><p class="small muted">No account in guest mode. Sign in to test the account itself and sharing; signing out brings the guest back.</p><div class="setacts"><a class="btn sm pressable" href="#account-signin">Sign in</a><a class="btn ghost sm pressable" href="#account-signup">Create an account</a><button type="button" class="btn ghost sm pressable danger" id="me-guestclear">Clear the guest\'s marks and sets</button></div></details></div>' :
       '<div class="wrap mesec"><details class="meacct"><summary class="h2">Account</summary><form class="acctform" id="me-profile" novalidate>' +
         '<label>Full name <input class="input" name="name" maxlength="80" value="' + esc(S.user.name) + '" required></label>' +
         '<label>Country <span class="muted">(optional)</span> <input class="input" name="country" maxlength="60" value="' + esc(S.user.country || '') + '"></label>' +
         '<label>City <span class="muted">(optional)</span> <input class="input" name="city" maxlength="80" value="' + esc(S.user.city || '') + '"></label>' +
-        '<div class="setacts"><button type="submit" class="btn sm pressable">Save details</button><button type="button" class="btn ghost sm pressable" id="me-out">Sign out</button><button type="button" class="btn ghost sm pressable danger" id="me-del">Delete my account</button></div><p class="small muted" id="me-msg" role="status"></p></form></details></div>';
+        '<div class="setacts"><button type="submit" class="btn sm pressable">Save details</button><button type="button" class="btn ghost sm pressable" id="me-out">Sign out</button><button type="button" class="btn ghost sm pressable danger" id="me-del">Delete my account</button></div><p class="small muted" id="me-msg" role="status"></p></form></details></div>');
     syncNote();
     const oSeg = $('#me-o'); OM.bindSeg(oSeg, val => { ME.o = val; ME.cat = val === 'BdMO' ? 'Secondary' : 'C'; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); }); OM.placeThumb(oSeg, false);
     $('#me-cat').addEventListener('change', e => { ME.cat = e.target.value; S.data.pref = { o: ME.o, cat: ME.cat }; save(); meView(); });
+    const gc = $('#me-guestclear');
+    if (gc) gc.addEventListener('click', () => sure('Clear the guest\'s marks and sets?', 'Clear', 'Everything the guest marked, saved or made in this browser goes.', true).then(y => { if (!y) return; store.set(GKEY, null); asGuest(); refresh(); }));
+    if (isGuest()) { if (tokens && tokens[0] === 'due') requestAnimationFrame(() => $('#me-due').scrollIntoView()); return; }
     $('#me-profile').addEventListener('submit', e => {
       e.preventDefault(); const f = e.target, msg = $('#me-msg');
       api('POST', 'profile', { name: f.name.value, country: f.country.value, city: f.city.value }).then(r => { S.user = r.user; store.set(CACHE, { user: S.user, data: S.data }); msg.textContent = 'Saved.'; }).catch(er => { msg.textContent = er.message; });
@@ -761,7 +775,7 @@ window.LEARN = (function () {
         .catch(e => { const m = $('#acc-staff-open'); if (m) m.textContent = staffFail(e); });
       return;
     }
-    if (signedIn()) { location.replace('#me'); return; }
+    if (signedIn() && !isGuest()) { location.replace('#me'); return; }
     if (tokens[0] === 'signin' || tokens[0] === 'signup') { if (ACC.mode !== tokens[0]) ACC.step = 'form'; ACC.mode = tokens[0]; }
     const up = ACC.mode === 'signup';
     const flow = FLOW.map(t => '<li>' + esc(t) + '</li>').join('');
@@ -965,6 +979,7 @@ window.LEARN = (function () {
     OM = om; A = om.A;
     const cached = store.get(CACHE);
     if (cached && cached.user) { S.user = cached.user; S.data = normal(cached.data); }
+    else if (GUEST_ON) asGuest();
     header(); homePractice(); tray();
     // a tab left open past midnight moves to the new day's problem of the day (home and My progress), checked each
     // minute and when the tab comes back into view; other pages are left alone, so nothing in progress is redrawn
