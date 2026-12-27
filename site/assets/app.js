@@ -529,7 +529,7 @@ function probOffer(q, o, same) {
   let pq = probQuery(q, o), n = probCount(pq.st);
   const other = OLYS.find(x => x !== o);
   if (!n && !pq.hit) { const alt = probQuery(q, other); const na = probCount(alt.st); if (na) { pq = alt; n = na; } }
-  if (n && n === same) { OFFER = null; return ''; }   // the same problems the papers above already hold
+  if ((n && n === same) || (!n && same >= 0)) { OFFER = null; return ''; }   // the same problems the papers above hold, or none to offer beside them
   OFFER = n ? pq.st : null;
   return '<p class="proboffer">' + (n ? 'Looking for problems? <a href="#problems" id="pl-probs">' + plural(n, 'problem') + (n === 1 ? ' matches' : ' match') + '</a>.'
     : 'No problems match either.') + '</p>';
@@ -752,7 +752,7 @@ function paperMatches(s) {
     (!s.r || p.r === s.r) && (!s.c || p.c === s.c) &&
     (!s.region || (p.regions || []).includes(s.region)) &&
     (!s.kind || (s.kind === 'official' ? ['official', 'post'].includes(p.kind) : s.kind === 'split' ? p.kind.startsWith('split') : ['secondary', 'split-secondary', 'wayback'].includes(p.kind))) &&
-    words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/')) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
+    words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/') && !/^c\d+(\/|$)/.test(codes[i].slice(p.code.length + 1))) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
 // the search panels say that codes can be searched, and link to the Help page's explanation
 const CODE_TIP = '<p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>';
