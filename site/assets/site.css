@@ -1032,3 +1032,10 @@ span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
 .prow .damagednote { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--red); color: var(--ink); line-height: 1.45; }
 .prow .damagednote a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
 .fixnote strong { color: var(--ink); font-weight: 600; }
+
+/* Help: every place code (index.html #set-places, filled by app.js) */
+.codeplaces { margin: 12px 0; }
+.codeplaces summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.placegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin-top: 8px; font-size: 15px; }
+.qtries [hidden] { display: none; }
+.qmore { background: none; border: 0; padding: 0; min-height: 38px; font: inherit; color: var(--navy, inherit); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

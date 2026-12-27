@@ -230,7 +230,8 @@ function route() {
   if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
-  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes' }[tokens[0]];
+  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes', places: '#set-places' }[tokens[0]];
+  if (spot === '#set-places') $('#set-places').open = true;
   if (spot) scrollToSpot($(spot));
   else if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
@@ -679,8 +680,11 @@ function fixCode(word) {
     const pool = (kind === 'year' ? same.filter(isYearPart) : kind === 'place or set' ? same.filter(k => !isYearPart(k)) : same);
     const CAT_ORDER = ['p', 'j', 's', 'hs', 'a', 'b', 'c', 'd', 'shs', 'all', 'unk'], co = x => (CAT_ORDER.indexOf(x) + 1) || 99;
     const opts = (pool.length ? pool : [...kids]).sort(kind === 'category' ? (a, b) => co(a) - co(b)   // categories in the site's own order
+      : kind === 'problem number' ? natural   // problem numbers in order, Q1 to the last
       : (a, b) => typoDist(t, a) - typoDist(t, b) || natural(a, b));
-    tip = { word, kind, bad: up(t), after: up(before), opts: opts.slice(0, 8).map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: opts.slice(0, 8).map(up) };
+    // problem numbers keep them all (the rest open in the tip); other parts show eight
+    const keep = kind === 'problem number' ? opts.slice(0, 80) : opts.slice(0, 8);
+    tip = { word, kind, bad: up(t), after: up(before), opts: keep.map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: keep.map(up) };
     break;
   }
   return { code: parts.join('/'), notes, tip };
@@ -731,12 +735,15 @@ function queryNotes(q) {
   if (c.notes.length) bits.push('<p class="qnote">Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
     drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join('') + '</p>');
   for (const t of c.tips) bits.push('<p class="qtip">No results found for ' + esc(t.kind) + ': "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
-    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '">' + esc(t.part[i]) + '</button>').join(' ') +
-    (t.more ? ' <span class="muted">and ' + t.more + ' more</span>' : '') + '</span></p>');
+    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '"' + (i >= 8 ? ' hidden' : '') + '>' + esc(t.part[i]) + '</button>').join(' ') +
+    (t.more ? ' ' + (t.kind === 'place or set' ? '<a href="#settings-places">and ' + t.more + ' more</a>'
+      : t.opts.length > 8 ? '<button type="button" class="linkish qmore">and ' + t.more + ' more</button>' : '<span class="muted">and ' + t.more + ' more</span>') : '') + '</span></p>');
   return bits.join('');
 }
 // a tip's suggestion replaces the word in the search box it came from, and searches again
 document.addEventListener('click', e => {
+  const more = e.target.closest('.qmore');   // a problem-number tip's rest opens in place
+  if (more) { more.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); more.remove(); return; }
   const b = e.target.closest('[data-qfrom]'); if (!b) return;
   let box = b.parentElement; while (box && !box.querySelector('input[type="search"]')) box = box.parentElement;
   const el = box && box.querySelector('input[type="search"]'); if (!el) return;
@@ -755,6 +762,18 @@ function paperMatches(s) {
     words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/') && !/^c\d+(\/|$)/.test(codes[i].slice(p.code.length + 1))) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
 // the search panels say that codes can be searched, and link to the Help page's explanation
+// Help's list of every place code with its name, from the papers' codes and regions (BdMO only: BdPhO uses sets)
+(() => {
+  const el = $('#place-codes'); if (!el) return;
+  const m = new Map();
+  for (const p of P) {
+    const x = (p.code || '').split('/'), part = x[3];
+    if (x[0] !== 'BDMO' || !part || isYearPart(part.toLowerCase()) || !(p.regions || []).length) continue;
+    if (!m.has(part)) m.set(part, new Set());
+    p.regions.forEach(r => m.get(part).add(r));
+  }
+  el.innerHTML = [...m].sort((a, b) => natural(a[0], b[0])).map(([c, rs]) => '<span><span class="code">' + esc(c) + '</span> ' + esc([...rs].join(', ')) + '</span>').join('');
+})();
 const CODE_TIP = '<p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>';
 const PHONE = matchMedia('(max-width: 640px)');
 PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });

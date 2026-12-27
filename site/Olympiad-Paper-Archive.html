@@ -1054,6 +1054,13 @@ span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
 .prow .damagednote a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
 .fixnote strong { color: var(--ink); font-weight: 600; }
 
+/* Help: every place code (index.html #set-places, filled by app.js) */
+.codeplaces { margin: 12px 0; }
+.codeplaces summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.placegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin-top: 8px; font-size: 15px; }
+.qtries [hidden] { display: none; }
+.qmore { background: none; border: 0; padding: 0; min-height: 38px; font: inherit; color: var(--navy, inherit); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAC4ElEQVR42u1WSUxTURQ97722v/1Q26BNRA0WB4LDwiqmG+IUp+jWIerCSMFEXSgmCo6JRo2KM04JonGnJureYcEKRTGaKIRAAmqVGPuxsfR3+v9dF62tEyvprmd5c949971z73uPERHyCY48oyBQEPh/WAAkb9w02tuzIevaNdaVK0ZNgYiiNbUyFCIiIjK6u6M1tfqeBholcADM5aJwOK0nKivV1hbStMS166PmAS8tlQPvf42qrS28rGx0PKChIT5rRvL+AzjszGqjVBKGCZuNezxZktHWBsXO3C5EhiEEhcPc6+VTygGYb9+SpkEIAKykBACkJG0IIKYWiflVltiehnQWs/OV+foNGzuWl45HyqBUks+oZE4nRSLGsw76+pW+fUszmcdjWbwoI/CuS/b3M8UOu2K+7MxU7fdTJILiIjG/ipGUeu1Wy5LFtk0bY/W7bYGAmD3r753G9jYCIE1LH+DfhPjBw3JwEEIwpxOA42zTTw8YE1XzZG8fAPoeSZy/8I9OC4VI05BI8HIvgOTde38Q9EAd7Irj3BmmKI6zTXxymR6oy5ksfD6QBMDGONNs8/WbX9ezceOU+l2WZUtl/4Bt4wbj0WOz40Vuczvr+aSJ9oMH6MsXqKr88NG2fp2YOTNx5erPSTbNTKV6zNF80bZlc6L5crYEAKkHDwHIYJC5XFAdloULZDCYG8zVq2Twk/HkKYqLIUT8yFHSYyhSEU9kJpnZ7ZQy0lPHVNVSXZ28dVvMm5tNIXy++LHj4BxSIqqbna+UHdtyjbh8mfDNiTXuB8AnTIDbnbxzV/b1pa3iAKA6kH44pYyfatIDdXz6NGV7LgUv9zpOnoCU3Ovl06bS8DCvqPjtDD0etbXF4vfLz5+Z243ocK4RiMjo6tIb9xOR2durN+wzurtHmvv46TPRmlrjeceIhEvNf0RARGZPT+zAIcoPMtc1xeP5fA/UIliteRJghX9RQaAggB8GbhHC/9CNEAAAAABJRU5ErkJggg==">
@@ -1490,6 +1497,7 @@ span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
             <tr><th scope="row">End</th><td><span class="code">Q5</span></td><td>Nothing for a paper. <span class="code">Q5</span>: problem 5. <span class="code">POS5</span>: fifth among the readable problems, where the printed number could not be read. <span class="code">SOL</span>: official solutions. <span class="code">C2</span>, <span class="code">C3</span>: a further copy of the same paper.</td></tr>
           </tbody>
         </table>
+        <details class="codeplaces" id="set-places"><summary>Every place code</summary><div class="placegrid" id="place-codes"></div></details>
         <p><strong>Searching:</strong> slashes or hyphens, capitals or not: <span class="code">bdmo-s-reg-dhk-19</span> works too. A shorter code finds everything under it: <span class="code">BDMO/S/REG/DHK</span> finds every Secondary Dhaka Regional. On Papers, a problem's code finds its paper; on Problems, a paper's code finds its problems.</p>
         <p><strong>Slips:</strong> small typing slips are put right, and the page says what it changed: <span class="code">BMDO</span> for BDMO, <span class="code">RGE</span> for REG, words such as <span class="code">regional</span>, <span class="code">dhaka</span> or <span class="code">2019</span> for their parts, and a code typed with both hyphens and slashes becomes all slashes. A place given for a year whose round had one paper for the whole country is left out, so <span class="code">BDMO/S/REG/DHK/20</span> finds <span class="code">BDMO/S/REG/20</span>. A part that does not exist gets a tip with what does, for example the years held for that round and place. A code of the other olympiad switches to it.</p>
         <p>These codes are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</p>
@@ -1746,7 +1754,8 @@ function route() {
   if (L) { L.tray(); if (view === 'home') L.homePractice(); }
   if (view === 'settings') { syncThemeSeg(); if (!$('#setrep .frow')) renderSetReport(); renderOffline(); }
   pmHere(view);
-  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes' }[tokens[0]];
+  const spot = view === 'settings' && { report: '#set-report', codes: '#set-codes', places: '#set-places' }[tokens[0]];
+  if (spot === '#set-places') $('#set-places').open = true;
   if (spot) scrollToSpot($(spot));
   else if (changed) scrollTo(0, 0);
   requestAnimationFrame(() => { $$('#v-' + view + ' .seg').forEach(s => placeThumb(s, false)); centreNav(); });
@@ -2195,8 +2204,11 @@ function fixCode(word) {
     const pool = (kind === 'year' ? same.filter(isYearPart) : kind === 'place or set' ? same.filter(k => !isYearPart(k)) : same);
     const CAT_ORDER = ['p', 'j', 's', 'hs', 'a', 'b', 'c', 'd', 'shs', 'all', 'unk'], co = x => (CAT_ORDER.indexOf(x) + 1) || 99;
     const opts = (pool.length ? pool : [...kids]).sort(kind === 'category' ? (a, b) => co(a) - co(b)   // categories in the site's own order
+      : kind === 'problem number' ? natural   // problem numbers in order, Q1 to the last
       : (a, b) => typoDist(t, a) - typoDist(t, b) || natural(a, b));
-    tip = { word, kind, bad: up(t), after: up(before), opts: opts.slice(0, 8).map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: opts.slice(0, 8).map(up) };
+    // problem numbers keep them all (the rest open in the tip); other parts show eight
+    const keep = kind === 'problem number' ? opts.slice(0, 80) : opts.slice(0, 8);
+    tip = { word, kind, bad: up(t), after: up(before), opts: keep.map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: keep.map(up) };
     break;
   }
   return { code: parts.join('/'), notes, tip };
@@ -2247,12 +2259,15 @@ function queryNotes(q) {
   if (c.notes.length) bits.push('<p class="qnote">Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
     drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join('') + '</p>');
   for (const t of c.tips) bits.push('<p class="qtip">No results found for ' + esc(t.kind) + ': "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
-    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '">' + esc(t.part[i]) + '</button>').join(' ') +
-    (t.more ? ' <span class="muted">and ' + t.more + ' more</span>' : '') + '</span></p>');
+    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '"' + (i >= 8 ? ' hidden' : '') + '>' + esc(t.part[i]) + '</button>').join(' ') +
+    (t.more ? ' ' + (t.kind === 'place or set' ? '<a href="#settings-places">and ' + t.more + ' more</a>'
+      : t.opts.length > 8 ? '<button type="button" class="linkish qmore">and ' + t.more + ' more</button>' : '<span class="muted">and ' + t.more + ' more</span>') : '') + '</span></p>');
   return bits.join('');
 }
 // a tip's suggestion replaces the word in the search box it came from, and searches again
 document.addEventListener('click', e => {
+  const more = e.target.closest('.qmore');   // a problem-number tip's rest opens in place
+  if (more) { more.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); more.remove(); return; }
   const b = e.target.closest('[data-qfrom]'); if (!b) return;
   let box = b.parentElement; while (box && !box.querySelector('input[type="search"]')) box = box.parentElement;
   const el = box && box.querySelector('input[type="search"]'); if (!el) return;
@@ -2271,6 +2286,18 @@ function paperMatches(s) {
     words.every((w, i) => codes[i] ? codeHit(codes[i], p.code) || (p.code && codes[i].startsWith(p.code.toLowerCase() + '/') && !/^c\d+(\/|$)/.test(codes[i].slice(p.code.length + 1))) || PAPER_OF_CODE[codes[i]] === p._i : wordHit(w, p)));
 }
 // the search panels say that codes can be searched, and link to the Help page's explanation
+// Help's list of every place code with its name, from the papers' codes and regions (BdMO only: BdPhO uses sets)
+(() => {
+  const el = $('#place-codes'); if (!el) return;
+  const m = new Map();
+  for (const p of P) {
+    const x = (p.code || '').split('/'), part = x[3];
+    if (x[0] !== 'BDMO' || !part || isYearPart(part.toLowerCase()) || !(p.regions || []).length) continue;
+    if (!m.has(part)) m.set(part, new Set());
+    p.regions.forEach(r => m.get(part).add(r));
+  }
+  el.innerHTML = [...m].sort((a, b) => natural(a[0], b[0])).map(([c, rs]) => '<span><span class="code">' + esc(c) + '</span> ' + esc([...rs].join(', ')) + '</span>').join('');
+})();
 const CODE_TIP = '<p class="codetip"><span>You can also search by code, such as <span class="code">BDMO/S/REG/DHK/19</span>.</span> <a class="btn ghost sm pressable" href="#settings-codes">See how codes work</a></p>';
 const PHONE = matchMedia('(max-width: 640px)');
 PHONE.addEventListener('change', () => { if ($('#paper-filters') && $('#paper-filters').children.length) renderPaperFilters(); });
