@@ -680,10 +680,10 @@ function fixCode(word) {
     const pool = (kind === 'year' ? same.filter(isYearPart) : kind === 'place or set' ? same.filter(k => !isYearPart(k)) : same);
     const CAT_ORDER = ['p', 'j', 's', 'hs', 'a', 'b', 'c', 'd', 'shs', 'all', 'unk'], co = x => (CAT_ORDER.indexOf(x) + 1) || 99;
     const opts = (pool.length ? pool : [...kids]).sort(kind === 'category' ? (a, b) => co(a) - co(b)   // categories in the site's own order
-      : kind === 'problem number' ? natural   // problem numbers in order, Q1 to the last
+      : kind === 'problem number' || kind === 'year' ? natural   // numbers and years in order
       : (a, b) => typoDist(t, a) - typoDist(t, b) || natural(a, b));
-    // problem numbers keep them all (the rest open in the tip); other parts show eight
-    const keep = kind === 'problem number' ? opts.slice(0, 80) : opts.slice(0, 8);
+    // all are kept, eight shown (twelve or fewer: all) and the rest open in the tip; places show eight and link to Help's list of them
+    const keep = kind === 'place or set' ? opts.slice(0, 8) : opts.slice(0, 80);
     tip = { word, kind, bad: up(t), after: up(before), opts: keep.map(o => up(before + '/' + o)), more: Math.max(0, opts.length - 8), part: keep.map(up) };
     break;
   }
@@ -729,20 +729,21 @@ function codeOlympiad(q) {
 function queryNotes(q) {
   const c = cleanQuery(q);
   const bits = [];
-  if (SWITCH_NOTE.q === q) bits.push('<p class="qnote">Switched to ' + esc(SWITCH_NOTE.o) + '.</p>');
-  // one short line for every correction; the box already shows hyphens changed to slashes
-  const drops = c.notes.filter(n => n.drop);
-  if (c.notes.length) bits.push('<p class="qnote">Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
-    drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join('') + '</p>');
+  // one short line for the switch and every correction; the box already shows hyphens changed to slashes
+  const drops = c.notes.filter(n => n.drop), said = [];
+  if (SWITCH_NOTE.q === q) said.push('Switched to ' + esc(SWITCH_NOTE.o) + '.');
+  if (c.notes.length) said.push('Showing results for "' + esc(c.q.split(' ').map(w => (w.includes('/') ? w.toUpperCase() : w)).join(' ')) + '".' +
+    drops.map(n => ' There\'s no separate ' + esc(n.place) + ' paper for ' + esc(n.year) + '.').join(''));
+  if (said.length) bits.push('<p class="qnote">' + said.join(' ') + '</p>');
   for (const t of c.tips) bits.push('<p class="qtip">No results found for ' + esc(t.kind) + ': "' + esc(t.bad) + '" after <span class="code">' + esc(t.after) + '</span>. Try: <span class="qtries">' +
-    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '"' + (i >= 8 ? ' hidden' : '') + '>' + esc(t.part[i]) + '</button>').join(' ') +
-    (t.more ? ' ' + (t.kind === 'place or set' ? '<a href="#settings-places">and ' + t.more + ' more</a>'
-      : t.opts.length > 8 ? '<button type="button" class="linkish qmore">and ' + t.more + ' more</button>' : '<span class="muted">and ' + t.more + ' more</span>') : '') + '</span></p>');
+    t.opts.map((o, i) => '<button type="button" class="chip pressable" data-qfrom="' + esc(t.word) + '" data-qto="' + esc(o) + '" title="Search for ' + esc(o) + '"' + (i >= 8 && t.opts.length > 12 ? ' hidden' : '') + '>' + esc(t.part[i]) + '</button>').join(' ') +
+    (t.more && (t.kind === 'place or set' || t.opts.length > 12) ? ' ' + (t.kind === 'place or set' ? '<a href="#settings-places">and ' + t.more + ' more</a>'
+      : '<button type="button" class="qmore">and ' + t.more + ' more</button>') : '') + '</span></p>');
   return bits.join('');
 }
 // a tip's suggestion replaces the word in the search box it came from, and searches again
 document.addEventListener('click', e => {
-  const more = e.target.closest('.qmore');   // a problem-number tip's rest opens in place
+  const more = e.target.closest('.qmore');   // a tip's rest opens in place
   if (more) { more.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); more.remove(); return; }
   const b = e.target.closest('[data-qfrom]'); if (!b) return;
   let box = b.parentElement; while (box && !box.querySelector('input[type="search"]')) box = box.parentElement;

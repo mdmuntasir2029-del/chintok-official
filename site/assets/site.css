@@ -166,12 +166,14 @@ p { margin: 0 0 14px; }
 /* search corrections and code tips (2026-12-26): what was corrected, and what exists in place of a wrong part */
 .qnotes:empty { display: none; }
 .toolbar .qnotes { flex-basis: 100%; }
-.qnotes p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; padding-left: 10px; }
-.qnote { color: var(--ink2); border-left: 2px solid var(--line); }
-.qtip { color: var(--ink); border-left: 2px solid var(--red); }
-.qtries { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; vertical-align: middle; margin-top: 4px; }
+.qnotes { padding-left: 10px; border-left: 2px solid var(--red); }
+.qnotes p { margin: 2px 0 0; font-size: 15px; line-height: 1.45; }
+.qnote { color: var(--ink2); }
+.qtip { color: var(--ink); }
+.qtries { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; vertical-align: middle; }
 .qnotes .code { font-size: 14px; }
-.qtip .chip { min-height: 38px; font-size: 14px; font-family: ui-monospace, Consolas, monospace; }
+.qtip .chip { min-height: 28px; padding: 0 8px; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+@media (pointer: coarse) { .qtip .chip { min-height: 36px; } }
 #set-codes { scroll-margin-top: calc(var(--navh, 66px) + 16px); }
 .codehelp > p { margin: 0 0 12px; }
 .codehelp .code { font-size: 14px; white-space: nowrap; }
@@ -1038,4 +1040,5 @@ span.plink, span.plink:hover { text-decoration: none; color: var(--ink); }
 .codeplaces summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .placegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin-top: 8px; font-size: 15px; }
 .qtries [hidden] { display: none; }
-.qmore { background: none; border: 0; padding: 0; min-height: 38px; font: inherit; color: var(--navy, inherit); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.qmore { background: none; border: 0; padding: 0 2px; min-height: 28px; font: inherit; font-size: 14px; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.qtip .qtries a { font-size: 14px; }
