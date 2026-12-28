@@ -76,7 +76,7 @@ Every run report gives:
 - **What waits in the review tool, and for whom:** re-cuts, held-back crops, the scan queue and held crops for the reviewer; best-effort cuts for the owner; tag-check packets.
 - **The reviewer's restart:** a reminder to restart `review_tool.py` when its queues changed.
 
-The numbers in the "behind the screen" artifact's "Where the problems stand" card, and the dashboard's datasets, are updated with each published run.
+The numbers in the "behind the screen" artifact's "Where the problems stand" card, and the dashboard's datasets, are updated with each published run. For the dashboard ("Olympiad archive: why problems have no picture"), run `python -B dashboard_data.py` from `build/`, upload its three files from `build/dashboard/`, and point the dashboard's three datasets at them.
 
 ### 4. Commit and push
 

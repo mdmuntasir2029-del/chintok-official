@@ -41,3 +41,5 @@ build/review/sent_papers_status.json
 
 # the Supabase CLI's local cache
 supabase/.temp/
+# dashboard_data.py's output, uploaded to the dashboard artifact
+build/dashboard/

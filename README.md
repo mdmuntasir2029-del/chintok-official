@@ -426,6 +426,7 @@ Then: tag check ([section 10](#10-tag-check)), commit, push `main`, and bring `s
 | `check_site.py` | Garbled, non-ASCII or leftover text, in source and rendered pages; screenshots. |
 | `mojibake_detector.py` | The archive's garbled-text detector, copied unchanged. |
 | `make_single_file.py` | The single-file copy of the site. |
+| `dashboard_data.py` | After a published run: the three files of the "why problems have no picture" dashboard (Claude artifact), counted afresh into `build/dashboard/` (not in git), statuses as `review_tool.py` counts them. Upload them and point the dashboard's datasets at them. |
 | `make_static_list.py` | `site/list.html`: every paper as plain links, for browsers without JavaScript. |
 | `make_icons.py` | The tab icon and the link-preview image from `site/assets/logo-light.png` (the red logo): its ink is enlarged smoothly and its edges drawn sharp again, so it never looks stretched. Run it again only when the logo changes. |
 | `tag_check.py` | Makes tag-check packets; the compare (run by the review tool when a packet is fully tagged). |
