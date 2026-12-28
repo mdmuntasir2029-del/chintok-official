@@ -189,11 +189,13 @@ const options = (pairs, value) => pairs.map(([v, l]) => '<option value="' + esc(
 
 /* ------------------------------------------------------------ routing (plain #name hashes) */
 const LEARN_VIEWS = L ? Object.keys(L.views) : [];
-const VIEWS = ['home', 'papers', 'problems', 'topics', 'study-plan', 'about', 'faq', 'news', 'settings'].concat(LEARN_VIEWS);
+const VIEWS = ['home', 'papers', 'problems', 'topics', /*staging-only*/'study-plan', /*end-staging-only*/'about', 'faq', 'news', 'settings'].concat(LEARN_VIEWS);
+/*staging-only*/
 // The study plan is shown only on the staging deployment (Vercel's branch URL contains "-git-staging-")
 // and when the site is opened locally; the production site leaves it out.
 const PLAN_ON = /-git-staging-/.test(location.hostname) || ['', 'localhost', '127.0.0.1'].includes(location.hostname);
 if (!PLAN_ON) $$('[data-nav="study-plan"]').forEach(a => a.remove());
+/*end-staging-only*/
 let current = null;
 // the boxes above a Settings section fill in after it opens: keep the section in place for a moment, unless the reader scrolls
 function scrollToSpot(el) {
@@ -204,7 +206,7 @@ function scrollToSpot(el) {
 }
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-  if (h.startsWith('study-plan')) return { view: PLAN_ON ? 'study-plan' : 'home', tokens: [] };
+  /*staging-only*/if (h.startsWith('study-plan')) return { view: PLAN_ON ? 'study-plan' : 'home', tokens: [] };/*end-staging-only*/
   const [v, ...tokens] = h.split('-');
   return { view: VIEWS.includes(v) ? v : 'home', tokens };
 }
@@ -222,7 +224,7 @@ function route() {
   if (view === 'papers') { applyPaperTokens(tokens); renderPapers(); }
   if (view === 'problems') { applyProbTokens(tokens); renderProblems(); }
   if (view === 'topics') { applyTopicTokens(tokens); renderTopics(); }
-  if (view === 'study-plan') renderPlan();
+  /*staging-only*/if (view === 'study-plan') renderPlan();/*end-staging-only*/
   if (view === 'about') renderAbout();
   if (view === 'faq') renderFaq();
   if (view === 'news') renderNews(tokens);
@@ -238,7 +240,7 @@ function route() {
   // the title template and site name can be changed in the admin panel (Global settings)
   const cs = (window.CMS && window.CMS.settings) || {};
   const siteName = cs.site_name || 'Olympiad Paper Archive', tmpl = cs.title_template || '%s - ' + siteName;
-  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', 'study-plan': 'Study plan', about: 'About', faq: 'FAQ', news: newsTitle || 'News', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
+  const pageName = { papers: 'Papers', problems: 'Problems', topics: 'Topic frequency', /*staging-only*/'study-plan': 'Study plan', /*end-staging-only*/about: 'About', faq: 'FAQ', news: newsTitle || 'News', settings: 'Settings and help', account: 'Sign in', me: 'My progress', similar: 'Similar problems', set: 'Shared set', test: 'Timed test', myset: 'Saved', worksheet: 'Custom worksheet', collection: 'Collection' }[view];
   document.title = pageName ? tmpl.replace('%s', pageName) : siteName;
   if (changed) countView(view);
 }
@@ -361,7 +363,7 @@ function renderHome() {
   const sec = TAGGED.filter(r => r.o === 'BdMO' && r.cat === 'Secondary').length, catC = TAGGED.filter(r => r.o === 'BdPhO' && r.cat === 'C').length;
   const chev = '<svg class="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   $('#startlist').innerHTML = [
-    PLAN_ON && ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],
+    /*staging-only*/PLAN_ON && ['#study-plan', 'Students', 'Follow the 12-week plan for BdMO Secondary and BdPhO Category C. It links to ' + fmt(sec) + ' Secondary and ' + fmt(catC) + ' Category C past problems.'],/*end-staging-only*/
     ['#topics', 'Coaches', 'See how the mix shifts with age: arithmetic and logic is in ' + pct(prim.uses.ArithmeticLogic / prim.n) + ' of Primary problems but ' + pct(hs.uses.ArithmeticLogic / hs.n) + ' of Higher Secondary ones.'],
     ['#about', 'Organisers', 'Check the ' + fmt(gapCount) + ' gaps the archive lists, from national papers never found to files truncated at the source.'],
     ['#papers', 'Anyone', 'Browse all ' + fmt(T.BdMO.papers + T.BdPhO.papers) + ' papers by year, round, category and region.'],
@@ -1488,6 +1490,7 @@ function renderCompare(S, sels) {
   $('#compare').innerHTML = '<table><thead>' + head + '</thead><tbody>' + rows + nrow + '</tbody></table>';
 }
 
+/*staging-only*/
 /* ============================================================ STUDY PLAN */
 let planDone = false;
 function practiceLink(o, cat, t, label) {
@@ -1544,6 +1547,7 @@ function renderPlan() {
   ].join('');
 }
 
+/*end-staging-only*/
 /* ============================================================ ABOUT */
 let aboutDone = false;
 let faqDone = false;
@@ -1856,7 +1860,7 @@ route();
   if (!got || !window.CMS || !window.CMS.apply) { if (current === 'news') route(); return; }
   newsFoot();
   applyFixes();
-  window.CMS.apply({ hideRoutes: PLAN_ON ? [] : ['study-plan'] });
+  window.CMS.apply({ /*staging-only*/hideRoutes: PLAN_ON ? [] : ['study-plan'] /*end-staging-only*/});
   route();
 }).catch(() => {});
 }

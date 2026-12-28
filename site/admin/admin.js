@@ -20,7 +20,7 @@
     });
   }).observe(view, { childList: true, subtree: true });
 
-  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], ['study-plan', 'Study plan'], ['about', 'About'], ['faq', 'FAQ'], ['news', 'News']];
+  var ROUTES = [['home', 'Home'], ['papers', 'Papers'], ['problems', 'Problems by topic'], ['topics', 'Topic frequency'], /*staging-only*/['study-plan', 'Study plan'], /*end-staging-only*/['about', 'About'], ['faq', 'FAQ'], ['news', 'News']];
   var GROUPS = [['header', 'Header'], ['footer_primary', 'Footer, primary'], ['footer_legal', 'Footer, legal']];
   var ROLE = { super_admin: 'Super Admin', editor: 'Editor', author: 'Author' };
 
@@ -309,7 +309,7 @@
       var stat = function (n, l) { return '<div class="stat"><b>' + f(n) + '</b><span>' + l + '</span></div>'; };
       var counts = function (o, names) { return names.map(function (k) { return '<li><span class="grow">' + k[1] + '</span><b>' + f(o && o[k[0]]) + '</b></li>'; }).join(''); };
       var pageName = { home: 'Home', papers: 'Papers', problems: 'Problems', worksheet: 'Custom worksheet', test: 'Timed test', topics: 'Topic frequency', about: 'About', faq: 'FAQ', settings: 'Settings and help',
-        account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set', study: 'Study plan' };
+        account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set'/*staging-only*/, study: 'Study plan'/*end-staging-only*/ };
       var pv = V.pages.reduce(function (a, p) { return a + p[1]; }, 0);
       // all-time totals and staff apart come with migration 0009
       var split = V.views_all !== undefined, S = V.staff || {};
@@ -585,7 +585,7 @@
   function menuEditor(items, m) {
     var d = m ? m.draft : { group: 'header', label: '', target: { type: 'internal', route: 'papers' }, new_tab: false };
     var t = d.target || { type: 'internal', route: 'home' };
-    var base = t.type === 'internal' ? (t.route.indexOf('study-plan') === 0 ? 'study-plan' : t.route.split('-')[0]) : 'home';
+    var base = t.type === 'internal' ? (/*staging-only*/t.route.indexOf('study-plan') === 0 ? 'study-plan' : /*end-staging-only*/t.route.split('-')[0]) : 'home';
     var extra = t.type === 'internal' ? t.route.slice(base.length).replace(/^-/, '') : '';
     var parents = items.filter(function (x) { return !x.parent_id && (!m || x.id !== m.id); });
     var ed = $('#editor');
@@ -955,7 +955,7 @@
   }
   // the same words, whatever the spaces and line breaks between tags
   var sameWords = function (a, b) { var n = function (x) { return String(x || '').replace(/\s+/g, ' ').replace(/>\s+</g, '><').replace(/\s*<br>\s*/g, '<br>').trim(); }; return n(a) === n(b); };
-  var PAGE_HASH = { Home: '', Papers: 'papers', Problems: 'problems', 'Topic frequency': 'topics', 'Study plan': 'study-plan', About: 'about', News: 'news', FAQ: 'faq', 'Settings and help': 'settings' };
+  var PAGE_HASH = { Home: '', Papers: 'papers', Problems: 'problems', 'Topic frequency': 'topics', /*staging-only*/'Study plan': 'study-plan', /*end-staging-only*/About: 'about', News: 'news', FAQ: 'faq', 'Settings and help': 'settings' };
 
   function viewSections(openKey) {
     if (!canPublish()) return viewDashboard();

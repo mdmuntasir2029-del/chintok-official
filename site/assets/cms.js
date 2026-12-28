@@ -43,7 +43,7 @@
   function link(item, cls) {
     var t = item.target || {};
     if (t.type === 'internal') {
-      var base = t.route.indexOf('study-plan') === 0 ? 'study-plan' : t.route.split('-')[0];
+      var base = /*staging-only*/t.route.indexOf('study-plan') === 0 ? 'study-plan' : /*end-staging-only*/t.route.split('-')[0];
       return '<a href="#' + esc(t.route) + '" data-nav="' + esc(base) + '"' + (cls ? ' class="' + cls + '"' : '') + (item.new_tab ? ' target="_blank" rel="noopener"' : '') + '>' + esc(item.label) + '</a>';
     }
     return '<a href="' + esc(t.url || '#') + '"' + (cls ? ' class="' + cls + '"' : '') + (item.new_tab ? ' target="_blank" rel="noopener"' : '') + '>' + esc(item.label) + '</a>';
