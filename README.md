@@ -166,7 +166,7 @@ Topic shares describe past papers, not future exams.
 
 A static site: plain HTML, CSS and JavaScript, no build tools. Visual style follows the apple-design skill. An admin panel (section 16) adds a small API next to it; the site works without it and falls back to the page as built.
 
-**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan, about (with "Send us a paper"), FAQ, settings and help; with an account, also my progress, similar problems, saved problems, worksheet, timed test and shared sets.
+**Pages** (plain `#name` addresses): home, papers (by year, round, category), problems (filter by topic, several topics at once, "all" or "exactly these", common combinations), topics (frequency charts), study plan (staging only, see section 11), about (with "Send us a paper"), FAQ, settings and help; with an account, also my progress, similar problems, saved problems, worksheet, timed test and shared sets.
 
 **Navigation (2026-12-17):** the header holds the logo, Papers, Problems (with its menu, see "Accounts" below; renamed from "Problems by topic" on 2026-12-19) and Topic frequency, the theme button and the account button; on phones it is one row ("Problems", "Topics", the name left to the logo's label) that fits without scrolling from 320px up (2026-12-20: under 520px "Sign in" is a person icon, under 390px the theme switch is only in Settings and help, which shows its Appearance switch only then, since 2026-12-23), and since 2026-12-18 it slides away while scrolling down and comes back on any scroll up (never near the top, while the menu is open or while focus is in it; the Problems count bar moves up with it). About, FAQ, Settings and help (and the study plan, on staging only) are in the ☰ menu in the margin square and in the footer.
 
@@ -205,6 +205,7 @@ A static site: plain HTML, CSS and JavaScript, no build tools. Visual style foll
 | `site/favicon.ico`, `site/assets/favicon-32.png`, `site/assets/og-image.png` | The tab icon (16, 32 and 48 px) and the link-preview image (1200 x 630): the red Chintok logo on white (owner, 2026-12-20). Made by `make_icons.py`. `index.html` carries the share tags itself (`og:*`, `twitter:card`), so a shared link shows the logo even when Global settings has no share image. |
 | `site/sw.js`, `site/manifest.webmanifest` | Installable app and offline use: the page and pictures are kept after a visit; papers only when the reader presses "Save offline" (Papers page, or all papers in a list at once; Settings and help lists and removes them). |
 | `build/` | The scripts (below). Kept in git, not deployed (`.vercelignore`). |
+| `deploy/` | `strip_staging_only.mjs`, Vercel's build step: on the production deploy it deletes the parts marked staging-only (the study plan) from the site's files ([section 11](#11-building-and-checking)). Uploaded to Vercel but not served. |
 | `tag_checks/` | Tag-check packets. Never in git or deployed: the key links codes to problems. |
 | `shots/` | Screenshots from the last check (not in git). |
 
@@ -369,6 +370,7 @@ python tag_check.py retag 01 05   # packet 01's problems again, new codes and or
 - **Packets so far:**
   - 01 (266: 166 doubtful, 100 control): tagged and compared. The control's main topic agreed 94 times out of 100; the doubtful ones agreed 135 out of 166. Its 121 disagreements wait in the review tool.
   - 02 (300, the handed-over crops), 03 (300, the 2026-12-04 run; 297 still with a picture) and 04 (300 of the 5,197 pictures added since, 2026-12-15): in the review tool, waiting to be tagged blind.
+  - 05 (261, packet 01's problems again with new codes and order, `tag_check.py retag 01 05`): packet 01 was tagged blind by a Claude session on 2026-12-04, before the rule that a person tags every packet, so a person tags it again. In the review tool, waiting to be tagged blind (none of 02 to 05 had answers on 2026-12-29).
 - **A cheaper way to tag:** an API tagging script is proposed but not decided.
 
 ## 11. Building and checking
