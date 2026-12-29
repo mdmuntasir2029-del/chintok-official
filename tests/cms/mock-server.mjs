@@ -70,7 +70,13 @@ const api = {
       visits: { by_day: Array.from({ length: 30 }, (_, i) => [day(i), wave(i, 80, 60), wave(i, 20, 15), i % 3]),
         pages: [['problems', 2140], ['home', 1310], ['papers', 980], ['topics', 310], ['worksheet', 120], ['about', 64], ['faq', 40]],
         views_7: 1460, views_30: 4964, visitors_7: 380, visitors_30: 1290, since: day(26), views_all: 5210, visitors_all: 1362,
-        staff: { since: day(28), views_7: 41, views_30: 41, views_all: 41, visitors_7: 3, visitors_30: 3, visitors_all: 3 } } };
+        staff: { since: day(28), views_7: 41, views_30: 41, views_all: 41, visitors_7: 3, visitors_30: 3, visitors_all: 3 } },
+      // what visitors do (migration 0012)
+      use: { since: day(20), papers_7: 214, papers_30: 402, papers_all: 402, from_problem_30: 133, staff_papers_30: 12,
+        papers_by_day: Array.from({ length: 30 }, (_, i) => [day(i), i < 20 ? 0 : wave(i, 20, 15)]),
+        papers_by_month: Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11 + i); return [d.toISOString().slice(0, 7), i === 11 ? 402 : 0]; }),
+        top_papers: A.papers.slice(0, 5).map((p, i) => [p.f, 40 - i * 6]),
+        searches_30: { papers_found: 120, papers_none: 14, problems_found: 61, problems_none: 9 }, themes_30: { light: 310, dark: 92 }, installs_30: 4, installs_all: 4 } };
   },
   // the settings screen: saving makes a pending draft, publishing makes it live (/admin/?settings=draft starts with a pending draft)
   'POST entry/save': () => { site.status = 'draft'; return { entry: site }; },

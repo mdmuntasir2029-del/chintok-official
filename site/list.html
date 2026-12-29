@@ -1513,5 +1513,12 @@ code { font: 14px ui-monospace, Consolas, monospace; color: #46527a; }
 <li><a href="papers/BdPhO/Papers/_sample_questions_unlabelled-edition/Category_C/2428_1763188087_.pdf">Sample questions, Category C</a> <code>BDPHO/C/SAM/UNK</code> <small>(0.6 MB)</small></li>
 <li><a href="papers/BdPhO/Papers/_sample_questions_unlabelled-edition/Category_D/8267_1763188104_.pdf">Sample questions, Category D</a> <code>BDPHO/D/SAM/UNK</code> <small>(0.9 MB)</small></li>
 </ul>
+<script>(function(){try{
+if(!/^https?:$/.test(location.protocol)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||navigator.doNotTrack==='1'||navigator.globalPrivacyControl||!navigator.sendBeacon)return;
+var send=function(b){try{navigator.sendBeacon('/api/hit',JSON.stringify(b));}catch(e){}};
+send({page:'list'});
+var paper=function(e){var a=e.target.closest&&e.target.closest('a[href^="papers/"]');if(a&&(e.type==='click'||e.button===1))send({event:'paper_opened',key:decodeURIComponent(a.getAttribute('href').slice(7).split('#')[0])});};
+document.addEventListener('click',paper);document.addEventListener('auxclick',paper);
+}catch(e){}})();</script>
 </body>
 </html>

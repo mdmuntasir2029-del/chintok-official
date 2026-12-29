@@ -106,7 +106,7 @@ const workingCopy = p => (typeof p.damaged === 'string' && A.papers.find(q => q.
 function damagedNote(p) {
   const w = workingCopy(p);
   return '<div class="m damagednote">' + (w
-    ? 'This copy is damaged. <a href="' + esc(openHref(w)) + '" target="_blank" rel="noopener">A working copy<span class="sr"> of ' + esc(paperHead(w) + ' ' + paperLine(w) + ', ' + catLabel(w.c)) + '</span></a> is available.'
+    ? 'This copy is damaged. <a href="' + esc(openHref(w)) + '" data-paper="' + esc(w.f) + '" target="_blank" rel="noopener">A working copy<span class="sr"> of ' + esc(paperHead(w) + ' ' + paperLine(w) + ', ' + catLabel(w.c)) + '</span></a> is available.'
     : 'This file is damaged and does not open. We are looking for a working copy.') + '</div>';
 }
 function paperHead(p) {
@@ -247,13 +247,35 @@ function route() {
 // one page view for the admin panel's Stats screen (api/hit.js): only the page's name is sent, no cookie is set.
 // Not counted: the copy opened from disk, local previews, and browsers that ask not to be tracked. Signed-in staff
 // are counted apart from visitors (api/hit.js tells them by their session; migration 0009).
-function countView(view) {
+function countBeacon(body) {
   try {
     if (!/^https?:$/.test(location.protocol) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
     if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
-    const page = view.split('-')[0];
-    if (navigator.sendBeacon) navigator.sendBeacon('/api/hit', JSON.stringify({ page }));
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/hit', JSON.stringify(body));
   } catch (e) { /* a lost count does not matter */ }
+}
+function countView(view) { countBeacon({ page: view.split('-')[0] }); }
+// what visitors do, kept only as daily totals (api/hit.js, migration 0012): a paper opened (its file path), whether a
+// settled search found anything (never its words), the theme in use, an install. The same rules as countView.
+function countEvent(event, key) { countBeacon({ event, key: key || '' }); }
+// a paper link carries data-paper (its file path); data-from="problem" when it is opened from one of its problems
+const countPaper = e => {
+  const a = e.target.closest && e.target.closest('a[data-paper]');
+  if (a && (e.type === 'click' || e.button === 1)) countEvent(a.dataset.from === 'problem' ? 'problem_to_paper' : 'paper_opened', a.dataset.paper);
+};
+document.addEventListener('click', countPaper);
+document.addEventListener('auxclick', countPaper);
+// a search counts once it has settled (1.5 s without typing), and not again for the same words on the same page
+let searchTimer = null, searchLast = '';
+function countSearch(page, q, emptySel) {
+  clearTimeout(searchTimer);
+  const words = page + '|' + q.trim().toLowerCase();
+  if (!q.trim()) return;
+  searchTimer = setTimeout(() => {
+    if (words === searchLast) return;
+    searchLast = words;
+    countEvent('search', page + (document.querySelector(emptySel) ? '_none' : '_found'));
+  }, 1500);
 }
 addEventListener('hashchange', route);
 const navEl = $('#nav');
@@ -806,7 +828,7 @@ function renderPaperFilters() {
     const el = $(id); if (el) el.addEventListener('change', () => { PS[key] = el.value; PS.limit = 150; syncPaperHash(); renderPaperList(); });
   }
   let t = null;
-  $('#pf-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => {
+  $('#pf-q').addEventListener('input', e => { countSearch('papers', e.target.value, '#paper-list .empty-state'); clearTimeout(t); t = setTimeout(() => {
     PS.q = slashCodes(e.target); PS.limit = 150;
     const co = codeOlympiad(PS.q);   // a code of the other olympiad switches to it, and the page says so
     if (co && co !== PS.o) {
@@ -885,7 +907,7 @@ function paperRow(p) {
   // the paper's name opens it too (on phones it is the only way, which keeps each row to two lines; 2026-12-20)
   const title = esc(paperLine(p)) + ' <span class="cat">' + esc(catLabel(p.c)) + '</span>';
   return '<li class="prow' + (p.damaged ? ' is-damaged' : '') + '"><div><div class="t">' + (p.damaged ? '<span class="plink">' + title + '</span>'
-      : '<a class="plink" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + title + '</a>') + '</div>' +
+      : '<a class="plink" href="' + esc(openHref(p)) + '" data-paper="' + esc(p.f) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + title + '</a>') + '</div>' +
     (badge || bits.length || p.code ? '<div class="m">' + (p.code ? '<span class="code" title="This archive\'s own code for the paper">' + esc(p.code) + '</span>' : '') + badge + esc(bits.join(', ').replace(/^./, c => c.toUpperCase())) + '</div>' : '') +
     (p.damaged ? damagedNote(p) : '') +
     (p.note ? '<div class="m fixnote"><strong>Note:</strong> ' + esc(p.note) + '</div>' : '') +   // build_data.py's PAPER_NOTES
@@ -894,7 +916,7 @@ function paperRow(p) {
     '<div class="acts">' + (p.n ? '<a class="tlink" href="#problems-p' + idx + '">' + plural(p.n, 'problem') + '</a>'
       : byCode.length ? '<a class="tlink" href="#problems" data-pcode="' + esc(p.code) + '">' + plural(byCode.length, 'problem') + '</a>' : '') +
       (A.local || p.damaged ? '<a class="srclk" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="Where it was published">Source<span class="sr">: where ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c)) + ' was published</span></a>' : '') +
-    (p.damaged ? '' : '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p)) + '</div></li>';
+    (p.damaged ? '' : '<a class="btn ghost sm pressable openbtn" tabindex="-1" href="' + esc(openHref(p)) + '" data-paper="' + esc(p.f) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local ? 'Open paper' : 'Open') + '<span class="sr"> ' + esc(paperHead(p) + ' ' + paperLine(p) + ', ' + catLabel(p.c) + ', ' + openLabel(p).toLowerCase()) + '</span></a>' + saveBtn(p)) + '</div></li>';
 }
 
 /* ============================================================ PROBLEMS */
@@ -1093,7 +1115,7 @@ function renderProbFilters(S = QS, BOX = '#prob-filters', onChange = probChanged
   const bindSel = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { S[key] = el.value; rerender(); }); };
   bindSel('#qf-sub', 'sub'); bindSel('#qf-y0', 'y0'); bindSel('#qf-y1', 'y1'); bindSel('#qf-rg', 'rg'); bindSel('#qf-region', 'region'); bindSel('#qf-sort', 'sort'); bindSel('#qf-status', 'status');
   let qt = null;
-  $('#qf-q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => {
+  $('#qf-q').addEventListener('input', e => { countSearch('problems', e.target.value, '#prob-list .empty-state'); clearTimeout(qt); qt = setTimeout(() => {
     S.q = slashCodes(e.target); S.limit = 48;
     // a code of the other olympiad switches to it (its filters start afresh), and the page says so
     const co = codeOlympiad(S.q);
@@ -1368,7 +1390,7 @@ function probCard(r) {
     (r.fixNote ? '<p class="fixnote"><strong>Correction:</strong> ' + esc(r.fixNote) + '</p>' : '') +
     '<div class="tags">' + tags + (r.code ? '<span class="code" title="This archive\'s own code for the problem">' + esc(r.code) + '</span>' : '') + '</div>' +
     (staffNotes.length ? '<div class="flags staffonly"><span class="staffmark">Admin only</span>' + staffNotes.map(f => '<span>' + esc(f) + '</span>').join('') + '</div>' : '') +
-    '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
+    '<div class="acts"><a class="btn sm pressable" href="' + esc(openHref(p, r.page)) + '" data-paper="' + esc(p.f) + '" data-from="problem" target="_blank" rel="noopener" title="' + esc(openLabel(p)) + '">' + (A.local && r.page ? 'Open at page ' + r.page : A.local ? 'Open paper' : 'Open paper') + '<span class="sr"> for problem ' + r.num + ', ' + esc(openLabel(p).toLowerCase()) + '</span></a>' +
     (L ? L.cardActions(r) : '') +
     // a visitor can tell us the picture or the topics are wrong (only on the web: a copy opened from disk has no server to send to)
     ((r.pic || r.st !== 'u') && ONLINE ? '<button type="button" class="repbtn" data-row="' + r.i + '"' +
@@ -1692,6 +1714,7 @@ function setTheme(next) {
 if (themeBtn) themeBtn.addEventListener('click', () => setTheme(themeNow() === 'dark' ? 'light' : 'dark'));
 if (themeSeg) bindSeg(themeSeg, v => setTheme(v));
 themeLabel(); syncThemeSeg();
+countEvent('theme', themeNow());   // the theme in use when the site is opened
 
 /* ============================================================ the page menu in the margin square */
 // Opens while the pointer rests on it (on devices that hover), and on click, tap, Enter or Space.
@@ -1787,7 +1810,7 @@ if (SW_OK) {
   refreshSaved().then(syncSaveButtons);
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderOffline(); });
-addEventListener('appinstalled', () => { installPrompt = null; renderOffline(); });
+addEventListener('appinstalled', () => { installPrompt = null; renderOffline(); countEvent('install'); });
 document.addEventListener('click', e => {
   const b = e.target.closest('.savebtn[data-save]'); if (!b) return;
   const p = P[+b.dataset.save];
@@ -1855,6 +1878,7 @@ if (L) L.init({ A, ROWS, TAGGED, TOPIC, byKey: BY_KEY, fmt, plural, probCard, pi
   filterRows: st => baseRows(st).filter(r => topicMatch(r, st)), summaryOf, filterList, tagParts,
   renderFilters: (st, box, cb) => { const fk = focusKey(box); renderProbFilters(st, box, cb, false); const back = fk && $(fk); if (back && back.id !== 'qf-q') back.focus({ preventScroll: true }); } });
 route();
+window.OM_RAN = true;   // index.html's fallback: the page's own script ran to the end, so no "Loading..." is left stuck
 (window.CMS_READY || Promise.resolve(false)).then(got => {
   cmsSettled = true;
   if (!got || !window.CMS || !window.CMS.apply) { if (current === 'news') route(); return; }

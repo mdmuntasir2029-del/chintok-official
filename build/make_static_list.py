@@ -1,6 +1,8 @@
-"""Write site/list.html: every paper as a plain list of links, with no JavaScript at all.
+"""Write site/list.html: every paper as a plain list of links, that needs no JavaScript.
 
-For phones and browsers where the main page cannot run (JavaScript off, very old or slow devices). It is
+For phones and browsers where the main page cannot run (JavaScript off, very old or slow devices). Its one
+small script only counts, for the Stats screen, the page's views and which paper is opened (api/hit.js, as the
+main site does: no cookie, nothing about the visitor); without it the page works the same. It is
 made from site/data/archive.js, so run it after build_data.py. Each paper links to its PDF in site/papers/
 when the site carries the papers (as the live site does), otherwise to where it was published.
 
@@ -14,6 +16,16 @@ text = open(os.path.join(SITE, 'data', 'archive.js'), encoding='utf-8').read()
 A = json.loads(text[text.index('{'):text.rindex('}') + 1])
 esc = lambda s: html.escape(str(s), quote=True)
 from urllib.parse import quote
+
+# the counting script (see above). It sends nothing from a copy opened from disk, a local preview, or a browser
+# that asks not to be tracked, and a failure is ignored.
+COUNT_JS = r'''<script>(function(){try{
+if(!/^https?:$/.test(location.protocol)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||navigator.doNotTrack==='1'||navigator.globalPrivacyControl||!navigator.sendBeacon)return;
+var send=function(b){try{navigator.sendBeacon('/api/hit',JSON.stringify(b));}catch(e){}};
+send({page:'list'});
+var paper=function(e){var a=e.target.closest&&e.target.closest('a[href^="papers/"]');if(a&&(e.type==='click'||e.button===1))send({event:'paper_opened',key:decodeURIComponent(a.getAttribute('href').slice(7).split('#')[0])});};
+document.addEventListener('click',paper);document.addEventListener('auxclick',paper);
+}catch(e){}})();</script>'''
 
 def ordinal(n):
     v = n % 100
@@ -87,6 +99,7 @@ code {{ font: 14px ui-monospace, Consolas, monospace; color: #46527a; }}
 <p><small>The codes beside each paper, such as BDMO/S/REG/DHK/19, are this archive's own, made for finding papers and problems. They are not official BdMO or BdPhO codes.</small></p>
 <p class="note">Independent archive, not an official site. It is not run by, endorsed by or affiliated with BdMO, BdPhO or their organising committees.</p>
 {chr(10).join(sections)}
+{COUNT_JS}
 </body>
 </html>
 '''

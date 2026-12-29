@@ -64,7 +64,7 @@ body.admin { background: var(--bg2); min-height: 100vh; }
 .iconbtn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--bg2); color: var(--ink); cursor: pointer; display: inline-grid; place-items: center; }
 .iconbtn:disabled { opacity: 0.35; cursor: default; }
 .split2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 900px) { .split2 { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .split2 { grid-template-columns: minmax(0, 1fr); } }
 table.audit { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.audit th, table.audit td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
 table.audit th { color: var(--ink2); font-weight: 600; font-size: 13px; }

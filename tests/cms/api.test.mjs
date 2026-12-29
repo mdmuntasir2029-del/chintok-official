@@ -161,3 +161,20 @@ test('page views: staff are told apart by their session cookies, visitors are no
   assert.equal(isStaff(req('ol_at=' + jwt({ app_metadata: { kind: 'learner', staff_of: 'u1' } }))), true);   // a staff member's own learner account
   assert.equal(isStaff(req('ol_at=not-a-token')), false);
 });
+
+test('events: only the known events, each with a key that fits it (migration 0012)', async () => {
+  const { EVENTS } = await import('../../api/hit.js');
+  const ok = (e, k) => Object.hasOwn(EVENTS, e) && EVENTS[e](k);
+  assert.equal(ok('paper_opened', "BdMO/2019/Regional/Dhaka Junior's paper+1.pdf"), true);
+  assert.equal(ok('problem_to_paper', 'BdPhO/2023/National/Cat-A.pdf'), true);
+  assert.equal(ok('paper_opened', 'Other/x.pdf'), false);
+  assert.equal(ok('paper_opened', 'BdMO/x.pdf"><script>'), false);
+  assert.equal(ok('search', 'papers_none'), true);
+  assert.equal(ok('search', 'what I typed'), false);                    // the search words are never accepted
+  assert.equal(ok('theme', 'dark'), true);
+  assert.equal(ok('theme', 'blue'), false);
+  assert.equal(ok('install', ''), true);
+  assert.equal(ok('install', 'x'), false);
+  assert.equal(ok('toString', ''), false);
+  assert.equal(ok('study_plan_opened', ''), false);
+});

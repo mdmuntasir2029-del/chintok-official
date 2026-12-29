@@ -309,11 +309,38 @@
       var stat = function (n, l) { return '<div class="stat"><b>' + f(n) + '</b><span>' + l + '</span></div>'; };
       var counts = function (o, names) { return names.map(function (k) { return '<li><span class="grow">' + k[1] + '</span><b>' + f(o && o[k[0]]) + '</b></li>'; }).join(''); };
       var pageName = { home: 'Home', papers: 'Papers', problems: 'Problems', worksheet: 'Custom worksheet', test: 'Timed test', topics: 'Topic frequency', about: 'About', faq: 'FAQ', settings: 'Settings and help',
-        account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set'/*staging-only*/, study: 'Study plan'/*end-staging-only*/ };
+        account: 'Sign in / sign up', me: 'My progress', similar: 'Similar problems', set: 'Shared set', myset: 'Saved', collection: 'Collections', saved: 'Saved set', list: 'Simple list of papers'/*staging-only*/, study: 'Study plan'/*end-staging-only*/ };
       var pv = V.pages.reduce(function (a, p) { return a + p[1]; }, 0);
       // all-time totals and staff apart come with migration 0009
       var split = V.views_all !== undefined, S = V.staff || {};
       var since = function (dayIso) { return dayIso ? new Date(dayIso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'counting began'; };
+      // what visitors do (migration 0012): papers opened first, then searches, themes and installs; visitors only
+      var U = d.use, useHtml;
+      if (!U) useHtml = '<div class="panel"><h2>How the archive is used</h2><p class="small muted">Run supabase/migrations/0012_site_events.sql to count papers opened, searches and installs.</p></div>';
+      else {
+        var first = U.since ? U.since.slice(0, 7) : null, thisMonth = d.today.slice(0, 7);
+        var months = U.papers_by_month.filter(function (m) { return first && m[0] >= first; }).reverse();
+        var monthName = function (m) { return new Date(m + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+        var paperName = function (f) { return f.replace(/\.pdf$/, '').split('/').join(' / '); };
+        var share = function (part, whole) { return whole ? Math.round(part / whole * 100) + '%' : '-'; };
+        var se = U.searches_30 || {}, th = U.themes_30 || {};
+        var srow = function (k, label) { var found = se[k + '_found'] || 0, none = se[k + '_none'] || 0;
+          return '<tr><td>' + label + '</td><td class="num">' + f(found + none) + '</td><td class="num">' + f(none) + '</td><td class="num">' + share(none, found + none) + '</td></tr>'; };
+        useHtml = '<h2 class="sect">How the archive is used</h2><div class="stats">' + stat(U.papers_30, 'Papers opened, last 30 days') + stat(U.papers_7, 'Papers opened, last 7 days') +
+            stat(U.papers_all, 'All papers opened since ' + since(U.since)) + stat(U.from_problem_30, 'Opened from a problem, last 30 days') + '</div>' +
+          '<div class="split2"><div class="panel"><h2>Papers opened per month</h2>' + (months.length ? '<table class="tbl"><thead><tr><th>Month</th><th class="num">Papers opened</th></tr></thead><tbody>' +
+            months.map(function (m) { return '<tr><td>' + esc(monthName(m[0])) + (m[0] === thisMonth ? ' (so far)' : '') + '</td><td class="num">' + f(m[1]) + '</td></tr>'; }).join('') + '</tbody></table>'
+            : '<p class="muted">Nothing counted yet.</p>') +
+            '<p class="small muted">A paper counts each time a visitor opens it: from the Papers page, from one of its problems, or from the simple list. Staff opened ' + f(U.staff_papers_30) + ' in the last 30 days, not counted here.</p></div>' +
+          '<div class="panel"><h2>Most opened papers, last 30 days</h2>' + (U.top_papers.length ? '<table class="tbl"><thead><tr><th>Paper</th><th class="num">Opened</th></tr></thead><tbody>' +
+            U.top_papers.map(function (p) { return '<tr><td class="small" style="overflow-wrap:anywhere">' + esc(paperName(p[0])) + '</td><td class="num">' + f(p[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing counted yet.</p>') + '</div></div>' +
+          '<div class="panel"><h2>Papers opened per day, visitors only</h2>' + dayBars(U.papers_by_day, 'papers opened') + '</div>' +
+          '<div class="split2"><div class="panel"><h2>Searches, last 30 days</h2><table class="tbl"><thead><tr><th>Where</th><th class="num">Searches</th><th class="num">Found nothing</th><th class="num">Share</th></tr></thead><tbody>' +
+            srow('papers', 'Papers page') + srow('problems', 'Problems page') + '</tbody></table>' +
+            '<p class="small muted">A search counts once the visitor stops typing. The words are never sent, so only whether it found anything is known.</p></div>' +
+          '<div class="panel"><h2>Theme and installs, last 30 days</h2><ul class="list"><li><span class="grow">Opened in the light theme</span><b>' + f(th.light) + '</b></li><li><span class="grow">Opened in the dark theme</span><b>' + f(th.dark) + '</b></li>' +
+            '<li><span class="grow">Installed as an app</span><b>' + f(U.installs_30) + '</b></li><li><span class="grow">Installed as an app, all time</span><b>' + f(U.installs_all) + '</b></li></ul></div></div>';
+      }
       view.innerHTML = '<h1>Stats</h1><p class="lede">Learner accounts, visits and what visitors send in. Days are counted in Bangladesh time.</p>' +
         '<h2 class="sect">Learners</h2><div class="stats">' + stat(L.total, 'Learner accounts') + stat(L.new_7, 'New in the last 7 days') + stat(L.active_7, 'Practised in the last 7 days') + stat(L.active_30, 'Practised in the last 30 days') + '</div>' +
         '<div class="panel"><h2>New learner accounts per day</h2>' + dayBars(L.by_day, 'new accounts') +
@@ -326,6 +353,7 @@
           '<p class="small muted">A visit is one visitor on one day: the same person on three days counts three times. A page view is each page they open. Counted by the site itself, without cookies; bots, and browsers that ask not to be tracked, are left out. Counting began when migration 0005 was run. ' +
           (split ? 'Staff are counted apart: a visit is staff when the browser is signed in to the admin panel, or to a staff member\'s own learner account. Visits before migration 0009 could not be told apart and are counted as visitors.'
                  : 'Run supabase/migrations/0009_visit_totals.sql to see all-time totals and staff counted apart from visitors.') + '</p></div>' +
+        useHtml +
         '<div class="split2"><div class="panel"><h2>Most opened pages, last 30 days</h2>' + (V.pages.length ? '<table class="tbl"><thead><tr><th>Page</th><th class="num">Views</th><th class="num">Share</th></tr></thead><tbody>' +
           V.pages.map(function (p) { return '<tr><td>' + esc(pageName[p[0]] || p[0]) + '</td><td class="num">' + f(p[1]) + '</td><td class="num">' + (pv ? Math.round(p[1] / pv * 100) : 0) + '%</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No visits counted yet.</p>') + '</div>' +
         '<div class="panel"><h2>Sent in by visitors</h2><h3 class="small">Visitor reports</h3><ul class="list">' + counts(d.reports, [['new', 'New'], ['fixed', 'Fixed'], ['not_a_fault', 'Not a fault']]) + '</ul>' +

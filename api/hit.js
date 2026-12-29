@@ -1,6 +1,9 @@
-// One page view on the public site, for the admin panel's Stats screen (migration 0005).
-// POST { page } -> { ok: true }. Sent by app.js with navigator.sendBeacon when a visitor opens a page of the site.
-//   page  the page's name: the part of the address after "#", up to the first "-" ("problems", "papers" ...)
+// One page view, or one thing a visitor did, on the public site, for the admin panel's Stats screen (migrations 0005, 0012).
+// POST { page } or { event, key } -> { ok: true }. Sent by app.js (and list.html) with navigator.sendBeacon.
+//   page   the page's name: the part of the address after "#", up to the first "-" ("problems", "papers" ...)
+//   event  paper_opened or problem_to_paper (key: the paper's file path), search (key: papers_found, papers_none,
+//          problems_found or problems_none; the search words are never sent), theme (key: light or dark), install.
+//          Kept only as daily totals (record_event(), migration 0012).
 // No cookie is set or read. The visitor is counted once a day by a hash of their address and browser, made
 // with a salt that changes every day, so a visitor cannot be followed from one day to the next and the
 // address itself is never stored. Bots that say so in their browser name are not counted; neither are
@@ -20,6 +23,15 @@ export function isStaff(req) {
 }
 
 const PAGE = /^[a-z]{1,24}$/;
+const PAPER = /^(BdMO|BdPhO)\/[A-Za-z0-9 '+._/-]{1,220}\.pdf$/;
+// each event and the keys it may carry (record_event() checks the same)
+export const EVENTS = {
+  paper_opened: k => PAPER.test(k),
+  problem_to_paper: k => PAPER.test(k),
+  search: k => ['papers_found', 'papers_none', 'problems_found', 'problems_none'].includes(k),
+  theme: k => k === 'light' || k === 'dark',
+  install: k => k === '',
+};
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|headless|lighthouse|curl|wget|python|node-fetch|axios/i;
 
 export default async function handler(req, res) {
@@ -35,12 +47,20 @@ export default async function handler(req, res) {
     const ua = String(req.headers['user-agent'] || '');
     if (!ua || BOT.test(ua)) return send(res, 200, { ok: true });
     const b = await readBody(req, 1024);
+    const event = b.event === undefined ? null : String(b.event), key = String(b.key || '');
     const page = String(b.page || '');
-    if (!PAGE.test(page)) throw new HttpError(400, 'Unknown page.');
+    if (event !== null) { if (!Object.hasOwn(EVENTS, event) || !EVENTS[event](key)) throw new HttpError(400, 'Unknown event.'); }
+    else if (!PAGE.test(page)) throw new HttpError(400, 'Unknown page.');
     const day = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);   // Bangladesh date
     const salt = process.env.REPORT_SALT || process.env.SUPABASE_URL;
     const hash = createHash('sha256').update(salt + '|visit|' + day + '|' + clientIp(req) + '|' + ua).digest('hex');
     const db = anonClient(), staff = isStaff(req);
+    if (event !== null) {
+      const { error } = await db.rpc('record_event', { p_name: event, p_key: key, p_hash: hash, p_staff: staff });
+      // before migration 0012 is run there is no record_event(): the event is simply not counted
+      if (error && !/record_event|schema cache|function/i.test(error.message || '')) console.error(error);
+      return send(res, 200, { ok: true });
+    }
     let { error } = await db.rpc('record_visit', { p_page: page, p_hash: hash, p_staff: staff });
     // before migration 0009 is run the function has no p_staff: count a visitor's view the old way, and leave
     // staff out as before, so they never mix into the visitors' figures
