@@ -25,7 +25,7 @@ The only place that holds the whole run of papers (BdMO 2004 to 2026, BdPhO 2012
 - Papers are PDFs the organisers allowed to be published; they deploy with the site.
 - Practice features, built 2026-12-18/19 behind a free account: solved/attempted/stuck marks with reminders, Saved and collections, custom worksheets, timed tests, share links, My progress with per-topic completion, and a welcome tour.
 - The site installs as an app and keeps papers for offline reading ("Save offline").
-- An admin panel (Supabase, connected 2026-12-19) lets staff change site settings and menus and see visitor reports and sent papers.
+- An admin panel (Supabase, connected 2026-12-19) lets staff change site settings and menus and see visitor reports and sent papers. Its Stats screen (since 2026-12-29) shows how the archive is used, papers opened per month first, counted as daily totals without cookies or anything that identifies a visitor.
 
 ## Capabilities and Constraints
 
