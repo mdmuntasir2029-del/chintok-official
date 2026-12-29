@@ -177,4 +177,7 @@ test('events: only the known events, each with a key that fits it (migration 001
   assert.equal(ok('install', 'x'), false);
   assert.equal(ok('toString', ''), false);
   assert.equal(ok('study_plan_opened', ''), false);
+  assert.equal(ok('visit', 'new'), true);
+  assert.equal(ok('visit', 'd30'), true);
+  assert.equal(ok('visit', '2026-12-01'), false);                      // never a date or anything else from the browser
 });

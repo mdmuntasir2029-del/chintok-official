@@ -32,6 +32,8 @@ test('unknown events and keys that do not fit are refused', async () => {
   await assert.rejects(ev('theme', 'blue', H1));
   await assert.rejects(ev('install', 'x', H1));
   await assert.rejects(ev('install', '', 'short'));
+  await assert.rejects(ev('visit', 'd2', H1));
+  await assert.rejects(ev('visit', '', H1));
 });
 
 test('staff get the figures, papers first; staff papers are kept apart', async () => {
@@ -61,4 +63,16 @@ test('events do not count as visits, and one visitor counts at most 300 events a
   const H3 = 'c'.repeat(64);
   for (let i = 0; i < 305; i++) await ev('search', 'papers_found', H3);
   assert.equal((await use()).searches_30.papers_found, 300);
+});
+
+test('new and returning visitors: per kind for 30 days, and per month', async () => {
+  await ev('visit', 'new', H1);
+  await ev('visit', 'new', H2);
+  await ev('visit', 'd1', 'e'.repeat(64));
+  await ev('visit', 'older', 'f'.repeat(64));
+  await ev('visit', 'd7', 'g'.repeat(64), true);   // staff: left out
+  const u = await use();
+  assert.deepEqual(u.returns_30, { new: 2, d1: 1, older: 1 });
+  assert.equal(u.returns_by_month.length, 12);
+  assert.deepEqual(u.returns_by_month.at(-1).slice(1), [2, 2]);
 });

@@ -339,7 +339,19 @@
             srow('papers', 'Papers page') + srow('problems', 'Problems page') + '</tbody></table>' +
             '<p class="small muted">A search counts once the visitor stops typing. The words are never sent, so only whether it found anything is known.</p></div>' +
           '<div class="panel"><h2>Theme and installs, last 30 days</h2><ul class="list"><li><span class="grow">Opened in the light theme</span><b>' + f(th.light) + '</b></li><li><span class="grow">Opened in the dark theme</span><b>' + f(th.dark) + '</b></li>' +
-            '<li><span class="grow">Installed as an app</span><b>' + f(U.installs_30) + '</b></li><li><span class="grow">Installed as an app, all time</span><b>' + f(U.installs_all) + '</b></li></ul></div></div>';
+            '<li><span class="grow">Installed as an app</span><b>' + f(U.installs_30) + '</b></li><li><span class="grow">Installed as an app, all time</span><b>' + f(U.installs_all) + '</b></li></ul></div></div>' +
+          (U.returns_30 ? (function () {
+            var R = U.returns_30, back = (R.d1 || 0) + (R.d7 || 0) + (R.d30 || 0) + (R.older || 0), all = back + (R['new'] || 0);
+            var rm = (U.returns_by_month || []).filter(function (m) { return first && m[0] >= first; }).reverse();
+            return '<div class="split2"><div class="panel"><h2>New and returning visitors, last 30 days</h2><ul class="list">' +
+              '<li><span class="grow">First visit</span><b>' + f(R['new']) + '</b></li><li><span class="grow">Came back</span><b>' + f(back) + ' (' + share(back, all) + ')</b></li>' +
+              '<li><span class="grow">Came back the next day</span><b>' + f(R.d1) + '</b></li><li><span class="grow">After 2 to 7 days</span><b>' + f(R.d7) + '</b></li>' +
+              '<li><span class="grow">After 8 to 30 days</span><b>' + f(R.d30) + '</b></li><li><span class="grow">After more than 30 days</span><b>' + f(R.older) + '</b></li></ul>' +
+              '<p class="small muted">Each browser keeps only the date of its own last visit and, once a day, says how long ago that was; nothing that identifies it is sent. A browser whose data was cleared counts as new, and each device counts on its own.</p></div>' +
+              '<div class="panel"><h2>New and returning, per month</h2>' + (rm.length ? '<table class="tbl"><thead><tr><th>Month</th><th class="num">First visit</th><th class="num">Came back</th></tr></thead><tbody>' +
+                rm.map(function (m) { return '<tr><td>' + esc(monthName(m[0])) + (m[0] === thisMonth ? ' (so far)' : '') + '</td><td class="num">' + f(m[1]) + '</td><td class="num">' + f(m[2]) + '</td></tr>'; }).join('') + '</tbody></table>'
+                : '<p class="muted">Nothing counted yet.</p>') + '</div></div>';
+          })() : '');
       }
       view.innerHTML = '<h1>Stats</h1><p class="lede">Learner accounts, visits and what visitors send in. Days are counted in Bangladesh time.</p>' +
         '<h2 class="sect">Learners</h2><div class="stats">' + stat(L.total, 'Learner accounts') + stat(L.new_7, 'New in the last 7 days') + stat(L.active_7, 'Practised in the last 7 days') + stat(L.active_30, 'Practised in the last 30 days') + '</div>' +

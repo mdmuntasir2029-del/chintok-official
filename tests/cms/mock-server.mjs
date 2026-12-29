@@ -76,7 +76,9 @@ const api = {
         papers_by_day: Array.from({ length: 30 }, (_, i) => [day(i), i < 20 ? 0 : wave(i, 20, 15)]),
         papers_by_month: Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11 + i); return [d.toISOString().slice(0, 7), i === 11 ? 402 : 0]; }),
         top_papers: A.papers.slice(0, 5).map((p, i) => [p.f, 40 - i * 6]),
-        searches_30: { papers_found: 120, papers_none: 14, problems_found: 61, problems_none: 9 }, themes_30: { light: 310, dark: 92 }, installs_30: 4, installs_all: 4 } };
+        searches_30: { papers_found: 120, papers_none: 14, problems_found: 61, problems_none: 9 }, themes_30: { light: 310, dark: 92 }, installs_30: 4, installs_all: 4,
+        returns_30: { new: 640, d1: 88, d7: 131, d30: 47, older: 3 },
+        returns_by_month: Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 11 + i); return [d.toISOString().slice(0, 7), i === 11 ? 640 : 0, i === 11 ? 269 : 0]; }) } };
   },
   // the settings screen: saving makes a pending draft, publishing makes it live (/admin/?settings=draft starts with a pending draft)
   'POST entry/save': () => { site.status = 'draft'; return { entry: site }; },

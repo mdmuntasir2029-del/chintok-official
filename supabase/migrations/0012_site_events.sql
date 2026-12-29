@@ -9,7 +9,12 @@
 --                                                                                     problems_found or problems_none
 --     theme             the theme in use when the site was opened                key: light or dark
 --     install           the site installed as an app                             key: none
---   The search words are never sent.
+--     visit             a browser's first visit of the day                       key: new, or how long since its
+--                                                                                     last visit: d1 (the day before),
+--                                                                                     d7 (2-7 days), d30 (8-30), older
+--   The search words are never sent. For visit, the browser keeps only the date of its last visit (app.js
+--   countReturn()); nothing that identifies it is sent, so returning visitors are counted without following anyone.
+--   A browser whose storage was cleared counts as new, and each device counts on its own.
 -- * visit_uniques.events: a visitor's events that day. Like page views (500 a day), a visitor counts at most 300
 --   events a day, so a script calling this in a loop cannot inflate the figures by much. The row is the one
 --   record_visit() keeps (a day's salted hash, cleared after 35 days); an event alone does not count a visit.
@@ -21,7 +26,7 @@ alter table public.visit_uniques add column if not exists events integer not nul
 
 create table if not exists public.site_events (
   day   date not null,
-  name  text not null check (name in ('paper_opened', 'problem_to_paper', 'search', 'theme', 'install')),
+  name  text not null check (name in ('paper_opened', 'problem_to_paper', 'search', 'theme', 'install', 'visit')),
   key   text not null default '' check (char_length(key) <= 240),
   staff boolean not null default false,
   n     integer not null default 0 check (n >= 0),
@@ -35,13 +40,14 @@ create or replace function public.record_event(p_name text, p_key text, p_hash t
 language plpgsql security definer set search_path = public as $$
 declare n int; today date := (now() at time zone 'Asia/Dhaka')::date; st boolean := coalesce(p_staff, false); k text := coalesce(p_key, '');
 begin
-  if p_name is null or p_name not in ('paper_opened', 'problem_to_paper', 'search', 'theme', 'install') then
+  if p_name is null or p_name not in ('paper_opened', 'problem_to_paper', 'search', 'theme', 'install', 'visit') then
     raise exception 'bad event' using errcode = '22023';
   end if;
   if (p_name in ('paper_opened', 'problem_to_paper') and k !~ '^(BdMO|BdPhO)/[A-Za-z0-9 ''+._/-]{1,220}\.pdf$')
      or (p_name = 'search' and k not in ('papers_found', 'papers_none', 'problems_found', 'problems_none'))
      or (p_name = 'theme' and k not in ('light', 'dark'))
-     or (p_name = 'install' and k <> '') then
+     or (p_name = 'install' and k <> '')
+     or (p_name = 'visit' and k not in ('new', 'd1', 'd7', 'd30', 'older')) then
     raise exception 'bad key' using errcode = '22023';
   end if;
   if p_hash is null or char_length(p_hash) < 16 or char_length(p_hash) > 128 then raise exception 'bad visitor' using errcode = '22023'; end if;
@@ -56,7 +62,8 @@ revoke all on function public.record_event(text, text, text, boolean) from publi
 grant execute on function public.record_event(text, text, text, boolean) to anon, authenticated;
 
 -- as in 0009, with "use": papers opened (7 days, 30 days, all time, per day for 30 days, per month for 12 months,
--- the most opened in 30 days), searches, themes and installs, all for visitors only; staff's papers apart.
+-- the most opened in 30 days), searches, themes, installs and new or returning visitors, all for visitors only;
+-- staff's papers apart.
 create or replace function public.admin_stats() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare today date := (now() at time zone 'Asia/Dhaka')::date; r jsonb;
@@ -127,7 +134,12 @@ begin
       'themes_30',       (select coalesce(jsonb_object_agg(key, t), '{}'::jsonb)
                           from (select key, sum(n) t from public.site_events where name = 'theme' and day > today - 30 and not staff group by key) s),
       'installs_30',     (select coalesce(sum(n), 0) from public.site_events where name = 'install' and day > today - 30 and not staff),
-      'installs_all',    (select coalesce(sum(n), 0) from public.site_events where name = 'install' and not staff))
+      'installs_all',    (select coalesce(sum(n), 0) from public.site_events where name = 'install' and not staff),
+      'returns_30',      (select coalesce(jsonb_object_agg(key, t), '{}'::jsonb)
+                          from (select key, sum(n) t from public.site_events where name = 'visit' and day > today - 30 and not staff group by key) s),
+      'returns_by_month', (select jsonb_agg(jsonb_build_array(to_char(m.m, 'YYYY-MM'),
+                            (select coalesce(sum(n), 0) from public.site_events e where e.name = 'visit' and e.key = 'new' and date_trunc('month', e.day) = m.m and not e.staff),
+                            (select coalesce(sum(n), 0) from public.site_events e where e.name = 'visit' and e.key <> 'new' and date_trunc('month', e.day) = m.m and not e.staff)) order by m.m) from months m))
   ) into r;
   return r;
 end $$;

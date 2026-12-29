@@ -247,14 +247,25 @@ function route() {
 // one page view for the admin panel's Stats screen (api/hit.js): only the page's name is sent, no cookie is set.
 // Not counted: the copy opened from disk, local previews, and browsers that ask not to be tracked. Signed-in staff
 // are counted apart from visitors (api/hit.js tells them by their session; migration 0009).
+const counting = () => /^https?:$/.test(location.protocol) && !['localhost', '127.0.0.1'].includes(location.hostname) &&
+  navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && !!navigator.sendBeacon;
 function countBeacon(body) {
-  try {
-    if (!/^https?:$/.test(location.protocol) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
-    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
-    if (navigator.sendBeacon) navigator.sendBeacon('/api/hit', JSON.stringify(body));
-  } catch (e) { /* a lost count does not matter */ }
+  try { if (counting()) navigator.sendBeacon('/api/hit', JSON.stringify(body)); } catch (e) { /* a lost count does not matter */ }
 }
 function countView(view) { countBeacon({ page: view.split('-')[0] }); }
+// returning visitors, without following anyone: this browser keeps only the (Bangladesh) date of its last visit,
+// and once a day sends one word, "new" or how long since it was last here. Nothing that identifies it is sent.
+function countReturn() {
+  try {
+    if (!counting()) return;
+    const day = d => new Date(d + 6 * 3600 * 1000).toISOString().slice(0, 10), today = day(Date.now());
+    const last = localStorage.getItem('seen-v1');
+    if (last === today) return;
+    localStorage.setItem('seen-v1', today);
+    const gap = /^\d{4}-\d\d-\d\d$/.test(last || '') ? Math.round((Date.parse(today) - Date.parse(last)) / 864e5) : 0;
+    countEvent('visit', gap < 1 ? 'new' : gap === 1 ? 'd1' : gap <= 7 ? 'd7' : gap <= 30 ? 'd30' : 'older');
+  } catch (e) { /* no storage: not counted */ }
+}
 // what visitors do, kept only as daily totals (api/hit.js, migration 0012): a paper opened (its file path), whether a
 // settled search found anything (never its words), the theme in use, an install. The same rules as countView.
 function countEvent(event, key) { countBeacon({ event, key: key || '' }); }
@@ -1715,6 +1726,7 @@ if (themeBtn) themeBtn.addEventListener('click', () => setTheme(themeNow() === '
 if (themeSeg) bindSeg(themeSeg, v => setTheme(v));
 themeLabel(); syncThemeSeg();
 countEvent('theme', themeNow());   // the theme in use when the site is opened
+countReturn();
 
 /* ============================================================ the page menu in the margin square */
 // Opens while the pointer rests on it (on devices that hover), and on click, tap, Enter or Space.

@@ -2,7 +2,9 @@
 // POST { page } or { event, key } -> { ok: true }. Sent by app.js (and list.html) with navigator.sendBeacon.
 //   page   the page's name: the part of the address after "#", up to the first "-" ("problems", "papers" ...)
 //   event  paper_opened or problem_to_paper (key: the paper's file path), search (key: papers_found, papers_none,
-//          problems_found or problems_none; the search words are never sent), theme (key: light or dark), install.
+//          problems_found or problems_none; the search words are never sent), theme (key: light or dark), install,
+//          visit (a browser's first visit of the day: new, or d1, d7, d30, older for how long since its last visit;
+//          the browser keeps only that date, and nothing that identifies it is sent).
 //          Kept only as daily totals (record_event(), migration 0012).
 // No cookie is set or read. The visitor is counted once a day by a hash of their address and browser, made
 // with a salt that changes every day, so a visitor cannot be followed from one day to the next and the
@@ -31,6 +33,7 @@ export const EVENTS = {
   search: k => ['papers_found', 'papers_none', 'problems_found', 'problems_none'].includes(k),
   theme: k => k === 'light' || k === 'dark',
   install: k => k === '',
+  visit: k => ['new', 'd1', 'd7', 'd30', 'older'].includes(k),
 };
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|headless|lighthouse|curl|wget|python|node-fetch|axios/i;
 
